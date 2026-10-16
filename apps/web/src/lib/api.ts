@@ -109,6 +109,16 @@ export type ContactDetail = ContactRow & {
   activities: Activity[];
 };
 
+export type Task = {
+  id: string;
+  title: string;
+  due_at: string | null;
+  done: boolean;
+  contact_id: string | null;
+  contact_name: string | null;
+  created_at: string;
+};
+
 async function apiPostAuth<T>(path: string, body: unknown): Promise<T | null> {
   try {
     const res = await fetch(`${API_URL}${path}`, {
@@ -124,6 +134,18 @@ async function apiPostAuth<T>(path: string, body: unknown): Promise<T | null> {
     return (await res.json()) as T;
   } catch {
     return null;
+  }
+}
+
+async function apiDelete(path: string): Promise<boolean> {
+  try {
+    const res = await fetch(`${API_URL}${path}`, {
+      method: "DELETE",
+      headers: { ...(await authHeader()) },
+    });
+    return res.ok;
+  } catch {
+    return false;
   }
 }
 
@@ -207,6 +229,23 @@ export const api = {
       address: string;
     },
   ) => apiPatch<ContactRow>(`/v1/orgs/${orgId}/contacts/${contactId}`, data),
+
+  getTasks: (orgId: string, status = "open") =>
+    apiGet<Task[]>(`/v1/orgs/${orgId}/tasks?status=${status}`, [], { auth: true }),
+
+  createTask: (
+    orgId: string,
+    data: { title: string; due_at?: string | null; contact_id?: string | null },
+  ) => apiPostAuth<Task>(`/v1/orgs/${orgId}/tasks`, data),
+
+  updateTask: (
+    orgId: string,
+    taskId: string,
+    data: { done?: boolean; title?: string; due_at?: string },
+  ) => apiPatch<Task>(`/v1/orgs/${orgId}/tasks/${taskId}`, data),
+
+  deleteTask: (orgId: string, taskId: string) =>
+    apiDelete(`/v1/orgs/${orgId}/tasks/${taskId}`),
 
   // --- auth ---
   login: (email: string, password: string) =>

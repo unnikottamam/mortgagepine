@@ -345,8 +345,11 @@ privacy/mortgage compliance advisor **before** building the credit/lender path.
 - ✅ **Contacts + timeline**: `/app/contacts` list → `/app/contacts/[id]` detail
   with the contact's deals, an activity **timeline**, and a "log activity" form
   (NOTE/CALL/EMAIL/SMS/MEETING); backend list/detail/add-activity endpoints.
+- ✅ **Tasks & reminders**: `/app/tasks` — create (title + due date + optional
+  linked contact), complete via checkbox, delete, filter Open/Done/All, with
+  overdue/today reminder styling; backend list/create/update/delete endpoints.
 - ⏭ Landing page template editor (per-broker content via Strapi).
-- ⏭ Tasks & reminders; richer dashboard.
+- ⏭ Richer dashboard (recent activity, due-today/overdue widgets).
 
 ### Phase 2 — Communication & automation
 - Email/SMS send + logging; templates.

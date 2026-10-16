@@ -134,6 +134,36 @@ class ContactDetail(BaseModel):
     activities: list[ActivityOut] = []
 
 
+class TaskRow(BaseModel):
+    id: str
+    title: str
+    due_at: datetime | None = None
+    done: bool
+    contact_id: str | None = None
+    contact_name: str | None = None
+    created_at: datetime
+
+
+class TaskCreate(BaseModel):
+    title: str
+    due_at: datetime | None = None
+    contact_id: str | None = None
+
+    @field_validator("title")
+    @classmethod
+    def _title_required(cls, v: str) -> str:
+        v = (v or "").strip()
+        if not v:
+            raise ValueError("title is required")
+        return v
+
+
+class TaskUpdate(BaseModel):
+    done: bool | None = None
+    title: str | None = None
+    due_at: datetime | None = None
+
+
 class LoginIn(BaseModel):
     email: str
     password: str

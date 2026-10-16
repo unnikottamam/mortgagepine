@@ -33,6 +33,9 @@ from app.schemas import (
     LeadOut,
     LeadRow,
     LeadStatusUpdate,
+    TaskCreate,
+    TaskRow,
+    TaskUpdate,
     TenantOut,
 )
 from app.services.qualification import QualificationInput, qualify
@@ -364,6 +367,107 @@ def add_activity(
     db.commit()
     db.refresh(activity)
     return activity
+
+
+def _task_row(task: Task, contact: Contact | None) -> TaskRow:
+    name = None
+    if contact is not None:
+        name = " ".join(filter(None, [contact.first_name, contact.last_name]))
+    return TaskRow(
+        id=task.id,
+        title=task.title,
+        due_at=task.due_at,
+        done=task.done,
+        contact_id=task.contact_id,
+        contact_name=name,
+        created_at=task.created_at,
+    )
+
+
+@router.get("/orgs/{org_id}/tasks", response_model=list[TaskRow])
+def list_tasks(
+    org_id: str,
+    status: str = "open",
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> list[TaskRow]:
+    require_org(user, org_id)
+    stmt = (
+        select(Task, Contact)
+        .join(Contact, Task.contact_id == Contact.id, isouter=True)
+        .where(Task.organization_id == org_id)
+    )
+    if status == "open":
+        stmt = stmt.where(Task.done.is_(False))
+    elif status == "done":
+        stmt = stmt.where(Task.done.is_(True))
+    stmt = stmt.order_by(Task.done, Task.due_at.asc().nulls_last(), Task.created_at.desc())
+    return [_task_row(t, c) for t, c in db.execute(stmt).all()]
+
+
+@router.post("/orgs/{org_id}/tasks", response_model=TaskRow, status_code=201)
+def create_task(
+    org_id: str,
+    payload: TaskCreate,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> TaskRow:
+    require_org(user, org_id)
+    contact = None
+    if payload.contact_id:
+        contact = db.get(Contact, payload.contact_id)
+        if contact is None or contact.organization_id != org_id:
+            raise HTTPException(status_code=404, detail="contact not found")
+    task = Task(
+        organization_id=org_id,
+        title=payload.title,
+        due_at=payload.due_at,
+        contact_id=payload.contact_id,
+        assignee_id=user.id,
+    )
+    db.add(task)
+    db.commit()
+    db.refresh(task)
+    return _task_row(task, contact)
+
+
+@router.patch("/orgs/{org_id}/tasks/{task_id}", response_model=TaskRow)
+def update_task(
+    org_id: str,
+    task_id: str,
+    payload: TaskUpdate,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> TaskRow:
+    require_org(user, org_id)
+    task = db.get(Task, task_id)
+    if task is None or task.organization_id != org_id:
+        raise HTTPException(status_code=404, detail="task not found")
+    if payload.done is not None:
+        task.done = payload.done
+    if payload.title is not None and payload.title.strip():
+        task.title = payload.title.strip()
+    if payload.due_at is not None:
+        task.due_at = payload.due_at
+    db.commit()
+    db.refresh(task)
+    contact = db.get(Contact, task.contact_id) if task.contact_id else None
+    return _task_row(task, contact)
+
+
+@router.delete("/orgs/{org_id}/tasks/{task_id}", status_code=204)
+def delete_task(
+    org_id: str,
+    task_id: str,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> None:
+    require_org(user, org_id)
+    task = db.get(Task, task_id)
+    if task is None or task.organization_id != org_id:
+        raise HTTPException(status_code=404, detail="task not found")
+    db.delete(task)
+    db.commit()
 
 
 @router.post("/qualify")

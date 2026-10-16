@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from datetime import UTC, datetime, timedelta
+
 from app.core.security import hash_password
 from app.db.base import SessionLocal
 from app.models import Contact, Deal, DealStage, Lead, Organization, Role, Task, User
@@ -93,6 +95,17 @@ def main() -> None:
                 organization_id="dev-org",
                 contact_id="dev-contact",
                 title="Follow up with Jordan about rate lock",
+                due_at=datetime.now(UTC) + timedelta(days=1),
+                assignee_id="dev-user",
+            )
+        )
+        db.add(
+            Task(
+                id="dev-task-2",
+                organization_id="dev-org",
+                contact_id="dev-contact",
+                title="Collect pay stubs and T4",
+                due_at=datetime.now(UTC) - timedelta(days=1),  # overdue demo
                 assignee_id="dev-user",
             )
         )
