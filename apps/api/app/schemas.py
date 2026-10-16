@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from datetime import datetime
+
 from pydantic import BaseModel, ConfigDict
 
 
@@ -31,6 +33,28 @@ class LeadOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: str
+
+
+class LeadRow(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    name: str | None = None
+    email: str | None = None
+    phone: str | None = None
+    source: str | None = None
+    message: str | None = None
+    status: str
+    contact_id: str | None = None
+    created_at: datetime
+
+
+class LeadStatusUpdate(BaseModel):
+    status: str
+
+
+class LeadConvertOut(BaseModel):
+    contact_id: str
 
 
 class DealOut(BaseModel):

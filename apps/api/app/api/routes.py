@@ -12,8 +12,11 @@ from app.schemas import (
     DealCreate,
     DealOut,
     DealStageUpdate,
+    LeadConvertOut,
     LeadCreate,
     LeadOut,
+    LeadRow,
+    LeadStatusUpdate,
     TenantOut,
 )
 from app.services.qualification import QualificationInput, qualify
@@ -85,6 +88,79 @@ def create_lead(org_id: str, payload: LeadCreate, db: Session = Depends(get_db))
     db.refresh(lead)
     # Phase 2: notify_new_lead.delay(lead.id)
     return lead
+
+
+@router.get("/orgs/{org_id}/leads", response_model=list[LeadRow])
+def list_leads(
+    org_id: str,
+    status: str | None = None,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> list[Lead]:
+    require_org(user, org_id)
+    stmt = select(Lead).where(Lead.organization_id == org_id)
+    if status:
+        try:
+            stmt = stmt.where(Lead.status == LeadStatus(status))
+        except ValueError as err:
+            raise HTTPException(status_code=422, detail="invalid status") from err
+    stmt = stmt.order_by(Lead.created_at.desc())
+    return list(db.execute(stmt).scalars().all())
+
+
+@router.patch("/orgs/{org_id}/leads/{lead_id}", response_model=LeadRow)
+def update_lead_status(
+    org_id: str,
+    lead_id: str,
+    payload: LeadStatusUpdate,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> Lead:
+    require_org(user, org_id)
+    try:
+        new_status = LeadStatus(payload.status)
+    except ValueError as err:
+        raise HTTPException(status_code=422, detail="invalid status") from err
+
+    lead = db.get(Lead, lead_id)
+    if lead is None or lead.organization_id != org_id:
+        raise HTTPException(status_code=404, detail="lead not found")
+    lead.status = new_status
+    db.commit()
+    db.refresh(lead)
+    return lead
+
+
+@router.post("/orgs/{org_id}/leads/{lead_id}/convert", response_model=LeadConvertOut)
+def convert_lead(
+    org_id: str,
+    lead_id: str,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> LeadConvertOut:
+    """Turn a lead into a Contact, link them, and mark the lead CONVERTED."""
+    require_org(user, org_id)
+    lead = db.get(Lead, lead_id)
+    if lead is None or lead.organization_id != org_id:
+        raise HTTPException(status_code=404, detail="lead not found")
+    if lead.contact_id is not None:
+        return LeadConvertOut(contact_id=lead.contact_id)
+
+    first, _, last = (lead.name or "Unknown").partition(" ")
+    contact = Contact(
+        first_name=first or "Unknown",
+        last_name=last or None,
+        email=lead.email,
+        phone=lead.phone,
+        organization_id=org_id,
+        owner_id=user.id,
+    )
+    db.add(contact)
+    db.flush()
+    lead.contact_id = contact.id
+    lead.status = LeadStatus.CONVERTED
+    db.commit()
+    return LeadConvertOut(contact_id=contact.id)
 
 
 def _deal_out(deal: Deal, contact: Contact) -> DealOut:

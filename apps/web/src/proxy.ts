@@ -22,9 +22,16 @@ export function proxy(req: NextRequest) {
 
   const path = url.pathname;
 
+  // Rewrite helper that preserves the query string (e.g. ?status=NEW).
+  const rewriteTo = (dest: string) => {
+    const url2 = new URL(dest, req.url);
+    url2.search = url.search;
+    return NextResponse.rewrite(url2);
+  };
+
   // Agent application.
   if (hostname === `app.${root}`) {
-    return NextResponse.rewrite(new URL(`/app${path}`, req.url));
+    return rewriteTo(`/app${path}`);
   }
 
   // Platform marketing site (root / www) — serve as-is.
@@ -39,7 +46,5 @@ export function proxy(req: NextRequest) {
 
   if (!tenantKey || tenantKey === "www") return NextResponse.next();
 
-  return NextResponse.rewrite(
-    new URL(`/sites/${encodeURIComponent(tenantKey)}${path}`, req.url),
-  );
+  return rewriteTo(`/sites/${encodeURIComponent(tenantKey)}${path}`);
 }

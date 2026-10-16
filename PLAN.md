@@ -339,7 +339,10 @@ privacy/mortgage compliance advisor **before** building the credit/lender path.
 - ✅ **Pipeline board**: `/app/pipeline` — deals grouped by stage, drag between
   columns (optimistic UI) → `PATCH /v1/orgs/{org}/deals/{id}`; list + create
   deal endpoints; per-column totals. Seed spreads deals across stages.
-- ⏭ Public lead form + landing page template → Lead/Contact (lead intake done).
+- ✅ **Leads inbox**: `/app/leads` — list with status filter tabs, inline status
+  change (NEW→CONTACTED→QUALIFIED→CONVERTED/LOST), and **convert → Contact**;
+  backend list/filter/patch/convert endpoints. Public lead intake already feeds it.
+- ⏭ Landing page template editor (per-broker content via Strapi).
 - ⏭ Activity timeline, tasks & reminders; richer dashboard.
 
 ### Phase 2 — Communication & automation

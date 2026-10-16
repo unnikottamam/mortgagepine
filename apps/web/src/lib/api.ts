@@ -75,6 +75,36 @@ export type Deal = {
   contact_name: string;
 };
 
+export type Lead = {
+  id: string;
+  name: string | null;
+  email: string | null;
+  phone: string | null;
+  source: string | null;
+  message: string | null;
+  status: string;
+  contact_id: string | null;
+  created_at: string;
+};
+
+async function apiPostAuth<T>(path: string, body: unknown): Promise<T | null> {
+  try {
+    const res = await fetch(`${API_URL}${path}`, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        accept: "application/json",
+        ...(await authHeader()),
+      },
+      body: JSON.stringify(body),
+    });
+    if (!res.ok) return null;
+    return (await res.json()) as T;
+  } catch {
+    return null;
+  }
+}
+
 async function apiPatch<T>(path: string, body: unknown): Promise<T | null> {
   try {
     const res = await fetch(`${API_URL}${path}`, {
@@ -114,6 +144,19 @@ export const api = {
 
   updateDealStage: (orgId: string, dealId: string, stage: string) =>
     apiPatch<Deal>(`/v1/orgs/${orgId}/deals/${dealId}`, { stage }),
+
+  getLeads: (orgId: string, status?: string) =>
+    apiGet<Lead[]>(
+      `/v1/orgs/${orgId}/leads${status ? `?status=${encodeURIComponent(status)}` : ""}`,
+      [],
+      { auth: true },
+    ),
+
+  updateLeadStatus: (orgId: string, leadId: string, status: string) =>
+    apiPatch<Lead>(`/v1/orgs/${orgId}/leads/${leadId}`, { status }),
+
+  convertLead: (orgId: string, leadId: string) =>
+    apiPostAuth<{ contact_id: string }>(`/v1/orgs/${orgId}/leads/${leadId}/convert`, {}),
 
   // --- auth ---
   login: (email: string, password: string) =>
