@@ -86,7 +86,7 @@ export default async function DashboardLayout({ children }: LayoutProps<"/app">)
             </DropdownMenu>
           </div>
         </header>
-        <main className="mx-auto w-full max-w-[1600px] flex-1 p-6">{children}</main>
+        <main className="w-full flex-1 p-6">{children}</main>
       </div>
     </div>
   );
