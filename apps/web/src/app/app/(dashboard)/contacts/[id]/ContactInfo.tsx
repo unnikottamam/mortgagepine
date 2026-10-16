@@ -84,7 +84,11 @@ export default function ContactInfo({
       <div className="flex flex-col gap-3">
         <div className="text-muted-foreground flex flex-col gap-2 text-sm">
           <Row icon={<Mail className="h-4 w-4" />} value={contact.email} required />
-          <Row icon={<Phone className="h-4 w-4" />} value={contact.phone} required />
+          <Row
+            icon={<Phone className="h-4 w-4" />}
+            value={contact.phone ? formatPhoneCA(contact.phone) : null}
+            required
+          />
           <Row icon={<MapPin className="h-4 w-4" />} value={contact.address} required />
         </div>
         <Button variant="outline" size="sm" className="w-fit" onClick={() => setEditing(true)}>

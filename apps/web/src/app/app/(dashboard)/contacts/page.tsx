@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 import { api } from "@/lib/api";
+import { formatPhoneCA } from "@/lib/format";
 import { getCurrentUser } from "@/lib/session";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Card } from "@/components/ui/card";
@@ -63,7 +64,9 @@ export default async function ContactsPage() {
                     </Link>
                   </TableCell>
                   <TableCell className="text-muted-foreground">{c.email ?? "—"}</TableCell>
-                  <TableCell className="text-muted-foreground">{c.phone ?? "—"}</TableCell>
+                  <TableCell className="text-muted-foreground">
+                    {c.phone ? formatPhoneCA(c.phone) : "—"}
+                  </TableCell>
                   <TableCell className="text-right">
                     <Link
                       href={`/contacts/${c.id}`}

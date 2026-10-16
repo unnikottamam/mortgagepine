@@ -9,6 +9,7 @@ import {
   CircleDot,
 } from "lucide-react";
 import { api } from "@/lib/api";
+import { formatPhoneCA } from "@/lib/format";
 import { getCurrentUser } from "@/lib/session";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
@@ -147,7 +148,7 @@ export default async function DashboardPage() {
                     <div className="min-w-0">
                       <p className="truncate font-medium">{l.name ?? "Unknown"}</p>
                       <p className="text-muted-foreground truncate text-xs">
-                        {l.email ?? l.phone ?? "—"}
+                        {l.email ?? (l.phone ? formatPhoneCA(l.phone) : "—")}
                       </p>
                     </div>
                     <div className="flex shrink-0 items-center gap-2">

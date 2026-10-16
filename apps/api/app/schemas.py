@@ -15,23 +15,23 @@ def _phone_digits(value: str) -> str:
     return d
 
 
-def format_phone_ca(value: str) -> str:
-    """Canonical Canadian/NANP phone: +1 (XXX) XXX-XXXX (raises if not 10 digits)."""
+def normalize_phone_ca(value: str) -> str:
+    """Store Canadian phones as the 10 NANP digits (format on display only)."""
     d = _phone_digits(value)
     if len(d) != 10:
         raise ValueError("phone must be a 10-digit Canadian number")
-    return f"+1 ({d[0:3]}) {d[3:6]}-{d[6:10]}"
+    return d
 
 
-def format_phone_lenient(value: str | None) -> str | None:
-    """Format if it parses to 10 digits, else return trimmed input (never raises)."""
+def normalize_phone_lenient(value: str | None) -> str | None:
+    """Store 10 digits if parseable, else the trimmed input (never raises)."""
     if value is None:
         return None
     v = value.strip()
     if not v:
         return None
     d = _phone_digits(v)
-    return f"+1 ({d[0:3]}) {d[3:6]}-{d[6:10]}" if len(d) == 10 else v
+    return d if len(d) == 10 else v
 
 
 def validate_email(value: str) -> str:
@@ -75,7 +75,7 @@ class LeadCreate(BaseModel):
     @field_validator("phone")
     @classmethod
     def _phone(cls, v: str | None) -> str | None:
-        return format_phone_lenient(v)
+        return normalize_phone_lenient(v)
 
 
 class LeadOut(BaseModel):
@@ -164,7 +164,7 @@ class ContactUpdate(BaseModel):
     @field_validator("phone")
     @classmethod
     def _phone(cls, v: str) -> str:
-        return format_phone_ca(v)
+        return normalize_phone_ca(v)
 
 
 class ActivityOut(BaseModel):

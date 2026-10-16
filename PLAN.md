@@ -395,7 +395,8 @@ privacy/mortgage compliance advisor **before** building the credit/lender path.
   generic fallback) → **cash-to-close** estimate; verified vs provincial sources
   Oct 2026, municipal variations simplified. Province/first-time/Toronto controls
   in the estimator. Unit-tested (23 engine tests total).
-- ⏭ CMS-managed site content (Sanity); public widget cash-to-close.
+- ✅ Public widget now also shows **cash-to-close** (province + first-time + Toronto).
+- ⏭ CMS-managed site content (Sanity); Phase 6 document intelligence.
 
 ### Phase 6 — Document intelligence (Claude vision + agent review)
 - Secure upload → async extraction job (Inngest) → Claude vision returns a

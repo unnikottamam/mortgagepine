@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Check, UserPlus } from "lucide-react";
 import type { Lead } from "@/lib/api";
+import { formatPhoneCA } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import {
@@ -103,7 +104,7 @@ export default function LeadsInbox({
                 </TableCell>
                 <TableCell className="text-muted-foreground">
                   {lead.email && <div>{lead.email}</div>}
-                  {lead.phone && <div className="text-xs">{lead.phone}</div>}
+                  {lead.phone && <div className="text-xs">{formatPhoneCA(lead.phone)}</div>}
                   {!lead.email && !lead.phone && "—"}
                 </TableCell>
                 <TableCell className="text-muted-foreground capitalize">

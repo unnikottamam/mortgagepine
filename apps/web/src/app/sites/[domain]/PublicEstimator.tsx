@@ -10,6 +10,22 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { PhoneInput } from "@/components/phone-input";
 import { isValidEmail, isValidPhoneCA } from "@/lib/format";
+import { Checkbox } from "@/components/ui/checkbox";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+
+const PROVINCES = [
+  { value: "ON", label: "Ontario" },
+  { value: "BC", label: "British Columbia" },
+  { value: "AB", label: "Alberta" },
+  { value: "QC", label: "Quebec" },
+  { value: "OTHER", label: "Other" },
+];
 
 const money = new Intl.NumberFormat("en-CA", {
   style: "currency",
@@ -39,6 +55,9 @@ export default function PublicEstimator({
   capture: (lead: Lead) => Promise<boolean>;
 }) {
   const [form, setForm] = useState<Form>(DEFAULTS);
+  const [province, setProvince] = useState("ON");
+  const [firstTime, setFirstTime] = useState(false);
+  const [toronto, setToronto] = useState(false);
   const [result, setResult] = useState<QualificationResult | null>(null);
   const [lead, setLead] = useState({ name: "", email: "", phone: "" });
   const [sent, setSent] = useState(false);
@@ -62,6 +81,9 @@ export default function PublicEstimator({
         contract_rate: 0.05,
         amortization_years: 25,
         credit_score: null,
+        province,
+        first_time_buyer: firstTime,
+        toronto: province === "ON" ? toronto : false,
       });
       if (res) setResult(res);
       else toast.error("Could not calculate. Please try again.");
@@ -123,6 +145,35 @@ export default function PublicEstimator({
             </div>
           ))}
         </div>
+
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:gap-6">
+          <div className="flex flex-col gap-1.5">
+            <Label>Province</Label>
+            <Select value={province} onValueChange={(v) => v && setProvince(String(v))}>
+              <SelectTrigger className="w-full sm:w-48">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {PROVINCES.map((p) => (
+                  <SelectItem key={p.value} value={p.value}>
+                    {p.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <label className="flex items-center gap-2 text-sm">
+            <Checkbox checked={firstTime} onCheckedChange={(c) => setFirstTime(c === true)} />
+            First-time buyer
+          </label>
+          {province === "ON" && (
+            <label className="flex items-center gap-2 text-sm">
+              <Checkbox checked={toronto} onCheckedChange={(c) => setToronto(c === true)} />
+              In Toronto
+            </label>
+          )}
+        </div>
+
         <Button onClick={calculate} disabled={pending} size="lg" className="w-full sm:w-auto">
           <Calculator className="h-4 w-4" />
           {pending && !result ? "Calculating…" : "Estimate my budget"}
@@ -140,6 +191,16 @@ export default function PublicEstimator({
                 A verified quote from {orgName} may differ.
               </p>
             </div>
+
+            {result.cash_to_close != null && (
+              <div className="border-primary/20 flex items-center justify-between border-t pt-3 text-sm">
+                <span className="text-muted-foreground">
+                  Est. cash to close
+                  <span className="block text-xs">down + land transfer tax + closing costs</span>
+                </span>
+                <span className="font-semibold">{money.format(result.cash_to_close)}</span>
+              </div>
+            )}
 
             {sent ? (
               <div className="flex items-center gap-2 rounded-lg bg-emerald-500/10 px-3 py-2 text-sm text-emerald-700 dark:text-emerald-400">
