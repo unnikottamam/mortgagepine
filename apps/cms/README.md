@@ -24,6 +24,12 @@ broker only sees and edits their own content:
 - blocks: `hero`, `calculator`, `testimonial`, `contactForm`, `richText`
 - `organization` — the tenant key (matches `organizations.slug` in Postgres)
 
+**Field validation:** any email field uses Sanity's `Rule.email()`; any phone
+field validates the Canadian format with
+`Rule.regex(/^\+1 \(\d{3}\) \d{3}-\d{4}$/, { name: "phone" })` to match the rest
+of the app (`+1 (XXX) XXX-XXXX`). Keep these consistent with `apps/web/src/lib/format.ts`
+and the API validators in `apps/api/app/schemas.py`.
+
 ## How the frontend consumes it
 
 The Next.js app reads **published** content via the Sanity client using the

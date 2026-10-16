@@ -8,6 +8,8 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { PhoneInput } from "@/components/phone-input";
+import { isValidEmail, isValidPhoneCA } from "@/lib/format";
 
 const money = new Intl.NumberFormat("en-CA", {
   style: "currency",
@@ -69,6 +71,14 @@ export default function PublicEstimator({
   function submitLead() {
     if (!lead.name.trim() || (!lead.email.trim() && !lead.phone.trim())) {
       toast.error("Add your name and an email or phone.");
+      return;
+    }
+    if (lead.email.trim() && !isValidEmail(lead.email)) {
+      toast.error("Enter a valid email address.");
+      return;
+    }
+    if (lead.phone.trim() && !isValidPhoneCA(lead.phone)) {
+      toast.error("Enter a valid 10-digit phone number.");
       return;
     }
     const summary = result
@@ -151,10 +161,10 @@ export default function PublicEstimator({
                     value={lead.email}
                     onChange={(e) => setLead((l) => ({ ...l, email: e.target.value }))}
                   />
-                  <Input
+                  <PhoneInput
                     placeholder="Phone"
                     value={lead.phone}
-                    onChange={(e) => setLead((l) => ({ ...l, phone: e.target.value }))}
+                    onChange={(v) => setLead((l) => ({ ...l, phone: v }))}
                   />
                 </div>
                 <Button onClick={submitLead} disabled={pending} className="w-full sm:w-fit">

@@ -2,11 +2,9 @@ import { notFound } from "next/navigation";
 import type { QualificationInput, QualificationResult } from "@/lib/api";
 import { api } from "@/lib/api";
 import { getTenantByKey } from "@/lib/tenant";
-import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
 import PublicEstimator from "./PublicEstimator";
+import ContactRequestForm from "./ContactRequestForm";
 
 export const dynamic = "force-dynamic";
 
@@ -32,20 +30,16 @@ export default async function TenantSite({ params }: PageProps<"/sites/[domain]"
     return res !== null;
   }
 
-  async function createLead(formData: FormData) {
+  async function requestCallback(lead: {
+    name: string;
+    email?: string;
+    phone?: string;
+    message?: string;
+  }): Promise<boolean> {
     "use server";
-    const name = String(formData.get("name") ?? "").trim();
-    const email = String(formData.get("email") ?? "").trim();
-    const phone = String(formData.get("phone") ?? "").trim();
-    const message = String(formData.get("message") ?? "").trim();
-    if (!name || (!email && !phone)) return;
-    await api.createLead(orgId, {
-      name,
-      email: email || undefined,
-      phone: phone || undefined,
-      message: message || undefined,
-      source: "website",
-    });
+    if (!lead.name?.trim()) return false;
+    const res = await api.createLead(orgId, { ...lead, source: "website" });
+    return res !== null;
   }
 
   return (
@@ -71,15 +65,7 @@ export default async function TenantSite({ params }: PageProps<"/sites/[domain]"
           <CardTitle>Prefer to just talk?</CardTitle>
         </CardHeader>
         <CardContent>
-          <form action={createLead} className="flex flex-col gap-3">
-            <Input name="name" required placeholder="Your name" />
-            <Input name="email" type="email" placeholder="Email" />
-            <Input name="phone" placeholder="Phone" />
-            <Textarea name="message" rows={3} placeholder="What are you looking for?" />
-            <Button type="submit" size="lg">
-              Request a call back
-            </Button>
-          </form>
+          <ContactRequestForm submit={requestCallback} />
         </CardContent>
       </Card>
 

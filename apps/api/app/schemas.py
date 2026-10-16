@@ -1,8 +1,44 @@
 from __future__ import annotations
 
+import re
 from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, field_validator
+
+_EMAIL_RE = re.compile(r"^[^\s@]+@[^\s@]+\.[^\s@]+$")
+
+
+def _phone_digits(value: str) -> str:
+    d = re.sub(r"\D", "", value or "")
+    if len(d) == 11 and d.startswith("1"):
+        d = d[1:]
+    return d
+
+
+def format_phone_ca(value: str) -> str:
+    """Canonical Canadian/NANP phone: +1 (XXX) XXX-XXXX (raises if not 10 digits)."""
+    d = _phone_digits(value)
+    if len(d) != 10:
+        raise ValueError("phone must be a 10-digit Canadian number")
+    return f"+1 ({d[0:3]}) {d[3:6]}-{d[6:10]}"
+
+
+def format_phone_lenient(value: str | None) -> str | None:
+    """Format if it parses to 10 digits, else return trimmed input (never raises)."""
+    if value is None:
+        return None
+    v = value.strip()
+    if not v:
+        return None
+    d = _phone_digits(v)
+    return f"+1 ({d[0:3]}) {d[3:6]}-{d[6:10]}" if len(d) == 10 else v
+
+
+def validate_email(value: str) -> str:
+    v = (value or "").strip().lower()
+    if not _EMAIL_RE.match(v):
+        raise ValueError("invalid email address")
+    return v
 
 
 class TenantOut(BaseModel):
@@ -27,6 +63,19 @@ class LeadCreate(BaseModel):
     phone: str | None = None
     message: str | None = None
     source: str | None = "website"
+
+    @field_validator("email")
+    @classmethod
+    def _email(cls, v: str | None) -> str | None:
+        # Lenient for public leads: normalize if present, don't reject the lead.
+        if v is None or not v.strip():
+            return None
+        return v.strip().lower()
+
+    @field_validator("phone")
+    @classmethod
+    def _phone(cls, v: str | None) -> str | None:
+        return format_phone_lenient(v)
 
 
 class LeadOut(BaseModel):
@@ -91,7 +140,7 @@ class ContactRow(BaseModel):
 
 
 class ContactUpdate(BaseModel):
-    """Editing a contact. Email, phone, and address are mandatory (non-empty)."""
+    """Editing a contact. Email, phone, and address are mandatory and validated."""
 
     first_name: str
     last_name: str | None = None
@@ -99,13 +148,23 @@ class ContactUpdate(BaseModel):
     phone: str
     address: str
 
-    @field_validator("first_name", "email", "phone", "address")
+    @field_validator("first_name", "address")
     @classmethod
     def _required(cls, v: str) -> str:
         v = (v or "").strip()
         if not v:
             raise ValueError("this field is required")
         return v
+
+    @field_validator("email")
+    @classmethod
+    def _email(cls, v: str) -> str:
+        return validate_email(v)
+
+    @field_validator("phone")
+    @classmethod
+    def _phone(cls, v: str) -> str:
+        return format_phone_ca(v)
 
 
 class ActivityOut(BaseModel):

@@ -7,6 +7,8 @@ import { Mail, Phone, MapPin, Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { PhoneInput } from "@/components/phone-input";
+import { formatPhoneCA, isValidEmail, isValidPhoneCA } from "@/lib/format";
 
 export type ContactFields = {
   first_name: string;
@@ -36,7 +38,7 @@ export default function ContactInfo({
     first_name: contact.first_name ?? "",
     last_name: contact.last_name ?? "",
     email: contact.email ?? "",
-    phone: contact.phone ?? "",
+    phone: formatPhoneCA(contact.phone ?? ""),
     address: contact.address ?? "",
   });
 
@@ -49,6 +51,14 @@ export default function ContactInfo({
   function onSave() {
     if (!form.first_name.trim() || !form.email.trim() || !form.phone.trim() || !form.address.trim()) {
       toast.error("Name, email, phone and address are required.");
+      return;
+    }
+    if (!isValidEmail(form.email)) {
+      toast.error("Enter a valid email address.");
+      return;
+    }
+    if (!isValidPhoneCA(form.phone)) {
+      toast.error("Enter a valid 10-digit phone number.");
       return;
     }
     start(async () => {
@@ -106,7 +116,17 @@ export default function ContactInfo({
         {field("first_name", "First name")}
         {field("last_name", "Last name", "text", false)}
         {field("email", "Email", "email")}
-        {field("phone", "Phone", "tel")}
+        <div className="flex flex-col gap-1.5">
+          <Label htmlFor="phone">
+            Phone <span className="text-destructive">*</span>
+          </Label>
+          <PhoneInput
+            id="phone"
+            value={form.phone}
+            onChange={(v) => set("phone", v)}
+            aria-invalid={!isValidPhoneCA(form.phone)}
+          />
+        </div>
       </div>
       {field("address", "Address")}
       <div className="flex gap-2">
