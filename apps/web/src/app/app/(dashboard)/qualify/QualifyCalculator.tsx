@@ -9,6 +9,22 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
+import { Checkbox } from "@/components/ui/checkbox";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+
+const PROVINCES = [
+  { value: "ON", label: "Ontario" },
+  { value: "BC", label: "British Columbia" },
+  { value: "AB", label: "Alberta" },
+  { value: "QC", label: "Quebec" },
+  { value: "OTHER", label: "Other" },
+];
 
 const money = new Intl.NumberFormat("en-CA", {
   style: "currency",
@@ -58,6 +74,9 @@ export default function QualifyCalculator({
   runQualify: (input: QualificationInput) => Promise<QualificationResult | null>;
 }) {
   const [form, setForm] = useState<FormState>(DEFAULTS);
+  const [province, setProvince] = useState("ON");
+  const [firstTime, setFirstTime] = useState(false);
+  const [toronto, setToronto] = useState(false);
   const [result, setResult] = useState<QualificationResult | null>(null);
   const [pending, start] = useTransition();
 
@@ -77,6 +96,9 @@ export default function QualifyCalculator({
       contract_rate: num(form.contract_rate) / 100, // % -> decimal
       amortization_years: num(form.amortization_years) || 25,
       credit_score: form.credit_score.trim() === "" ? null : num(form.credit_score),
+      province,
+      first_time_buyer: firstTime,
+      toronto: province === "ON" ? toronto : false,
     };
     if (input.annual_income <= 0) {
       toast.error("Enter an annual income.");
@@ -113,6 +135,34 @@ export default function QualifyCalculator({
               </div>
             ))}
           </div>
+          <div className="mt-4 flex flex-col gap-3 border-t pt-4">
+            <div className="flex flex-col gap-1.5">
+              <Label>Province (for land transfer tax &amp; closing costs)</Label>
+              <Select value={province} onValueChange={(v) => v && setProvince(String(v))}>
+                <SelectTrigger className="w-full sm:w-56">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {PROVINCES.map((p) => (
+                    <SelectItem key={p.value} value={p.value}>
+                      {p.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <label className="flex items-center gap-2 text-sm">
+              <Checkbox checked={firstTime} onCheckedChange={(c) => setFirstTime(c === true)} />
+              First-time buyer
+            </label>
+            {province === "ON" && (
+              <label className="flex items-center gap-2 text-sm">
+                <Checkbox checked={toronto} onCheckedChange={(c) => setToronto(c === true)} />
+                Property is in Toronto (municipal LTT)
+              </label>
+            )}
+          </div>
+
           <Button onClick={calculate} disabled={pending} className="mt-5 w-full sm:w-auto">
             <Calculator className="h-4 w-4" />
             {pending ? "Calculating…" : "Estimate"}
@@ -183,6 +233,38 @@ export default function QualifyCalculator({
                 <Row label="Max monthly payment" value={money.format(result.max_monthly_payment)} />
                 <Row label="Rule version" value={result.rules_version} muted />
               </dl>
+
+              {result.cash_to_close != null && (
+                <div className="flex flex-col gap-2 border-t pt-3">
+                  <p className="text-sm font-semibold">Cash needed to close</p>
+                  <dl className="flex flex-col gap-2 text-sm">
+                    <Row
+                      label="Land transfer tax"
+                      value={money.format(result.land_transfer_tax ?? 0)}
+                    />
+                    {result.ltt_rebate != null && result.ltt_rebate > 0 && (
+                      <Row
+                        label="First-time buyer rebate"
+                        value={`− ${money.format(result.ltt_rebate)}`}
+                      />
+                    )}
+                    {result.closing_costs &&
+                      Object.entries(result.closing_costs).map(([k, v]) => (
+                        <Row
+                          key={k}
+                          label={k.replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase())}
+                          value={money.format(v)}
+                        />
+                      ))}
+                    <div className="border-t pt-2">
+                      <Row
+                        label="Cash to close (incl. down payment)"
+                        value={money.format(result.cash_to_close)}
+                      />
+                    </div>
+                  </dl>
+                </div>
+              )}
 
               <div className="text-muted-foreground flex flex-col gap-1 border-t pt-3 text-xs">
                 {result.notes.map((n, i) => (

@@ -1,6 +1,7 @@
 from app.services.qualification import (
     QualificationInput,
     cmhc_premium_rate,
+    compute_ltt,
     credit_band,
     min_down_payment,
     qualify,
@@ -87,3 +88,34 @@ def test_no_credit_score_leaves_fields_empty():
     result = qualify(QualificationInput(annual_income=120_000))
     assert result.credit_score is None
     assert result.credit_source is None
+
+
+def test_ltt_ontario_500k():
+    # ON on $500,000: 0.5%*55k + 1%*195k + 1.5%*150k + 2%*100k = 275+1950+2250+2000
+    gross, _rebate, net = compute_ltt(500_000, "ON", first_time=False, toronto=False)
+    assert gross == 6475.0
+    assert net == 6475.0
+
+
+def test_ltt_ontario_first_time_rebate_caps_at_4000():
+    _gross, rebate, net = compute_ltt(500_000, "ON", first_time=True, toronto=False)
+    assert rebate == 4000.0
+    assert net == 2475.0
+
+
+def test_ltt_toronto_doubles_and_bc_fthb_exempt():
+    _g, _r, net_tor = compute_ltt(500_000, "ON", first_time=False, toronto=True)
+    assert net_tor == 6475.0 * 2  # provincial + matching municipal
+    # BC first-time buyer, under $835k -> fully exempt
+    _g2, reb2, net_bc = compute_ltt(700_000, "BC", first_time=True, toronto=False)
+    assert net_bc == 0.0 and reb2 > 0
+
+
+def test_cash_to_close_includes_ltt_and_closing():
+    result = qualify(
+        QualificationInput(annual_income=160_000, down_payment=120_000, province="ON")
+    )
+    assert result.cash_to_close is not None
+    assert result.land_transfer_tax is not None
+    # cash to close is more than the bare down payment
+    assert result.cash_to_close > 120_000

@@ -129,6 +129,9 @@ export type QualificationInput = {
   amortization_years: number;
   down_payment: number;
   credit_score?: number | null; // self-reported (estimate only)
+  province?: string | null; // ON | BC | AB | QC | OTHER
+  first_time_buyer?: boolean;
+  toronto?: boolean;
 };
 
 export type QualificationResult = {
@@ -151,6 +154,12 @@ export type QualificationResult = {
   credit_score: number | null;
   credit_band: string | null;
   credit_source: string | null;
+  province: string | null;
+  land_transfer_tax: number | null;
+  ltt_rebate: number | null;
+  closing_costs: Record<string, number> | null;
+  total_closing_costs: number | null;
+  cash_to_close: number | null;
   notes: string[];
 };
 

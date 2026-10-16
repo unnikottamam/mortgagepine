@@ -390,7 +390,12 @@ privacy/mortgage compliance advisor **before** building the credit/lender path.
   enters income/down/debts → sees max affordable home price → **captures a lead**
   (tagged `source=estimator`, with the estimate summary) straight into the CRM
   inbox. Turns the calculator into lead-gen.
-- ⏭ Land-transfer tax / closing costs; CMS-managed site content (Sanity).
+- ✅ **Land transfer tax + closing costs** (province-aware: ON incl. Toronto
+  municipal + FTB rebates, BC incl. FTB exemption, AB title fees, QC welcome tax,
+  generic fallback) → **cash-to-close** estimate; verified vs provincial sources
+  Oct 2026, municipal variations simplified. Province/first-time/Toronto controls
+  in the estimator. Unit-tested (23 engine tests total).
+- ⏭ CMS-managed site content (Sanity); public widget cash-to-close.
 
 ### Phase 6 — Document intelligence (Claude vision + agent review)
 - Secure upload → async extraction job (Inngest) → Claude vision returns a

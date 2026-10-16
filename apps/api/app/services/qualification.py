@@ -41,6 +41,83 @@ CMHC_PREMIUM_TIERS: list[tuple[float, float]] = [
 ]
 CMHC_30YR_SURCHARGE = 0.0020  # +0.20% when amortization >= 30yr (insured)
 
+# --- Land transfer tax (LTT/PTT) + closing costs. Verified vs provincial
+# sources Oct 2026. Municipal variations (Toronto luxury >$3M tiers, Quebec
+# municipalities) are simplified; treat as an estimate. ---
+PROVINCIAL_LTT_BRACKETS: dict[str, list[tuple[float | None, float]]] = {
+    # (upper bound of band or None, marginal rate)
+    "ON": [(55_000, 0.005), (250_000, 0.01), (400_000, 0.015), (2_000_000, 0.02), (None, 0.025)],
+    "BC": [(200_000, 0.01), (2_000_000, 0.02), (3_000_000, 0.03), (None, 0.05)],
+    "QC": [(58_900, 0.005), (294_600, 0.01), (None, 0.015)],
+}
+# Toronto municipal LTT mirrors the provincial lower bands (luxury tiers omitted).
+TORONTO_MLTT_BRACKETS = PROVINCIAL_LTT_BRACKETS["ON"]
+OTHER_LTT_FLAT_RATE = 0.01  # indicative fallback for unmodelled provinces
+
+ON_FTB_MAX_REBATE = 4_000.0
+TORONTO_FTB_MAX_REBATE = 4_475.0
+BC_FTB_FULL_THRESHOLD = 835_000.0
+BC_FTB_PARTIAL_CEILING = 860_000.0
+
+CLOSING_COSTS = {
+    "legal": 1_500.0,
+    "title_insurance": 400.0,
+    "inspection": 500.0,
+    "appraisal": 400.0,
+}
+AB_LAND_TITLE_FEES = 300.0  # Alberta has no LTT; indicative registration fees
+
+
+def _marginal(amount: float, brackets: list[tuple[float | None, float]]) -> float:
+    tax = 0.0
+    prev = 0.0
+    for limit, rate in brackets:
+        cap = amount if limit is None else min(amount, limit)
+        if cap > prev:
+            tax += (cap - prev) * rate
+            prev = cap
+        if limit is not None and amount <= limit:
+            break
+    return tax
+
+
+def compute_ltt(
+    price: float, province: str, first_time: bool, toronto: bool
+) -> tuple[float, float, float]:
+    """Return (gross_ltt, rebate, net_ltt) for a purchase price."""
+    p = (province or "OTHER").upper()
+    if p == "AB":
+        return 0.0, 0.0, 0.0  # no LTT; title fees counted in closing costs
+    if p == "BC":
+        gross = _marginal(price, PROVINCIAL_LTT_BRACKETS["BC"])
+        rebate = 0.0
+        if first_time:
+            if price <= BC_FTB_FULL_THRESHOLD:
+                rebate = gross
+            elif price <= BC_FTB_PARTIAL_CEILING:
+                span = BC_FTB_PARTIAL_CEILING - BC_FTB_FULL_THRESHOLD
+                rebate = gross * (BC_FTB_PARTIAL_CEILING - price) / span
+        return round(gross, 2), round(rebate, 2), round(gross - rebate, 2)
+    if p in ("ON", "QC"):
+        prov = _marginal(price, PROVINCIAL_LTT_BRACKETS[p])
+        muni = _marginal(price, TORONTO_MLTT_BRACKETS) if (p == "ON" and toronto) else 0.0
+        gross = prov + muni
+        rebate = 0.0
+        if first_time and p == "ON":
+            rebate += min(prov, ON_FTB_MAX_REBATE)
+            if toronto:
+                rebate += min(muni, TORONTO_FTB_MAX_REBATE)
+        return round(gross, 2), round(rebate, 2), round(gross - rebate, 2)
+    gross = price * OTHER_LTT_FLAT_RATE
+    return round(gross, 2), 0.0, round(gross, 2)
+
+
+def closing_cost_items(province: str) -> dict[str, float]:
+    items = dict(CLOSING_COSTS)
+    if (province or "").upper() == "AB":
+        items["land_title_fees"] = AB_LAND_TITLE_FEES
+    return items
+
 
 @dataclass
 class QualificationInput:
@@ -55,6 +132,10 @@ class QualificationInput:
     # Optional, SELF-REPORTED for estimates only (no SIN / no bureau pull).
     # A verified hard credit check happens at application (Phase 7).
     credit_score: int | None = None
+    # Optional closing-cost estimate (needs a down payment to have a price):
+    province: str | None = None  # ON | BC | AB | QC | OTHER
+    first_time_buyer: bool = False
+    toronto: bool = False
 
 
 @dataclass
@@ -80,6 +161,13 @@ class QualificationResult:
     credit_score: int | None = None
     credit_band: str | None = None
     credit_source: str | None = None  # "self_reported" when a score is supplied
+    # Closing costs (only when province + down payment are supplied):
+    province: str | None = None
+    land_transfer_tax: float | None = None  # net of rebate
+    ltt_rebate: float | None = None
+    closing_costs: dict[str, float] | None = None
+    total_closing_costs: float | None = None  # net LTT + other items
+    cash_to_close: float | None = None  # down payment + total closing costs
     notes: list[str] = field(default_factory=list)
 
 
@@ -215,6 +303,23 @@ def qualify(data: QualificationInput) -> QualificationResult:
         result.total_mortgage = round(max_mortgage + premium, 2)
         result.min_down_payment = min_dp
         result.insurance_eligible = eligible
+
+        if data.province:
+            _gross, rebate, net_ltt = compute_ltt(
+                purchase_price, data.province, data.first_time_buyer, data.toronto
+            )
+            items = closing_cost_items(data.province)
+            other = round(sum(items.values()), 2)
+            result.province = data.province.upper()
+            result.land_transfer_tax = net_ltt
+            result.ltt_rebate = rebate
+            result.closing_costs = items
+            result.total_closing_costs = round(net_ltt + other, 2)
+            result.cash_to_close = round(down + net_ltt + other, 2)
+            notes.append(
+                "Closing-cost estimate: land transfer tax + typical legal/title/"
+                "inspection/appraisal. Municipal variations simplified."
+            )
     else:
         notes.append("Add a down payment to estimate purchase price, LTV and CMHC premium.")
 
