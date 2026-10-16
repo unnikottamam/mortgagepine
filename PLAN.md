@@ -146,27 +146,29 @@ lender submission, with a human in the loop at every money-affecting step.
 
 ## 5. Architecture & tech stack
 
-**Decision: Next.js full-stack + PostgreSQL.** One codebase for the marketing
-site, agent app, and API; great hosting story on Vercel; strong TypeScript
-ecosystem.
+**Decision (revised 2026-10-16): polyglot, separated.** Next.js frontend +
+**Python/FastAPI core backend** + **Strapi headless CMS** + PostgreSQL. The app
+is data-heavy and will do real ML/data pipelines, so the backend is Python; the
+frontend stays Next.js (per-org websites, §5.0); content is managed in a
+headless CMS. A **monorepo** holds all three. See §5.3 for the decision record.
 
-| Layer          | Choice                          | Free tier used                        |
-|----------------|---------------------------------|---------------------------------------|
-| Framework      | Next.js (App Router) + TS       | Open source — free                    |
-| UI             | Tailwind CSS + shadcn/ui        | Open source — free                    |
-| Hosting        | Vercel (Hobby)                  | Free for dev/low traffic              |
-| DB             | PostgreSQL + Prisma ORM         | Neon free tier (0.5 GB)               |
-| Auth           | Auth.js (NextAuth), role-based  | Open source — free                    |
-| File storage   | Cloudflare R2 (S3-compatible)   | Free tier (10 GB, no egress fees)     |
-| Email          | Resend                          | Free (3k emails/mo, 100/day)          |
-| SMS            | Twilio — **deferred**           | Not free — see §5.1                   |
-| Calendar/inbox | Google Calendar + Gmail conns   | Free                                  |
-| Background jobs| Vercel Cron / Inngest           | Free tiers                            |
-| Error tracking | Sentry                          | Free (developer plan)                 |
-| Analytics      | Vercel Analytics / Umami        | Free (Umami self-host also free)      |
+| Layer           | Choice                               | Free tier used                 |
+|-----------------|--------------------------------------|--------------------------------|
+| Frontend        | Next.js (App Router) + TS + Tailwind | Vercel Hobby — free            |
+| Core backend    | **Python / FastAPI** (SQLAlchemy 2 + Alembic) | OSS; needs a container host |
+| Async tasks     | **Celery + Redis**                   | OSS; Redis free tiers          |
+| Data/ML batch   | **Apache Airflow** (later)           | OSS; add when needed           |
+| Headless CMS    | **Strapi**                           | OSS self-host; container host  |
+| DB              | PostgreSQL                           | Neon free (Canadian region)    |
+| Doc extraction  | Anthropic API (Claude vision)        | Pay-per-use (cheap)            |
+| Auth            | Auth.js (web) ↔ API tokens           | OSS — free                     |
+| File storage    | Cloudflare R2 (S3-compatible)        | Free (10 GB, no egress)        |
+| Email           | Resend                               | Free (3k/mo)                   |
+| SMS             | Twilio — **deferred**                | Not free — §5.1                |
+| Error tracking  | Sentry                               | Free (developer)               |
 
-**Multi-tenancy:** design for it from day one — every row scoped by
-`organizationId`; enforce in a query layer / Prisma middleware.
+**Multi-tenancy:** every tenant-owned row is scoped by `organization_id`,
+enforced in the FastAPI data/service layer.
 
 ### 5.0 Why this stack (per-org websites decide it)
 Each broker/organization gets **their own public website** — a subdomain
@@ -177,20 +179,42 @@ pattern, and Next.js is purpose-built for it:
   host and rewrites to that org's pages — one codebase serves unlimited sites.
 - **Custom domains are first-class on Vercel** (add a domain, point DNS, done;
   wildcard subdomains + automatic HTTPS), with a free tier to start.
-- **Per-tenant data isolation** via `organizationId` scoping + a shared cache.
-- The **public sites, agent app, and API live in one Next.js project** — no
-  separate CMS or site-builder to stitch in, and public pages render fast via
-  SSG/ISR for SEO (which matters for broker lead-gen).
+- **Per-tenant data isolation** via `organization_id` scoping.
+- Public pages render fast via SSR/SSG for SEO (matters for broker lead-gen).
 
-So the app has three surfaces in one deployment:
+Next.js serves three **frontend** surfaces (one deployment), all reading from
+the FastAPI backend:
 1. **Public tenant sites** — `*.mgeneral.app` + custom domains (marketing,
    landing pages, calculators, lead-capture).
 2. **Agent app** — `app.mgeneral.app` (dashboard, CRM, pipeline).
-3. **API / webhooks** — lead intake, automations, connector callbacks.
+3. **Platform marketing** — the root domain.
 
-Alternatives considered: a separate headless CMS (e.g. for the sites) adds a
-second system and cost for no gain here; a SPA + separate API loses SSR/SEO and
-the single-domain-routing story. **Next.js full-stack stays the choice.**
+### 5.3 Architecture decision record — why split the backend out
+Originally the plan was Next.js full-stack. It was revised when ML/data
+pipelines became a first-class requirement:
+- **Python backend (FastAPI)** is the natural home for ML, data pipelines, and
+  the deterministic qualification engine — plus a huge data/ML library
+  ecosystem. FastAPI gives async + Pydantic + auto-OpenAPI (typed client for the
+  web app).
+- **Celery** (industry-standard Python task queue) runs the event-driven async
+  flows: document extraction → credit pull → qualify → lender submission.
+  **Airflow** is added later for scheduled data/ML batch pipelines.
+- **Strapi** (most widely adopted OSS headless CMS) manages per-broker website
+  content, kept separate from transactional app data.
+- **Next.js** stays the frontend/BFF — multi-tenant routing + SSR/SEO (§5.0).
+- **Discipline:** modular domain layer in the API (leads, deals, documents,
+  qualification, credit, submission); domain logic in plain Python, not in
+  request handlers; Pydantic validation at boundaries; audit + outbox for
+  reliable external calls.
+
+**Cost impact:** Python services + workers + CMS need **container hosting**
+(Render/Railway/Fly — free tiers are thin and sleep). The frontend stays free on
+Vercel; the backend/CMS add modest always-on cost sooner than a Vercel-only
+setup would. Accepted trade-off for the ML ambition.
+
+**When to reconsider:** if ML/data work stays light, the FastAPI backend could
+collapse back toward Next.js server code; keep domain logic framework-agnostic
+so that stays cheap to change.
 
 ### 5.1 Free-first cost strategy
 - **Everything above runs on free tiers** for development and early/low traffic.
@@ -293,13 +317,17 @@ privacy/mortgage compliance advisor **before** building the credit/lender path.
 ## 8. Phased roadmap
 
 ### Phase 0 — Foundation (scaffolding) ✅ DONE (2026-10-16)
-- ✅ Next.js 16 + React 19 + TS + Tailwind 4; Prisma 6 + Postgres schema; pnpm.
-- ✅ Multi-tenant hostname routing (`src/proxy.ts`): marketing / app / tenant sites.
-- ✅ Data model (Org, User, Lead, Contact, Deal, Activity, Task, LandingPage) + seed.
-- ✅ Dashboard shell with role gate, tenant site shell with working lead-capture
-  server action, swappable email/SMS adapters, env/secrets (`.env.example`).
-- ✅ `pnpm build`, `pnpm typecheck`, `pnpm lint` all green; three surfaces verified.
-- ⏳ Carried to Phase 1: real **Auth.js** (session.ts is a dev placeholder); CI.
+- ✅ **Monorepo**: `apps/web` (Next.js 16 frontend), `apps/api` (Python/FastAPI
+  backend), `apps/cms` (Strapi — to scaffold), `docker-compose.yml` (Postgres+Redis).
+- ✅ Next.js: multi-tenant hostname routing (`proxy.ts`) — marketing / app /
+  tenant sites — now a **pure frontend** calling the API.
+- ✅ FastAPI: SQLAlchemy models (Org, User, Lead, Contact, Deal, Activity, Task,
+  LandingPage), Alembic, seed, endpoints (`/health`, tenant lookup, dashboard,
+  lead create, **`/v1/qualify`** deterministic engine), Celery app + task stubs.
+- ✅ Verified: `pnpm build:web` green; FastAPI imports + `pytest` (qualification)
+  pass; `/health` and `/v1/qualify` return 200 over HTTP.
+- ⏳ Carried forward: real **Auth.js** + API auth (web `session.ts` is a dev
+  placeholder); first Alembic migration against a live DB; Strapi scaffold; CI.
 - **Deliverable met:** deployable skeleton (see `DEPLOY.md`).
 
 ### Phase 1 — Lead capture + CRM core (MVP)

@@ -1,0 +1,66 @@
+"""Seed a demo tenant. Run: `uv run python -m app.seed` (DB must be migrated)."""
+
+from __future__ import annotations
+
+from app.db.base import SessionLocal
+from app.models import Contact, Deal, DealStage, Lead, Organization, Role, Task, User
+
+
+def main() -> None:
+    db = SessionLocal()
+    try:
+        if db.get(Organization, "dev-org"):
+            print("Demo tenant already seeded.")
+            return
+
+        org = Organization(id="dev-org", name="Acme Mortgage", slug="acme")
+        db.add(org)
+        db.add(
+            User(
+                id="dev-user",
+                email="owner@acme.test",
+                name="Demo Owner",
+                role=Role.OWNER,
+                organization_id="dev-org",
+            )
+        )
+        db.add(
+            Contact(
+                id="dev-contact",
+                first_name="Jordan",
+                last_name="Rivera",
+                email="jordan@example.com",
+                organization_id="dev-org",
+                owner_id="dev-user",
+            )
+        )
+        db.add(
+            Deal(
+                id="dev-deal",
+                organization_id="dev-org",
+                contact_id="dev-contact",
+                stage=DealStage.PRE_APPROVAL,
+                loan_amount=420000,
+                product="30yr Fixed",
+            )
+        )
+        db.add(
+            Lead(id="dev-lead", organization_id="dev-org", name="Sam Taylor", source="website")
+        )
+        db.add(
+            Task(
+                id="dev-task",
+                organization_id="dev-org",
+                contact_id="dev-contact",
+                title="Follow up with Jordan about rate lock",
+                assignee_id="dev-user",
+            )
+        )
+        db.commit()
+        print("Seeded demo tenant 'Acme Mortgage' (acme.localhost:3000).")
+    finally:
+        db.close()
+
+
+if __name__ == "__main__":
+    main()

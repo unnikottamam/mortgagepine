@@ -1,0 +1,21 @@
+from __future__ import annotations
+
+from celery import Celery
+
+from app.core.config import settings
+
+# Celery is the async task layer for app-triggered flows: document extraction,
+# credit pulls, lender submissions (see PLAN.md §11). Scheduled data/ML batch
+# pipelines use Airflow later; this handles event-driven work now.
+celery_app = Celery(
+    "mgeneral",
+    broker=settings.redis_url,
+    backend=settings.redis_url,
+    include=["app.workers.tasks"],
+)
+
+celery_app.conf.update(
+    task_acks_late=True,
+    task_reject_on_worker_lost=True,
+    task_track_started=True,
+)

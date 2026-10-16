@@ -31,34 +31,37 @@ mortgage agents / brokers to:
 Full analysis, scope, data model, and phased roadmap live in **`PLAN.md`**.
 Deployment, environments, and release process live in **`DEPLOY.md`**.
 
-## Tech stack (as built — see PLAN.md for rationale)
+## Tech stack (as built — polyglot monorepo; see PLAN.md §5.3 for rationale)
 
-- **Framework:** Next.js 16 (App Router) + React 19 + TypeScript + Tailwind 4.
-- **Backend:** server actions / API routes; PostgreSQL via **Prisma 6**.
-- **Package manager:** pnpm.
-- **Auth:** Auth.js (NextAuth) with role-based access — **wired in Phase 1**;
-  `src/lib/session.ts` is a dev placeholder until then.
-- **Email:** Resend (free tier). **SMS (Twilio) is deferred** — see PLAN.md §5.1.
-- **Hosting:** Vercel (Hobby) + Neon Postgres + Cloudflare R2. See DEPLOY.md.
+- **Frontend — `apps/web`:** Next.js 16 (App Router) + React 19 + TS + Tailwind 4.
+  A **pure frontend/BFF** — all data comes from the API via `src/lib/api.ts`.
+- **Backend — `apps/api`:** **Python 3.12 / FastAPI**, SQLAlchemy 2 + Alembic,
+  PostgreSQL. Owns the database and domain logic. Managed with **uv**.
+- **Async tasks:** **Celery + Redis** (`app/workers/`). **Airflow** later for
+  scheduled data/ML batch pipelines.
+- **CMS — `apps/cms`:** **Strapi** (headless) for per-broker site content — to scaffold.
+- **Doc extraction:** Anthropic API (Claude vision), Phase 6.
+- **Auth:** Auth.js on the web ↔ API tokens — **Phase 1**; web `session.ts` is a
+  dev placeholder.
+- **Hosting:** Vercel (web) + container host (API/worker/CMS) + Neon (Canadian
+  region) + Redis + R2. See DEPLOY.md.
 
-> Prisma is pinned to **6.19.3** on purpose: Prisma 7 requires driver adapters +
-> `prisma.config.ts`. Revisit upgrading once the data layer is settled.
-> `cacheComponents` is **off** in `next.config.ts` so DB-backed pages render
-> dynamically without extra ceremony.
+> **Prisma was removed** when the backend moved to Python — SQLAlchemy owns the
+> schema now. `cacheComponents` is **off** in `apps/web/next.config.ts`.
 
-## Project structure
+## Project structure (monorepo)
 
-- `src/proxy.ts` — hostname → surface routing (Next 16 renamed middleware→proxy).
-- `src/app/page.tsx` — platform marketing site (root domain).
-- `src/app/app/` — agent dashboard / CRM (`app.<root>`).
-- `src/app/sites/[domain]/` — each broker's public website (subdomain / custom domain).
-- `src/lib/` — `db.ts` (Prisma singleton), `tenant.ts` (host resolution),
-  `config.ts` (ROOT_DOMAIN), `session.ts` (auth placeholder),
-  `adapters/` (email, sms — swappable providers).
-- `prisma/schema.prisma`, `prisma/seed.ts` — data model + demo tenant.
+- `apps/web/src/proxy.ts` — hostname → surface routing (marketing/app/tenant).
+- `apps/web/src/app/{page,app/,sites/[domain]/}` — the three frontend surfaces.
+- `apps/web/src/lib/{api,tenant,config,session}.ts` — API client + helpers.
+- `apps/api/app/` — `main.py` (FastAPI), `models.py` (SQLAlchemy), `schemas.py`,
+  `api/routes.py`, `services/qualification.py` (deterministic engine, Phase 5),
+  `workers/` (Celery), `core/config.py`, `db/base.py`, `seed.py`.
+- `apps/api/alembic/` — migrations. `apps/api/tests/` — pytest.
+- `docker-compose.yml` — local Postgres + Redis.
 
-Run steps and scripts are in `README.md`. **Every tenant-owned query must be
-scoped by `organizationId`** (multi-tenancy — see PLAN.md §5–§7).
+Run steps are in `README.md` / `DEPLOY.md` §0. **Every tenant-owned query must
+be scoped by `organization_id`** (enforce in the API service layer).
 
 ## Conventions
 

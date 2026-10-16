@@ -3,9 +3,43 @@
 How to run, configure, and ship **MortgageGeneral (mgeneral)**.
 See `PLAN.md` for architecture and `CLAUDE.md` for orientation.
 
-> This is the target deploy process for the planned stack (Next.js + Postgres on
-> Vercel). It is written **first** so every phase ships against a known target.
-> As the app is scaffolded, keep commands here in sync with reality.
+> Target stack (revised 2026-10-16): **monorepo** — Next.js frontend (Vercel),
+> Python/FastAPI backend + Celery worker (container host), Strapi CMS (container
+> host), Postgres (Neon), Redis. Keep commands here in sync as things are built.
+
+---
+
+## 0. Monorepo layout & local dev
+
+```
+mgeneral/
+  apps/web/     Next.js frontend            → http://localhost:3000
+  apps/api/     Python/FastAPI + Celery      → http://localhost:8000
+  apps/cms/     Strapi headless CMS          → http://localhost:1337  (to scaffold)
+  docker-compose.yml   Postgres + Redis (local infra)
+```
+
+**Run it locally** (needs Node+pnpm, uv, Docker):
+
+```bash
+# 1. infra
+docker compose up -d                 # Postgres + Redis
+
+# 2. backend (apps/api)
+cd apps/api
+cp .env.example .env
+uv sync
+uv run alembic upgrade head          # create schema (after first migration exists)
+uv run python -m app.seed            # demo tenant
+uv run uvicorn app.main:app --reload --port 8000
+uv run celery -A app.workers.celery_app worker -l info   # (separate shell)
+
+# 3. frontend (apps/web)
+cd apps/web && cp .env.example .env.local && pnpm install && pnpm dev
+```
+
+> First migration: `cd apps/api && uv run alembic revision --autogenerate -m init`
+> (with Postgres up), review it, then `alembic upgrade head`.
 
 ---
 
@@ -28,63 +62,50 @@ Rule: `main` is always deployable. Feature branches → PR → preview → merge
 
 ## 2. Prerequisites
 
-- Node.js LTS (>= 20) and `pnpm` (or npm).
-- PostgreSQL 15+ (local Docker, Neon, or Supabase).
-- Accounts (all free tier to start): **Vercel** (Hobby), **Neon** (Postgres),
-  **Resend** (email), **Cloudflare R2** (storage), **Google Cloud** (OAuth for
-  Calendar/Gmail), **Sentry** (errors).
-- **Twilio (SMS) is deferred** — skip until SMS is funded (see `PLAN.md` §5.1).
+- Node.js LTS (>= 20) and `pnpm`; **uv** (Python manager, pins Python 3.12);
+  **Docker** (local Postgres + Redis).
+- Hosting accounts: **Vercel** (frontend, free Hobby); a **container host** for
+  the API/worker/CMS (**Render / Railway / Fly** — free tiers are thin and
+  sleep); **Neon** Postgres (Canadian region — see `PLAN.md` §7.1).
+- Service accounts (free to start): **Resend** (email), **Cloudflare R2**
+  (storage), **Sentry** (errors), **Anthropic** (Claude vision; pay-per-use).
+- **Deferred/regulated:** Twilio (SMS, §5.1); credit bureau + lender network
+  (Phase 7, contracts required).
 
 ---
 
 ## 3. Environment variables
 
-Create `.env.local` for local dev; set the same keys in Vercel project settings
-for Preview/Staging/Production. **Never commit secrets.**
+Env vars are now **split per app** — see `apps/web/.env.example` and
+`apps/api/.env.example` (both committed, value-less). **Never commit secrets.**
+The frontend holds no DB or provider secrets; the backend owns them.
 
+**`apps/web` (Next.js frontend) — set in Vercel:**
 ```dotenv
-# Core
-DATABASE_URL=postgresql://user:pass@host:5432/mgeneral
-NEXTAUTH_URL=http://localhost:3000
-NEXTAUTH_SECRET=            # openssl rand -base64 32
-APP_ENV=development         # development | staging | production
+NEXT_PUBLIC_ROOT_DOMAIN=mgeneral.app
+API_URL=https://api.mgeneral.app          # FastAPI base (server-side)
+NEXT_PUBLIC_CMS_URL=https://cms.mgeneral.app
+APP_ENV=production
+```
 
-# Email (Resend — free tier)
+**`apps/api` (FastAPI backend + worker) — set on the container host:**
+```dotenv
+APP_ENV=production
+DATABASE_URL=postgresql+psycopg://user:pass@host:5432/mgeneral   # Canadian region
+REDIS_URL=redis://host:6379/0
 RESEND_API_KEY=
-
-# SMS (Twilio) — DEFERRED, no free tier. Leave blank until SMS is funded.
-# TWILIO_ACCOUNT_SID=
-# TWILIO_AUTH_TOKEN=
-# TWILIO_FROM_NUMBER=
-
-# Storage (Cloudflare R2 — S3-compatible, free tier)
-S3_ENDPOINT=                # R2 endpoint, e.g. https://<acct>.r2.cloudflarestorage.com
+ANTHROPIC_API_KEY=                        # Claude vision (Phase 6)
+# Storage (Cloudflare R2 — S3-compatible)
+S3_ENDPOINT=
 S3_BUCKET=
 S3_ACCESS_KEY_ID=
 S3_SECRET_ACCESS_KEY=
-
 # Google connectors (Calendar + Gmail OAuth)
 GOOGLE_CLIENT_ID=
 GOOGLE_CLIENT_SECRET=
-
-# Background jobs (if using Inngest)
-INNGEST_EVENT_KEY=
-INNGEST_SIGNING_KEY=
-
-# Document extraction (Claude vision) — Phase 6
-ANTHROPIC_API_KEY=
-
-# Credit bureau (Canada) — Phase 7, REGULATED. Blank until agreement is in place.
-# CREDIT_BUREAU_PROVIDER=        # equifax-ca | transunion-ca | aggregator
-# CREDIT_BUREAU_CLIENT_ID=
-# CREDIT_BUREAU_SECRET=
-
-# Lender origination network — Phase 7, REGULATED. Blank until partnered.
-# LENDER_NETWORK_PROVIDER=
-# LENDER_NETWORK_API_KEY=
+# SMS (Twilio) — DEFERRED (§5.1). Credit bureau + lender — Phase 7, blank until contracted.
+# CREDIT_BUREAU_PROVIDER=  LENDER_NETWORK_PROVIDER=
 ```
-
-Keep a committed, value-less `.env.example` mirroring these keys.
 
 > **Data residency (Canada):** for the credit/document path (Phases 6–7), host
 > the DB, object storage, and processing in a **Canadian region**, and confirm a
@@ -95,69 +116,63 @@ Keep a committed, value-less `.env.example` mirroring these keys.
 
 ## 4. Local development
 
+See **§0** for the full run recipe (infra → API → frontend). Quick checks:
 ```bash
-pnpm install
-cp .env.example .env.local        # then fill in secrets
-pnpm prisma migrate dev           # apply migrations to local DB
-pnpm prisma db seed               # optional: seed demo data
-pnpm dev                          # http://localhost:3000
-```
-
-Useful:
-```bash
-pnpm prisma studio                # inspect DB
-pnpm lint && pnpm typecheck       # before pushing
-pnpm test                         # run tests
+pnpm build:web                              # frontend build
+cd apps/api && uv run pytest                # backend tests
+cd apps/api && uv run ruff check .          # backend lint
 ```
 
 ---
 
-## 5. Database migrations
+## 5. Database migrations (Alembic — owned by `apps/api`)
 
-- Dev: `pnpm prisma migrate dev --name <change>` (creates + applies).
-- Deploy: `pnpm prisma migrate deploy` runs **automatically** in the build/
-  release step for staging and production (never `migrate dev` in prod).
-- Review every generated migration in the PR. Back up production before
-  destructive migrations.
-
----
-
-## 6. Deploy — Vercel (recommended)
-
-1. Import the repo into Vercel; set **root** to the app.
-2. Add all env vars (§3) per environment (Preview / Production).
-3. Set build & release:
-   - Install: `pnpm install`
-   - Build: `pnpm build`
-   - Post-deploy / release: `pnpm prisma migrate deploy`
-4. Map branches: `main` → Production, `staging` → its own deployment.
-5. Configure custom domains and HTTPS.
-6. Add cron jobs (Vercel Cron) for scheduled automations (drip steps,
-   rate-review reminders).
-
-**Flow:** push branch → open PR → Vercel preview + checks → review → merge to
-`main` → auto-deploy to production (migrations run in release step).
+- Create: `cd apps/api && uv run alembic revision --autogenerate -m "<change>"`
+  (Postgres must be up). **Review the generated file** before applying.
+- Apply (all envs): `uv run alembic upgrade head`. In prod this runs as a
+  **release step** before the new API starts. Never autogenerate against prod.
+- Back up production before destructive migrations.
 
 ---
 
-## 7. Deploy — Docker (self-host alternative)
+## 6. Deploy — frontend on Vercel
 
-```bash
-docker build -t mgeneral:latest .
-docker run --env-file .env.production -p 3000:3000 mgeneral:latest
-```
-Run `prisma migrate deploy` as a release step before starting the container.
-Front with a reverse proxy (Nginx/Caddy) terminating TLS.
+1. Import the repo; set the Vercel project **root to `apps/web`**.
+2. Add the `apps/web` env vars (§3), incl. `API_URL` pointing at the deployed API.
+3. Build: `pnpm install && pnpm build` (Vercel detects Next.js).
+4. Map `main` → Production; PRs get preview URLs.
+5. Configure the root + wildcard (`*.mgeneral.app`) domains and custom domains.
+
+**Flow:** push → PR → Vercel preview → merge to `main` → auto-deploy.
+
+---
+
+## 7. Deploy — backend + worker + CMS (container host)
+
+The FastAPI API, the Celery worker, and Strapi are **long-running services** —
+deploy to Render / Railway / Fly (not Vercel). Each as its own service:
+
+- **API:** `uv run uvicorn app.main:app --host 0.0.0.0 --port $PORT`; release
+  step `uv run alembic upgrade head`.
+- **Worker:** `uv run celery -A app.workers.celery_app worker -l info`
+  (same image/env, no public port).
+- **CMS (Strapi):** its own service + its schema in Postgres.
+- Provision **managed Postgres (Neon, Canadian region)** and **Redis**; point
+  `DATABASE_URL` / `REDIS_URL` at them.
+- Front with the platform's TLS; restrict CORS to the frontend origins.
+
+> Free tiers here sleep/cold-start — fine for dev, size up for production.
+> Dockerfiles for `apps/api` are added with the first container deploy.
 
 ---
 
 ## 8. Pre-deploy checklist
 
-- [ ] `pnpm lint`, `pnpm typecheck`, `pnpm test` pass.
-- [ ] New env vars added to Vercel **and** `.env.example`.
-- [ ] Migrations reviewed; prod backup taken if destructive.
+- [ ] Web: `pnpm build:web` green. API: `uv run pytest` + `uv run ruff check .` pass.
+- [ ] New env vars added to the right host **and** the app's `.env.example`.
+- [ ] Alembic migration reviewed; prod backup taken if destructive.
 - [ ] No secrets or PII in code/logs (see Compliance in `PLAN.md`).
-- [ ] Smoke test on preview: sign in, create lead, move deal stage.
+- [ ] Smoke test: frontend loads, `/health` 200, create lead, dashboard counts.
 
 ---
 
@@ -172,7 +187,8 @@ Front with a reverse proxy (Nginx/Caddy) terminating TLS.
 
 ## 10. Rollback
 
-- **Vercel:** promote the previous good deployment (instant).
+- **Frontend (Vercel):** promote the previous good deployment (instant).
+- **API/worker/CMS (container host):** redeploy the previous image/release.
 - **Database:** restore from the pre-deploy backup; forward-fix migrations
   rather than rolling them back when possible.
 - Communicate downtime; keep an incident note.
@@ -181,7 +197,8 @@ Front with a reverse proxy (Nginx/Caddy) terminating TLS.
 
 ## 11. Monitoring & ops (set up early)
 
-- Error tracking: Sentry.
-- Uptime checks on `app.mgeneral.app` and key API routes.
+- Error tracking: Sentry (frontend **and** FastAPI).
+- Uptime checks on the frontend, the API `/health`, and the worker's liveness.
+- Celery/queue monitoring (task failures, backlog).
 - Log aggregation (scrubbed of PII).
 - Scheduled DB backups + periodic restore test.
