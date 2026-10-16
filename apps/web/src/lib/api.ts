@@ -215,8 +215,18 @@ export const api = {
 
   createLead: (
     orgId: string,
-    lead: { name: string; email?: string; phone?: string; message?: string },
-  ) => apiPost<{ id: string }>(`/v1/orgs/${orgId}/leads`, { ...lead, source: "website" }),
+    lead: {
+      name: string;
+      email?: string;
+      phone?: string;
+      message?: string;
+      source?: string;
+    },
+  ) =>
+    apiPost<{ id: string }>(`/v1/orgs/${orgId}/leads`, {
+      source: "website",
+      ...lead,
+    }),
 
   getDeals: (orgId: string) =>
     apiGet<Deal[]>(`/v1/orgs/${orgId}/deals`, [], { auth: true }),

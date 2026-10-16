@@ -386,7 +386,11 @@ privacy/mortgage compliance advisor **before** building the credit/lender path.
   (does NOT change the affordability math), marked `self_reported` with a
   "verified credit check at application" caveat. A hard SIN-based bureau pull is
   Phase 7, not here.
-- ⏭ Embeddable public widget for broker sites; land-transfer tax / closing costs.
+- ✅ **Public estimator widget** on broker sites (`/sites/[domain]`): visitor
+  enters income/down/debts → sees max affordable home price → **captures a lead**
+  (tagged `source=estimator`, with the estimate summary) straight into the CRM
+  inbox. Turns the calculator into lead-gen.
+- ⏭ Land-transfer tax / closing costs; CMS-managed site content (Sanity).
 
 ### Phase 6 — Document intelligence (Claude vision + agent review)
 - Secure upload → async extraction job (Inngest) → Claude vision returns a
