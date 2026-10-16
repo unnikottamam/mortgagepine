@@ -13,8 +13,11 @@ def main() -> None:
             print("Demo tenant already seeded.")
             return
 
+        # Flush in dependency order (no ORM relationships declared, so the
+        # unit-of-work can't infer parent-before-child ordering on its own).
         org = Organization(id="dev-org", name="Acme Mortgage", slug="acme")
         db.add(org)
+        db.flush()
         db.add(
             User(
                 id="dev-user",
@@ -24,6 +27,7 @@ def main() -> None:
                 organization_id="dev-org",
             )
         )
+        db.flush()
         db.add(
             Contact(
                 id="dev-contact",
@@ -34,6 +38,7 @@ def main() -> None:
                 owner_id="dev-user",
             )
         )
+        db.flush()
         db.add(
             Deal(
                 id="dev-deal",

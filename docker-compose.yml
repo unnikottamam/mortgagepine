@@ -9,7 +9,8 @@ services:
       POSTGRES_PASSWORD: mgeneral
       POSTGRES_DB: mgeneral
     ports:
-      - "5432:5432"
+      # Host port overridable to avoid conflicts: POSTGRES_HOST_PORT=5433 docker compose up -d
+      - "${POSTGRES_HOST_PORT:-5432}:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
