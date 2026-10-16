@@ -70,9 +70,26 @@ GOOGLE_CLIENT_SECRET=
 # Background jobs (if using Inngest)
 INNGEST_EVENT_KEY=
 INNGEST_SIGNING_KEY=
+
+# Document extraction (Claude vision) — Phase 6
+ANTHROPIC_API_KEY=
+
+# Credit bureau (Canada) — Phase 7, REGULATED. Blank until agreement is in place.
+# CREDIT_BUREAU_PROVIDER=        # equifax-ca | transunion-ca | aggregator
+# CREDIT_BUREAU_CLIENT_ID=
+# CREDIT_BUREAU_SECRET=
+
+# Lender origination network — Phase 7, REGULATED. Blank until partnered.
+# LENDER_NETWORK_PROVIDER=
+# LENDER_NETWORK_API_KEY=
 ```
 
 Keep a committed, value-less `.env.example` mirroring these keys.
+
+> **Data residency (Canada):** for the credit/document path (Phases 6–7), host
+> the DB, object storage, and processing in a **Canadian region**, and confirm a
+> DPA/consent covers sending document images to the Anthropic API. See
+> `PLAN.md` §7.1. This may rule out some free tiers — choose region first.
 
 ---
 

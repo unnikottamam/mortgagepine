@@ -97,6 +97,24 @@ the cracks, and compliance is handled ad hoc.
 - Integrations config.
 - Billing/subscription (if SaaS multi-tenant).
 
+### 3.7 Qualification, document intelligence & lender submission
+**This is the regulated core — see the deep dive in §11.** v1 scope (decided
+2026-10-16): full path — document extraction → credit pull → affordability →
+lender submission, with a human in the loop at every money-affecting step.
+
+- **Document intake (Claude vision + agent review):** customer uploads photos /
+  scans of paystubs, cheques, bank statements, T4s, NOAs → Claude extracts
+  structured fields → **agent confirms/corrects before anything counts.**
+- **Credit check (Canadian):** consent-gated pull from Equifax/TransUnion Canada
+  (via bureau agreement or aggregator). Regulated, paid per pull.
+- **Affordability / qualification engine (deterministic):** GDS/TDS ratios,
+  mortgage stress test (MQR), LTV, down-payment rules, CMHC premium → max
+  mortgage & rate tier. Rules are **configurable + versioned** (they change by
+  regulation).
+- **Lender submission:** package the file and submit/orchestrate to lenders
+  (Canadian origination networks, e.g. Filogix/Finmo/Lendesk-type) for the real
+  approval + rate. The app orchestrates; **lenders make the final decision.**
+
 ---
 
 ## 4. Integrations
@@ -108,7 +126,16 @@ the cracks, and compliance is handled ad hoc.
 - **Storage:** Cloudflare R2 (S3-compatible, free tier) with signed URLs.
 - **Ad lead webhooks:** Facebook Lead Ads, Google Lead Form extensions.
 - **E-sign (later):** DocuSign/Dropbox Sign.
-- **Future:** LOS/POS integrations (Encompass, Floify), credit, rate engines.
+- **Document extraction:** **Anthropic API (Claude vision)** — structured data
+  from document photos/scans (see §11).
+- **Background jobs:** **Inngest** (free tier) — async document processing,
+  credit-pull calls, lender submissions, retries (serverless timeouts make
+  inline processing unsafe).
+- **Credit bureaus (Canada):** Equifax Canada / TransUnion Canada, direct or via
+  an aggregator — **regulated, paid, contract required.**
+- **Lender origination network (Canada):** Filogix / Finmo / Lendesk-type for
+  file submission — **regulated, partnership required.**
+- **Future:** deeper LOS/POS integrations, rate-engine feeds.
 
 > **CRM is native to this app** — it is the system of record, not a bridge to an
 > external CRM. We lean on the **Gmail and Google Calendar connectors** for email
@@ -178,6 +205,22 @@ the single-domain-routing story. **Next.js full-stack stays the choice.**
 - Keep providers swappable behind small adapters (email, storage, SMS) so moving
   off a free tier is a config change, not a rewrite.
 
+### 5.2 Components added for qualification & underwriting (§3.7 / §11)
+The core stack is unchanged — these are **additions**, each behind an adapter:
+
+| Capability          | Choice                     | Free? | Notes                         |
+|---------------------|----------------------------|-------|-------------------------------|
+| Document extraction | Anthropic API (Claude vis.)| No (cheap, per-use) | Photos/scans → JSON  |
+| Async jobs/queue    | Inngest                    | Free tier | Doc OCR, pulls, submissions |
+| Affordability engine| In-house TypeScript        | Free  | Deterministic, versioned rules |
+| Credit bureau       | Equifax/TransUnion Canada  | **No — regulated** | Contract/aggregator  |
+| Lender submission   | Origination network        | **No — regulated** | Partnership required |
+| Hosting region      | **Canadian region**        | varies | Data residency (see §7)       |
+
+> **This is where free-first ends.** The app/orchestration layer stays free; the
+> credit, lender, and compliant-hosting pieces are funded, contracted line items.
+> Sequence them so revenue (or a signed brokerage) exists before those costs.
+
 ---
 
 ## 6. Data model (first cut)
@@ -195,6 +238,16 @@ Organization (tenant)
   └─ Workflow / Sequence       trigger, steps
   └─ Template                  email/sms, merge fields
   └─ AuditLog                  who/what/when on sensitive records
+
+  # Qualification / underwriting (§3.7, Phases 5–7)
+  └─ DocumentExtraction        docId, type, rawJson, status(pending/confirmed),
+                               confirmedBy, confirmedAt   # agent-verified fields
+  └─ CreditCheck               contactId, bureau, consentId, pulledAt,
+                               scoreRef?  # store only what the agreement permits
+  └─ QualificationResult       dealId, ruleVersion, gds, tds, maxMortgage,
+                               rateTier, computedAt, inputsRef  # labelled "estimate"
+  └─ LenderSubmission          dealId, lenderRef, status, submittedAt, decision?
+  └─ Consent                   contactId, type(credit/data), grantedAt, evidence
 ```
 
 ---
@@ -210,8 +263,30 @@ Organization (tenant)
 - **Consent & opt-out:** TCPA-compliant SMS (consent capture, STOP handling);
   CAN-SPAM unsubscribe on email.
 - **Data retention & deletion:** honor deletion requests; documented retention.
-- **Regulatory awareness:** NMLS display requirements, state licensing,
-  RESPA/GLBA considerations — review with a compliance advisor before launch.
+
+### 7.1 Canada-specific — credit, documents & lender data (for §3.7 / §11)
+This elevates compliance from "important" to "gating." Review with a Canadian
+privacy/mortgage compliance advisor **before** building the credit/lender path.
+- **Privacy law:** PIPEDA federally, plus provincial regimes — **Quebec's Law 25
+  is strict** (consent, data-transfer rules, breach reporting). Provincial
+  consumer-reporting acts govern credit data.
+- **Data residency:** host credit/financial PII in a **Canadian region**; prefer
+  Canadian-region DB, storage, and processing. This constrains which free tiers
+  are usable (see §5.2). Confirm whether cross-border processing (incl. sending
+  document images to the Anthropic API) needs explicit consent / a DPA.
+- **Credit bureau rules:** explicit, logged **consent** before any pull; respect
+  **permissible purpose**; soft vs hard pull; you generally may **not store or
+  display the bureau score** outside the bureau agreement's terms. Bureau
+  membership/subscriber agreements (or an aggregator) are a prerequisite.
+- **Document handling:** income docs are highly sensitive and **forgeable** —
+  encrypt at rest, restrict access, keep an audit trail, and treat extracted
+  numbers as **unverified until an agent confirms** them. Plan basic fraud/
+  tamper checks. Never log document contents or extracted PII.
+- **Decisioning transparency:** automated affordability output is a
+  **pre-qualification estimate, not a lender approval** — label it as such;
+  lenders make the real decision. Keep the rule version used for each estimate.
+- **Licensing:** provincial mortgage brokerage licensing (e.g. FSRA in Ontario,
+  BCFSA, OACIQ in Quebec) applies to the brokerage using the tool.
 
 ---
 
@@ -249,7 +324,32 @@ Organization (tenant)
 - Ad-platform lead webhooks, CRM/LOS bridges, e-sign.
 - Multi-tenant billing (if SaaS), performance hardening, audit log UI.
 
-> Keep PRs scoped to a phase. Update this file as scope firms up.
+### Phase 5 — Affordability / qualification engine (deterministic, free)
+- In-house TypeScript rules: GDS/TDS, stress test (MQR), LTV, down-payment
+  tiers, CMHC premium → max mortgage & rate tier.
+- **Configurable + versioned rules** (never hardcode current regulation);
+  every estimate records which rule version produced it.
+- Unit-tested against known scenarios. Output clearly labelled "estimate".
+- _No external dependency — can be built now, before any contracts._
+
+### Phase 6 — Document intelligence (Claude vision + agent review)
+- Secure upload → async extraction job (Inngest) → Claude vision returns a
+  typed JSON schema (employer, pay frequency, gross/net, YTD, balances).
+- **Agent review/correction UI**: nothing feeds the engine until confirmed.
+- Basic tamper/consistency checks; full audit trail; Canadian-region processing.
+- Feeds verified figures into the Phase 5 engine.
+
+### Phase 7 — Credit pull + lender submission (regulated, funded)
+- **Prereqs (non-engineering):** bureau agreement/aggregator, lender network
+  partnership, Canadian-region hosting, signed compliance review. _Gate the
+  build on these._
+- Consent-gated Canadian credit pull; store only what the agreement permits.
+- Package the deal + verified docs → submit/orchestrate to lenders; track
+  status and returned rate/approval. Lenders make the final decision.
+
+> Keep PRs scoped to a phase. Phases 5–7 are the §3.7 feature set; **Phase 5 is
+> free and buildable now, Phases 6–7 add cost and (for 7) contracts.**
+> Update this file as scope firms up.
 
 ---
 
@@ -258,18 +358,78 @@ Organization (tenant)
 1. **Single brokerage (internal tool) or multi-tenant SaaS?** — _Undecided
    (2026-10-16). Building **multi-tenant by default** so either path stays open;
    billing deferred until confirmed._
-2. Which **region/states** (affects licensing, SMS/TCPA, data residency)?
+2. Which **provinces** (licensing + privacy, esp. Quebec Law 25)?
 3. Email/SMS volume expectations (affects provider + deliverability setup)?
 4. Does v1 need the **client portal + e-sign**, or is agent-only enough?
 5. Branding / design system available, or do we define one?
+6. **Credit bureau access:** direct Equifax/TransUnion Canada agreements, or an
+   aggregator? (Determines timeline + cost for Phase 7.)
+7. **Lender network:** which origination network / lender partnerships?
+8. **Hosting region / data residency:** Canadian region required? Confirm a
+   DPA/consent covers sending document images to the Anthropic API.
 
-> **Settled:** native CRM (no external CRM / no Zoho); use the Gmail and Google
-> Calendar connectors for email and scheduling.
+> **Settled (2026-10-16):** native CRM (no Zoho); Gmail + Google Calendar
+> connectors for email/scheduling; qualification v1 = **full path** (docs →
+> credit → affordability → lender submission); **Claude vision + agent review**
+> for documents. Sequence per §8 (Phase 5 free/now; 6–7 funded/contracted).
 
 ---
 
 ## 10. Immediate next steps
 
-1. Answer the open questions in §9 (scope lock).
-2. Scaffold Phase 0 (`DEPLOY.md` covers the environment setup).
-3. Build Phase 1 MVP: lead form → pipeline → follow-up task.
+1. ✅ Phase 0 scaffolded (done 2026-10-16).
+2. Build **Phase 1 MVP** (lead form → pipeline → follow-up task) and wire
+   **Auth.js**.
+3. Start **Phase 5 (affordability engine)** in parallel — it's deterministic,
+   free, and needs no contracts, so it de-risks the headline feature early.
+4. Begin the **non-engineering track** for Phase 7: bureau agreement/aggregator,
+   lender partnership, Canadian-region hosting, compliance review (§9 Q6–8).
+
+---
+
+## 11. Deep dive — qualification, documents & lender submission
+
+The flow, end to end:
+
+```
+Customer uploads paystub/cheque/statement photos
+        │
+        ▼
+[Phase 6] Secure upload (R2) → async job (Inngest) → Claude vision
+        │  returns typed JSON (employer, pay frequency, gross/net, YTD, balances)
+        ▼
+Agent review UI — confirm/correct every figure   ← nothing counts until confirmed
+        │
+        ├────────────────────────────┐
+        ▼                             ▼
+[Phase 7] Consent → credit pull   [Phase 5] Affordability engine
+   (Equifax/TransUnion Canada)       GDS/TDS · stress test (MQR) · LTV ·
+   store only permitted data         down-payment tiers · CMHC premium
+        │                             │  → max mortgage + rate tier (ESTIMATE)
+        └──────────────┬──────────────┘
+                       ▼
+[Phase 7] Package deal + verified docs → submit to lender network
+                       │   (Filogix/Finmo/Lendesk-type)
+                       ▼
+          Lender returns the real approval + rate   ← lender decides, not us
+```
+
+**Design principles**
+- **Human-in-the-loop:** extraction and credit data inform; an agent confirms
+  before any money-affecting calculation or submission.
+- **Deterministic core:** the affordability engine is plain, tested TypeScript —
+  no AI in the number that matters. Rules are **versioned**; each result stores
+  the version used.
+- **Async everything external:** OCR, credit pulls, and submissions run as jobs
+  with retries — never inline in a request (serverless timeouts).
+- **Estimate ≠ approval:** the app produces a **pre-qualification estimate**;
+  the lender makes the decision. Label it everywhere.
+- **Rules change by regulation** (stress-test rate, GDS/TDS limits, insured
+  price caps, amortization): keep them in a config module and **verify current
+  values** against the regulator before relying on them — do not trust
+  hardcoded or remembered numbers.
+
+**Honest scope note:** the engineering here is very doable on this stack.
+The gating work is **contracts + compliance** (bureau, lender network, Canadian
+data residency, legal review). Build Phase 5 now; gate 6–7 on those being in
+place.
