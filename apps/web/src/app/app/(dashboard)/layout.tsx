@@ -1,13 +1,35 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
+import { LogOut } from "lucide-react";
 import { getCurrentUser } from "@/lib/session";
 import { SESSION_COOKIE } from "@/lib/api";
+import { SidebarNav } from "@/components/sidebar-nav";
+import { ThemeToggle } from "@/components/theme-toggle";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 
 async function logout() {
   "use server";
   (await cookies()).delete(SESSION_COOKIE);
   redirect("/login");
+}
+
+function initials(name: string | null, email: string) {
+  const base = name ?? email;
+  return base
+    .split(/[\s@.]+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((p) => p[0]?.toUpperCase())
+    .join("");
 }
 
 export default async function DashboardLayout({ children }: LayoutProps<"/app">) {
@@ -16,44 +38,56 @@ export default async function DashboardLayout({ children }: LayoutProps<"/app">)
 
   return (
     <div className="flex min-h-full flex-1">
-      <aside className="hidden w-56 shrink-0 border-r border-gray-200 p-4 sm:block dark:border-gray-800">
-        <p className="mb-6 font-bold text-blue-600">MortgageGeneral</p>
-        <nav className="flex flex-col gap-1 text-sm">
-          {[
-            ["Dashboard", "/"],
-            ["Leads", "/leads"],
-            ["Contacts", "/contacts"],
-            ["Pipeline", "/pipeline"],
-            ["Tasks", "/tasks"],
-          ].map(([label, href]) => (
-            <Link
-              key={label}
-              href={href}
-              className="rounded-md px-3 py-2 hover:bg-gray-100 dark:hover:bg-gray-800"
-            >
-              {label}
-            </Link>
-          ))}
-        </nav>
+      <aside className="bg-sidebar border-sidebar-border hidden w-64 shrink-0 flex-col border-r p-4 md:flex">
+        <div className="mb-6 flex items-center gap-2 px-2">
+          <div className="bg-primary text-primary-foreground flex h-8 w-8 items-center justify-center rounded-lg text-sm font-bold">
+            M
+          </div>
+          <span className="text-sidebar-foreground font-semibold">MortgageGeneral</span>
+        </div>
+        <SidebarNav />
+        <div className="text-sidebar-foreground/50 mt-auto px-2 text-xs">
+          Phase 1 · CRM core
+        </div>
       </aside>
+
       <div className="flex flex-1 flex-col">
-        <header className="flex items-center justify-between border-b border-gray-200 px-6 py-3 dark:border-gray-800">
-          <span className="text-sm text-gray-500">Agent workspace</span>
-          <div className="flex items-center gap-3 text-sm">
-            <span>
-              {user.name ?? user.email}{" "}
-              <span className="rounded bg-gray-100 px-1.5 py-0.5 text-xs text-gray-600 dark:bg-gray-800 dark:text-gray-300">
-                {user.role}
-              </span>
-            </span>
-            <form action={logout}>
-              <button className="rounded-md border border-gray-300 px-2.5 py-1 text-xs hover:bg-gray-100 dark:border-gray-700 dark:hover:bg-gray-800">
-                Sign out
-              </button>
-            </form>
+        <header className="bg-background/80 supports-[backdrop-filter]:bg-background/60 sticky top-0 z-10 flex h-14 items-center justify-between border-b px-6 backdrop-blur">
+          <span className="text-muted-foreground text-sm">Agent workspace</span>
+          <div className="flex items-center gap-1">
+            <ThemeToggle />
+            <DropdownMenu>
+              <DropdownMenuTrigger render={<Button variant="ghost" className="gap-2 px-2" />}>
+                <Avatar className="h-7 w-7">
+                  <AvatarFallback className="bg-primary/10 text-primary text-xs font-semibold">
+                    {initials(user.name, user.email)}
+                  </AvatarFallback>
+                </Avatar>
+                <span className="hidden text-sm sm:inline">{user.name ?? user.email}</span>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-56">
+                <DropdownMenuLabel className="flex flex-col gap-1">
+                  <span>{user.name ?? "Account"}</span>
+                  <span className="text-muted-foreground text-xs font-normal">{user.email}</span>
+                  <Badge variant="secondary" className="mt-1 w-fit">
+                    {user.role}
+                  </Badge>
+                </DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                <form action={logout}>
+                  <button
+                    type="submit"
+                    className="text-destructive hover:bg-destructive/10 flex w-full items-center gap-2 rounded-sm px-2 py-1.5 text-sm"
+                  >
+                    <LogOut className="h-4 w-4" />
+                    Sign out
+                  </button>
+                </form>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
         </header>
-        <main className="flex-1 p-6">{children}</main>
+        <main className="mx-auto w-full max-w-6xl flex-1 p-6">{children}</main>
       </div>
     </div>
   );

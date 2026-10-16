@@ -35,6 +35,11 @@ Deployment, environments, and release process live in **`DEPLOY.md`**.
 
 - **Frontend — `apps/web`:** Next.js 16 (App Router) + React 19 + TS + Tailwind 4.
   A **pure frontend/BFF** — all data comes from the API via `src/lib/api.ts`.
+  **UI: shadcn/ui** (Base UI primitives + CVA + lucide-react) in `src/components/ui`,
+  neutral palette with an **indigo brand primary** (tokens in `globals.css`),
+  dark mode via `next-themes` (class strategy), toasts via `sonner`. Use these
+  components, not hand-rolled markup. Base UI composes with the **`render` prop**,
+  not `asChild`.
 - **Backend — `apps/api`:** **Python 3.12 / FastAPI**, SQLAlchemy 2 + Alembic,
   PostgreSQL. Owns the database and domain logic. Managed with **uv**.
 - **Async tasks:** **Celery + Redis** (`app/workers/`). **Airflow** later for

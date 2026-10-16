@@ -1,9 +1,10 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { toast } from "sonner";
 import type { Deal } from "@/lib/api";
+import { cn } from "@/lib/utils";
 
-// Ordered pipeline stages shown as columns (LOST is handled separately).
 const STAGES: { key: string; label: string }[] = [
   { key: "INQUIRY", label: "Inquiry" },
   { key: "PRE_QUAL", label: "Pre-Qual" },
@@ -39,16 +40,19 @@ export default function PipelineBoard({
     setOverStage(null);
     setDragId(null);
     if (!id) return;
-
     const current = deals.find((d) => d.id === id);
     if (!current || current.stage === stage) return;
 
     const prev = deals;
-    // Optimistic update.
     setDeals((ds) => ds.map((d) => (d.id === id ? { ...d, stage } : d)));
     startTransition(async () => {
       const ok = await moveDeal(id, stage);
-      if (!ok) setDeals(prev); // revert on failure
+      if (!ok) {
+        setDeals(prev);
+        toast.error("Could not move deal.");
+      } else {
+        toast.success(`Moved to ${STAGES.find((s) => s.key === stage)?.label ?? stage}`);
+      }
     });
   }
 
@@ -66,41 +70,43 @@ export default function PipelineBoard({
             }}
             onDragLeave={() => setOverStage((s) => (s === col.key ? null : s))}
             onDrop={() => onDrop(col.key)}
-            className={`flex w-60 shrink-0 flex-col rounded-xl border p-2 transition-colors ${
-              overStage === col.key
-                ? "border-blue-400 bg-blue-50 dark:bg-blue-950/40"
-                : "border-gray-200 dark:border-gray-800"
-            }`}
+            className={cn(
+              "bg-muted/40 flex w-64 shrink-0 flex-col rounded-xl border p-2 transition-colors",
+              overStage === col.key ? "border-primary bg-primary/5" : "border-transparent",
+            )}
           >
-            <div className="flex items-baseline justify-between px-1 pb-2">
+            <div className="flex items-center justify-between px-2 pb-2 pt-1">
               <span className="text-sm font-semibold">{col.label}</span>
-              <span className="text-xs text-gray-400">{cards.length}</span>
+              <span className="bg-background text-muted-foreground rounded-full px-2 py-0.5 text-xs font-medium">
+                {cards.length}
+              </span>
             </div>
             {total > 0 && (
-              <span className="px-1 pb-2 text-xs text-gray-400">{money.format(total)}</span>
+              <span className="text-muted-foreground px-2 pb-2 text-xs">{money.format(total)}</span>
             )}
-            <div className="flex flex-col gap-2">
+            <div className="flex min-h-16 flex-col gap-2">
               {cards.map((d) => (
                 <article
                   key={d.id}
                   draggable
                   onDragStart={() => setDragId(d.id)}
                   onDragEnd={() => setDragId(null)}
-                  className={`cursor-grab rounded-lg border border-gray-200 bg-white p-3 text-sm shadow-sm active:cursor-grabbing dark:border-gray-700 dark:bg-gray-900 ${
-                    dragId === d.id ? "opacity-50" : ""
-                  }`}
+                  className={cn(
+                    "bg-card cursor-grab rounded-lg border p-3 text-sm shadow-xs transition-shadow hover:shadow-md active:cursor-grabbing",
+                    dragId === d.id && "opacity-50",
+                  )}
                 >
                   <p className="font-medium">{d.contact_name}</p>
                   {d.loan_amount != null && (
-                    <p className="text-gray-600 dark:text-gray-300">
-                      {money.format(d.loan_amount)}
-                    </p>
+                    <p className="text-primary mt-0.5 font-semibold">{money.format(d.loan_amount)}</p>
                   )}
-                  {d.product && <p className="text-xs text-gray-400">{d.product}</p>}
+                  {d.product && (
+                    <p className="text-muted-foreground mt-1 text-xs">{d.product}</p>
+                  )}
                 </article>
               ))}
               {cards.length === 0 && (
-                <p className="px-1 py-6 text-center text-xs text-gray-300 dark:text-gray-600">
+                <p className="text-muted-foreground/60 px-2 py-6 text-center text-xs">
                   Drop here
                 </p>
               )}

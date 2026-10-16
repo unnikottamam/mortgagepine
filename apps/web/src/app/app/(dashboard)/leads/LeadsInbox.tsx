@@ -2,19 +2,38 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { toast } from "sonner";
+import { Check, UserPlus } from "lucide-react";
 import type { Lead } from "@/lib/api";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 
 const STATUSES = ["NEW", "CONTACTED", "QUALIFIED", "CONVERTED", "LOST"];
 
-const STATUS_STYLE: Record<string, string> = {
-  NEW: "bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300",
-  CONTACTED: "bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300",
-  QUALIFIED: "bg-violet-100 text-violet-700 dark:bg-violet-950 dark:text-violet-300",
-  CONVERTED: "bg-green-100 text-green-700 dark:bg-green-950 dark:text-green-300",
-  LOST: "bg-gray-100 text-gray-500 dark:bg-gray-800 dark:text-gray-400",
+const DOT: Record<string, string> = {
+  NEW: "bg-blue-500",
+  CONTACTED: "bg-amber-500",
+  QUALIFIED: "bg-violet-500",
+  CONVERTED: "bg-emerald-500",
+  LOST: "bg-muted-foreground",
 };
 
-function when(iso: string): string {
+function when(iso: string) {
   const d = new Date(iso);
   return Number.isNaN(d.getTime())
     ? ""
@@ -34,95 +53,109 @@ export default function LeadsInbox({
   const [pending, start] = useTransition();
   const [busyId, setBusyId] = useState<string | null>(null);
 
-  function act(id: string, fn: () => Promise<boolean>) {
+  function act(id: string, fn: () => Promise<boolean>, msg: string) {
     setBusyId(id);
     start(async () => {
-      await fn();
+      const ok = await fn();
       setBusyId(null);
+      if (ok) toast.success(msg);
+      else toast.error("Something went wrong.");
       router.refresh();
     });
   }
 
   if (leads.length === 0) {
     return (
-      <p className="rounded-xl border border-dashed border-gray-300 p-10 text-center text-sm text-gray-400 dark:border-gray-700">
+      <Card className="text-muted-foreground border-dashed p-10 text-center text-sm">
         No leads here yet. New website inquiries land in this inbox.
-      </p>
+      </Card>
     );
   }
 
   return (
-    <div className="overflow-x-auto rounded-xl border border-gray-200 dark:border-gray-800">
-      <table className="w-full text-sm">
-        <thead className="border-b border-gray-200 text-left text-xs text-gray-500 dark:border-gray-800">
-          <tr>
-            <th className="px-4 py-2 font-medium">Name</th>
-            <th className="px-4 py-2 font-medium">Contact</th>
-            <th className="px-4 py-2 font-medium">Source</th>
-            <th className="px-4 py-2 font-medium">Received</th>
-            <th className="px-4 py-2 font-medium">Status</th>
-            <th className="px-4 py-2 font-medium"></th>
-          </tr>
-        </thead>
-        <tbody>
+    <Card className="overflow-hidden p-0">
+      <Table>
+        <TableHeader>
+          <TableRow>
+            <TableHead>Name</TableHead>
+            <TableHead>Contact</TableHead>
+            <TableHead>Source</TableHead>
+            <TableHead>Received</TableHead>
+            <TableHead>Status</TableHead>
+            <TableHead className="text-right">Action</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
           {leads.map((lead) => {
             const busy = pending && busyId === lead.id;
             return (
-              <tr
-                key={lead.id}
-                className={`border-b border-gray-100 last:border-0 dark:border-gray-800/60 ${
-                  busy ? "opacity-50" : ""
-                }`}
-              >
-                <td className="px-4 py-3">
+              <TableRow key={lead.id} className={busy ? "opacity-50" : ""}>
+                <TableCell>
                   <div className="font-medium">{lead.name ?? "—"}</div>
                   {lead.message && (
-                    <div className="max-w-xs truncate text-xs text-gray-400" title={lead.message}>
+                    <div
+                      className="text-muted-foreground max-w-xs truncate text-xs"
+                      title={lead.message}
+                    >
                       {lead.message}
                     </div>
                   )}
-                </td>
-                <td className="px-4 py-3 text-gray-600 dark:text-gray-300">
+                </TableCell>
+                <TableCell className="text-muted-foreground">
                   {lead.email && <div>{lead.email}</div>}
-                  {lead.phone && <div className="text-xs text-gray-400">{lead.phone}</div>}
+                  {lead.phone && <div className="text-xs">{lead.phone}</div>}
                   {!lead.email && !lead.phone && "—"}
-                </td>
-                <td className="px-4 py-3 text-gray-500">{lead.source ?? "—"}</td>
-                <td className="px-4 py-3 text-gray-500">{when(lead.created_at)}</td>
-                <td className="px-4 py-3">
-                  <select
+                </TableCell>
+                <TableCell className="text-muted-foreground capitalize">
+                  {lead.source ?? "—"}
+                </TableCell>
+                <TableCell className="text-muted-foreground">{when(lead.created_at)}</TableCell>
+                <TableCell>
+                  <Select
                     value={lead.status}
                     disabled={busy}
-                    onChange={(e) => act(lead.id, () => setStatus(lead.id, e.target.value))}
-                    className={`rounded-full border-0 px-2 py-1 text-xs font-medium ${
-                      STATUS_STYLE[lead.status] ?? ""
-                    }`}
+                    onValueChange={(v) =>
+                      v && act(lead.id, () => setStatus(lead.id, String(v)), "Status updated")
+                    }
                   >
-                    {STATUSES.map((s) => (
-                      <option key={s} value={s}>
-                        {s}
-                      </option>
-                    ))}
-                  </select>
-                </td>
-                <td className="px-4 py-3 text-right">
+                    <SelectTrigger size="sm" className="w-36">
+                      <span className="flex items-center gap-2">
+                        <span className={`h-2 w-2 rounded-full ${DOT[lead.status] ?? ""}`} />
+                        <SelectValue />
+                      </span>
+                    </SelectTrigger>
+                    <SelectContent>
+                      {STATUSES.map((s) => (
+                        <SelectItem key={s} value={s}>
+                          {s}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </TableCell>
+                <TableCell className="text-right">
                   {lead.contact_id ? (
-                    <span className="text-xs text-green-600">✓ Contact</span>
+                    <span className="text-xs font-medium text-emerald-600 dark:text-emerald-400">
+                      <Check className="mr-1 inline h-3.5 w-3.5" />
+                      Contact
+                    </span>
                   ) : (
-                    <button
+                    <Button
+                      variant="outline"
+                      size="sm"
                       disabled={busy}
-                      onClick={() => act(lead.id, () => convert(lead.id))}
-                      className="rounded-md border border-gray-300 px-2.5 py-1 text-xs hover:bg-gray-100 disabled:opacity-50 dark:border-gray-700 dark:hover:bg-gray-800"
+                      onClick={() => act(lead.id, () => convert(lead.id), "Converted to contact")}
                     >
+                      <UserPlus className="h-3.5 w-3.5" />
                       Convert
-                    </button>
+                    </Button>
                   )}
-                </td>
-              </tr>
+                </TableCell>
+              </TableRow>
             );
           })}
-        </tbody>
-      </table>
-    </div>
+        </TableBody>
+      </Table>
+    </Card>
   );
 }

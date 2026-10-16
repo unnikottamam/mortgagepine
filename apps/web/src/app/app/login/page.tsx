@@ -3,13 +3,14 @@ import { cookies } from "next/headers";
 import { api, SESSION_COOKIE } from "@/lib/api";
 import { getCurrentUser } from "@/lib/session";
 import { IS_PROD } from "@/lib/config";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 
 export const dynamic = "force-dynamic";
 
-export default async function LoginPage({
-  searchParams,
-}: PageProps<"/app/login">) {
-  // Already signed in? Go to the dashboard.
+export default async function LoginPage({ searchParams }: PageProps<"/app/login">) {
   if (await getCurrentUser()) redirect("/");
   const sp = await searchParams;
   const hasError = sp?.error !== undefined;
@@ -20,7 +21,6 @@ export default async function LoginPage({
     const password = String(formData.get("password") ?? "");
     const res = await api.login(email, password);
     if (!res) redirect("/login?error=1");
-
     (await cookies()).set(SESSION_COOKIE, res.access_token, {
       httpOnly: true,
       sameSite: "lax",
@@ -32,44 +32,44 @@ export default async function LoginPage({
   }
 
   return (
-    <main className="mx-auto flex max-w-sm flex-1 flex-col justify-center gap-6 px-4 py-16">
-      <div>
-        <p className="text-sm font-medium text-blue-600">MortgageGeneral</p>
-        <h1 className="mt-1 text-2xl font-bold">Sign in</h1>
+    <main className="flex flex-1 items-center justify-center p-4">
+      <div className="w-full max-w-sm">
+        <div className="mb-6 flex items-center justify-center gap-2">
+          <div className="bg-primary text-primary-foreground flex h-9 w-9 items-center justify-center rounded-lg text-base font-bold">
+            M
+          </div>
+          <span className="text-lg font-semibold">MortgageGeneral</span>
+        </div>
+        <Card>
+          <CardHeader className="text-center">
+            <CardTitle className="text-xl">Sign in</CardTitle>
+            <CardDescription>Access your agent workspace</CardDescription>
+          </CardHeader>
+          <CardContent>
+            {hasError && (
+              <div className="bg-destructive/10 text-destructive mb-4 rounded-md px-3 py-2 text-sm">
+                Invalid email or password.
+              </div>
+            )}
+            <form action={login} className="flex flex-col gap-4">
+              <div className="flex flex-col gap-2">
+                <Label htmlFor="email">Email</Label>
+                <Input id="email" name="email" type="email" required placeholder="you@brokerage.com" />
+              </div>
+              <div className="flex flex-col gap-2">
+                <Label htmlFor="password">Password</Label>
+                <Input id="password" name="password" type="password" required placeholder="••••••••" />
+              </div>
+              <Button type="submit" className="w-full">
+                Sign in
+              </Button>
+            </form>
+            <p className="text-muted-foreground mt-4 text-center text-xs">
+              Demo: owner@acme.test / password123
+            </p>
+          </CardContent>
+        </Card>
       </div>
-
-      {hasError && (
-        <p className="rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-sm text-red-700 dark:border-red-800 dark:bg-red-950 dark:text-red-300">
-          Invalid email or password.
-        </p>
-      )}
-
-      <form action={login} className="flex flex-col gap-3">
-        <input
-          name="email"
-          type="email"
-          required
-          placeholder="Email"
-          className="rounded-lg border border-gray-300 px-3 py-2 dark:border-gray-700 dark:bg-gray-900"
-        />
-        <input
-          name="password"
-          type="password"
-          required
-          placeholder="Password"
-          className="rounded-lg border border-gray-300 px-3 py-2 dark:border-gray-700 dark:bg-gray-900"
-        />
-        <button
-          type="submit"
-          className="rounded-lg bg-blue-600 px-4 py-2.5 font-medium text-white hover:bg-blue-700"
-        >
-          Sign in
-        </button>
-      </form>
-
-      <p className="text-xs text-gray-400">
-        Demo: owner@acme.test / password123 (seeded).
-      </p>
     </main>
   );
 }

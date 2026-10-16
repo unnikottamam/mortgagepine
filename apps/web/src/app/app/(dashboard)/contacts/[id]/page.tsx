@@ -1,8 +1,14 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { revalidatePath } from "next/cache";
+import { ArrowLeft, Send } from "lucide-react";
 import { api } from "@/lib/api";
 import { getCurrentUser } from "@/lib/session";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
 
 export const dynamic = "force-dynamic";
 
@@ -26,9 +32,7 @@ function when(iso: string) {
       });
 }
 
-export default async function ContactDetailPage({
-  params,
-}: PageProps<"/app/contacts/[id]">) {
+export default async function ContactDetailPage({ params }: PageProps<"/app/contacts/[id]">) {
   const { id } = await params;
   const user = await getCurrentUser();
   const orgId = user?.organizationId ?? "";
@@ -36,6 +40,7 @@ export default async function ContactDetailPage({
   if (!contact) notFound();
 
   const name = [contact.first_name, contact.last_name].filter(Boolean).join(" ");
+  const init = [contact.first_name?.[0], contact.last_name?.[0]].filter(Boolean).join("").toUpperCase();
 
   async function addNote(formData: FormData) {
     "use server";
@@ -49,52 +54,66 @@ export default async function ContactDetailPage({
   }
 
   return (
-    <div className="flex max-w-3xl flex-col gap-6">
+    <div className="mx-auto flex max-w-3xl flex-col gap-6">
       <div>
-        <Link href="/contacts" className="text-xs text-gray-400 hover:text-blue-600">
-          ← Contacts
+        <Link
+          href="/contacts"
+          className="text-muted-foreground hover:text-foreground inline-flex items-center gap-1 text-xs"
+        >
+          <ArrowLeft className="h-3.5 w-3.5" /> Contacts
         </Link>
-        <h1 className="mt-1 text-2xl font-bold">{name}</h1>
-        <p className="text-sm text-gray-500">
-          {[contact.email, contact.phone].filter(Boolean).join(" · ") || "No contact info"}
-        </p>
+        <div className="mt-2 flex items-center gap-3">
+          <Avatar className="h-12 w-12">
+            <AvatarFallback className="bg-primary/10 text-primary font-semibold">
+              {init}
+            </AvatarFallback>
+          </Avatar>
+          <div>
+            <h1 className="text-2xl font-bold tracking-tight">{name}</h1>
+            <p className="text-muted-foreground text-sm">
+              {[contact.email, contact.phone].filter(Boolean).join(" · ") || "No contact info"}
+            </p>
+          </div>
+        </div>
       </div>
 
-      {/* Deals */}
-      <section>
-        <h2 className="mb-2 text-sm font-semibold text-gray-500">Deals</h2>
-        {contact.deals.length === 0 ? (
-          <p className="text-sm text-gray-400">No deals yet.</p>
-        ) : (
-          <ul className="flex flex-col gap-2">
-            {contact.deals.map((d) => (
-              <li
-                key={d.id}
-                className="flex items-center justify-between rounded-lg border border-gray-200 px-3 py-2 text-sm dark:border-gray-800"
-              >
-                <span>
-                  <span className="rounded bg-gray-100 px-1.5 py-0.5 text-xs dark:bg-gray-800">
-                    {d.stage}
-                  </span>{" "}
-                  {d.product ?? "—"}
-                </span>
-                <span className="text-gray-500">
-                  {d.loan_amount != null ? money.format(d.loan_amount) : ""}
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Deals</CardTitle>
+        </CardHeader>
+        <CardContent>
+          {contact.deals.length === 0 ? (
+            <p className="text-muted-foreground text-sm">No deals yet.</p>
+          ) : (
+            <ul className="flex flex-col gap-2">
+              {contact.deals.map((d) => (
+                <li
+                  key={d.id}
+                  className="flex items-center justify-between rounded-lg border px-3 py-2 text-sm"
+                >
+                  <span className="flex items-center gap-2">
+                    <Badge variant="secondary">{d.stage}</Badge>
+                    <span className="text-muted-foreground">{d.product ?? "—"}</span>
+                  </span>
+                  <span className="font-medium">
+                    {d.loan_amount != null ? money.format(d.loan_amount) : ""}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </CardContent>
+      </Card>
 
-      {/* Add activity */}
-      <section>
-        <h2 className="mb-2 text-sm font-semibold text-gray-500">Log activity</h2>
-        <form action={addNote} className="flex flex-col gap-2">
-          <div className="flex gap-2">
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Log activity</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <form action={addNote} className="flex flex-col gap-2 sm:flex-row">
             <select
               name="type"
-              className="rounded-lg border border-gray-300 px-2 py-2 text-sm dark:border-gray-700 dark:bg-gray-900"
+              className="border-input bg-transparent dark:bg-input/30 h-9 rounded-md border px-3 text-sm shadow-xs"
             >
               {ACTIVITY_TYPES.map((t) => (
                 <option key={t} value={t}>
@@ -102,44 +121,38 @@ export default async function ContactDetailPage({
                 </option>
               ))}
             </select>
-            <input
-              name="body"
-              required
-              placeholder="Add a note, call summary, email recap…"
-              className="flex-1 rounded-lg border border-gray-300 px-3 py-2 text-sm dark:border-gray-700 dark:bg-gray-900"
-            />
-            <button
-              type="submit"
-              className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white hover:bg-blue-700"
-            >
+            <Input name="body" required placeholder="Add a note, call summary, email recap…" className="flex-1" />
+            <Button type="submit">
+              <Send className="h-4 w-4" />
               Add
-            </button>
-          </div>
-        </form>
-      </section>
+            </Button>
+          </form>
+        </CardContent>
+      </Card>
 
-      {/* Timeline */}
-      <section>
-        <h2 className="mb-3 text-sm font-semibold text-gray-500">Timeline</h2>
-        {contact.activities.length === 0 ? (
-          <p className="text-sm text-gray-400">No activity yet. Log the first one above.</p>
-        ) : (
-          <ol className="flex flex-col gap-4 border-l border-gray-200 pl-4 dark:border-gray-800">
-            {contact.activities.map((a) => (
-              <li key={a.id} className="relative">
-                <span className="absolute -left-[21px] top-1 h-2 w-2 rounded-full bg-blue-500" />
-                <div className="flex items-center gap-2">
-                  <span className="rounded bg-gray-100 px-1.5 py-0.5 text-xs font-medium text-gray-600 dark:bg-gray-800 dark:text-gray-300">
-                    {a.type}
-                  </span>
-                  <span className="text-xs text-gray-400">{when(a.created_at)}</span>
-                </div>
-                <p className="mt-1 text-sm whitespace-pre-wrap">{a.body}</p>
-              </li>
-            ))}
-          </ol>
-        )}
-      </section>
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Timeline</CardTitle>
+        </CardHeader>
+        <CardContent>
+          {contact.activities.length === 0 ? (
+            <p className="text-muted-foreground text-sm">No activity yet. Log the first one above.</p>
+          ) : (
+            <ol className="border-border flex flex-col gap-5 border-l pl-5">
+              {contact.activities.map((a) => (
+                <li key={a.id} className="relative">
+                  <span className="bg-primary ring-background absolute -left-[26px] top-1 h-2.5 w-2.5 rounded-full ring-4" />
+                  <div className="flex items-center gap-2">
+                    <Badge variant="outline">{a.type}</Badge>
+                    <span className="text-muted-foreground text-xs">{when(a.created_at)}</span>
+                  </div>
+                  <p className="mt-1.5 text-sm whitespace-pre-wrap">{a.body}</p>
+                </li>
+              ))}
+            </ol>
+          )}
+        </CardContent>
+      </Card>
     </div>
   );
 }
