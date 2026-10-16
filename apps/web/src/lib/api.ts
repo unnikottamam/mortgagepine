@@ -1,15 +1,23 @@
 import "server-only";
+import { cookies } from "next/headers";
 import { API_URL } from "@/lib/config";
 
-/**
- * Thin typed client for the FastAPI backend (apps/api).
- * Resilient: returns a fallback on any failure (API down, not yet set up) so the
- * frontend still renders during development. Never throws to the page.
- */
-async function apiGet<T>(path: string, fallback: T): Promise<T> {
+export const SESSION_COOKIE = "mg_token";
+
+/** Bearer header from the session cookie, if present (server-side). */
+async function authHeader(): Promise<Record<string, string>> {
+  const token = (await cookies()).get(SESSION_COOKIE)?.value;
+  return token ? { authorization: `Bearer ${token}` } : {};
+}
+
+async function apiGet<T>(
+  path: string,
+  fallback: T,
+  opts: { auth?: boolean } = {},
+): Promise<T> {
   try {
     const res = await fetch(`${API_URL}${path}`, {
-      headers: { accept: "application/json" },
+      headers: { accept: "application/json", ...(opts.auth ? await authHeader() : {}) },
       cache: "no-store",
     });
     if (!res.ok) return fallback;
@@ -33,7 +41,7 @@ async function apiPost<T>(path: string, body: unknown): Promise<T | null> {
   }
 }
 
-// --- Types mirror the FastAPI Pydantic schemas (apps/api/app/schemas). ---
+// --- Types mirror the FastAPI Pydantic schemas (apps/api/app/schemas.py). ---
 
 export type Tenant = {
   id: string;
@@ -49,20 +57,52 @@ export type DashboardStats = {
   open_tasks: number;
 };
 
+export type Me = {
+  id: string;
+  email: string;
+  name: string | null;
+  role: string;
+  organization_id: string;
+};
+
 export const api = {
   getTenantByKey: (key: string) =>
     apiGet<Tenant | null>(`/v1/tenants/by-key/${encodeURIComponent(key)}`, null),
 
   getDashboardStats: (orgId: string) =>
-    apiGet<DashboardStats>(`/v1/orgs/${orgId}/dashboard`, {
-      leads: 0,
-      contacts: 0,
-      open_deals: 0,
-      open_tasks: 0,
-    }),
+    apiGet<DashboardStats>(
+      `/v1/orgs/${orgId}/dashboard`,
+      { leads: 0, contacts: 0, open_deals: 0, open_tasks: 0 },
+      { auth: true },
+    ),
 
   createLead: (
     orgId: string,
     lead: { name: string; email?: string; phone?: string; message?: string },
   ) => apiPost<{ id: string }>(`/v1/orgs/${orgId}/leads`, { ...lead, source: "website" }),
+
+  // --- auth ---
+  login: (email: string, password: string) =>
+    apiPost<{ access_token: string }>(`/v1/auth/login`, { email, password }),
+
+  register: (organization_name: string, email: string, password: string, name?: string) =>
+    apiPost<{ access_token: string }>(`/v1/auth/register`, {
+      organization_name,
+      email,
+      password,
+      name,
+    }),
+
+  me: async (token: string): Promise<Me | null> => {
+    try {
+      const res = await fetch(`${API_URL}/v1/auth/me`, {
+        headers: { accept: "application/json", authorization: `Bearer ${token}` },
+        cache: "no-store",
+      });
+      if (!res.ok) return null;
+      return (await res.json()) as Me;
+    } catch {
+      return null;
+    }
+  },
 };

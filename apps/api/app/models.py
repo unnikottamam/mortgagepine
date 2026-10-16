@@ -81,6 +81,7 @@ class User(Base):
     id: Mapped[str] = mapped_column(String, primary_key=True, default=_id)
     email: Mapped[str] = mapped_column(String, unique=True, index=True)
     name: Mapped[str | None] = mapped_column(String, nullable=True)
+    password_hash: Mapped[str | None] = mapped_column(String, nullable=True)
     role: Mapped[Role] = mapped_column(SAEnum(Role), default=Role.AGENT)
     nmls_id: Mapped[str | None] = mapped_column(String, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())

@@ -1,20 +1,18 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
+import { cookies } from "next/headers";
 import { getCurrentUser } from "@/lib/session";
+import { SESSION_COOKIE } from "@/lib/api";
 
-export default async function AppLayout({ children }: LayoutProps<"/app">) {
+async function logout() {
+  "use server";
+  (await cookies()).delete(SESSION_COOKIE);
+  redirect("/login");
+}
+
+export default async function DashboardLayout({ children }: LayoutProps<"/app">) {
   const user = await getCurrentUser();
-
-  if (!user) {
-    return (
-      <main className="mx-auto flex max-w-md flex-1 flex-col justify-center gap-4 px-4 text-center">
-        <h1 className="text-2xl font-bold">Sign in required</h1>
-        <p className="text-gray-600 dark:text-gray-400">
-          Authentication is wired in Phase 1 (Auth.js). In development a demo
-          session is provided automatically.
-        </p>
-      </main>
-    );
-  }
+  if (!user) redirect("/login");
 
   return (
     <div className="flex min-h-full flex-1">
@@ -41,12 +39,19 @@ export default async function AppLayout({ children }: LayoutProps<"/app">) {
       <div className="flex flex-1 flex-col">
         <header className="flex items-center justify-between border-b border-gray-200 px-6 py-3 dark:border-gray-800">
           <span className="text-sm text-gray-500">Agent workspace</span>
-          <span className="text-sm">
-            {user.name ?? user.email}{" "}
-            <span className="rounded bg-gray-100 px-1.5 py-0.5 text-xs text-gray-600 dark:bg-gray-800 dark:text-gray-300">
-              {user.role}
+          <div className="flex items-center gap-3 text-sm">
+            <span>
+              {user.name ?? user.email}{" "}
+              <span className="rounded bg-gray-100 px-1.5 py-0.5 text-xs text-gray-600 dark:bg-gray-800 dark:text-gray-300">
+                {user.role}
+              </span>
             </span>
-          </span>
+            <form action={logout}>
+              <button className="rounded-md border border-gray-300 px-2.5 py-1 text-xs hover:bg-gray-100 dark:border-gray-700 dark:hover:bg-gray-800">
+                Sign out
+              </button>
+            </form>
+          </div>
         </header>
         <main className="flex-1 p-6">{children}</main>
       </div>

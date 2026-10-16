@@ -57,7 +57,9 @@ cd apps/api && uv run ruff check .  # backend lint
 
 ## Status
 
-**Phase 0 (foundation) complete:** monorepo; Next.js frontend with multi-tenant
-routing (API-driven); FastAPI backend with models, Alembic, seed, endpoints
-(incl. `/v1/qualify` deterministic engine) and Celery stubs. Next: Auth.js +
-API auth (Phase 1), first Alembic migration, Strapi scaffold. See `PLAN.md` §8.
+**Phase 0 complete; Phase 1 started.** Monorepo; Next.js frontend with
+multi-tenant routing (API-driven); FastAPI backend with models, Alembic, seed,
+endpoints (incl. `/v1/qualify`) and Celery stubs. **Auth is in:** FastAPI
+bcrypt+JWT with a login/me/register flow; the web keeps the JWT in an httpOnly
+cookie and gates `/app` (login at `/app/login`; demo `owner@acme.test` /
+`password123`). Next: pipeline board, contact timeline, tasks. See `PLAN.md` §8.

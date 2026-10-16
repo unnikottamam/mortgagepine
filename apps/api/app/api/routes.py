@@ -4,8 +4,9 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
+from app.api.deps import get_current_user, require_org
 from app.db.base import get_db
-from app.models import Contact, Deal, DealStage, Lead, LeadStatus, Organization, Task
+from app.models import Contact, Deal, DealStage, Lead, LeadStatus, Organization, Task, User
 from app.schemas import DashboardStats, LeadCreate, LeadOut, TenantOut
 from app.services.qualification import QualificationInput, qualify
 
@@ -22,7 +23,13 @@ def get_tenant_by_key(key: str, db: Session = Depends(get_db)) -> Organization |
 
 
 @router.get("/orgs/{org_id}/dashboard", response_model=DashboardStats)
-def dashboard(org_id: str, db: Session = Depends(get_db)) -> DashboardStats:
+def dashboard(
+    org_id: str,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> DashboardStats:
+    require_org(user, org_id)
+
     def count(stmt) -> int:
         return db.execute(stmt).scalar_one()
 

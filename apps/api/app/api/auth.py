@@ -1,0 +1,64 @@
+from __future__ import annotations
+
+from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from app.api.deps import get_current_user
+from app.core.security import create_access_token, hash_password, verify_password
+from app.db.base import get_db
+from app.models import Organization, Role, User
+from app.schemas import LoginIn, MeOut, RegisterIn, TokenOut
+
+router = APIRouter(prefix="/v1/auth", tags=["auth"])
+
+
+def _slugify(name: str) -> str:
+    base = "".join(c if c.isalnum() else "-" for c in name.lower()).strip("-")
+    return "-".join(filter(None, base.split("-"))) or "org"
+
+
+@router.post("/login", response_model=TokenOut)
+def login(payload: LoginIn, db: Session = Depends(get_db)) -> TokenOut:
+    user = db.execute(select(User).where(User.email == payload.email)).scalar_one_or_none()
+    if user is None or not user.password_hash or not verify_password(payload.password, user.password_hash):
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="invalid credentials")
+    return TokenOut(access_token=create_access_token(user.id, user.organization_id))
+
+
+@router.get("/me", response_model=MeOut)
+def me(user: User = Depends(get_current_user)) -> MeOut:
+    return MeOut(
+        id=user.id,
+        email=user.email,
+        name=user.name,
+        role=user.role.value,
+        organization_id=user.organization_id,
+    )
+
+
+@router.post("/register", response_model=TokenOut, status_code=201)
+def register(payload: RegisterIn, db: Session = Depends(get_db)) -> TokenOut:
+    """Create a new organization and its owner. (Broker/team self-signup.)"""
+    existing = db.execute(select(User).where(User.email == payload.email)).scalar_one_or_none()
+    if existing is not None:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="email already registered")
+
+    slug = _slugify(payload.organization_name)
+    if db.execute(select(Organization).where(Organization.slug == slug)).scalar_one_or_none():
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="organization name taken")
+
+    org = Organization(name=payload.organization_name, slug=slug)
+    db.add(org)
+    db.flush()
+    user = User(
+        email=payload.email,
+        name=payload.name,
+        password_hash=hash_password(payload.password),
+        role=Role.OWNER,
+        organization_id=org.id,
+    )
+    db.add(user)
+    db.commit()
+    db.refresh(user)
+    return TokenOut(access_token=create_access_token(user.id, user.organization_id))

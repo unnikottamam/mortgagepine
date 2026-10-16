@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from app.core.security import hash_password
 from app.db.base import SessionLocal
 from app.models import Contact, Deal, DealStage, Lead, Organization, Role, Task, User
 
@@ -23,6 +24,7 @@ def main() -> None:
                 id="dev-user",
                 email="owner@acme.test",
                 name="Demo Owner",
+                password_hash=hash_password("password123"),  # demo only
                 role=Role.OWNER,
                 organization_id="dev-org",
             )

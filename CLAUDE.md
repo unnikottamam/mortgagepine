@@ -41,8 +41,10 @@ Deployment, environments, and release process live in **`DEPLOY.md`**.
   scheduled data/ML batch pipelines.
 - **CMS — `apps/cms`:** **Strapi** (headless) for per-broker site content — to scaffold.
 - **Doc extraction:** Anthropic API (Claude vision), Phase 6.
-- **Auth:** Auth.js on the web ↔ API tokens — **Phase 1**; web `session.ts` is a
-  dev placeholder.
+- **Auth (built, Phase 1):** FastAPI owns identity — bcrypt passwords + JWT
+  (`/v1/auth/login|me|register`). The web stores the JWT in an **httpOnly cookie**
+  (`mg_token`), `session.ts` validates it via `/auth/me`, and the `(dashboard)`
+  layout gates `/app`. Login at `/app/login`. Demo: `owner@acme.test` / `password123`.
 - **Hosting:** Vercel (web) + container host (API/worker/CMS) + Neon (Canadian
   region) + Redis + R2. See DEPLOY.md.
 

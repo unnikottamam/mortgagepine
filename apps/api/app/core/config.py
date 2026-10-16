@@ -22,6 +22,11 @@ class Settings(BaseSettings):
         "http://app.localhost:3000",
     ]
 
+    # Auth (JWT). Override jwt_secret in every non-dev environment.
+    jwt_secret: str = "dev-insecure-change-me-min-32-bytes-long-000"
+    jwt_algorithm: str = "HS256"
+    access_token_expire_minutes: int = 60 * 12  # 12h
+
     # Claude vision for document extraction (Phase 6).
     anthropic_api_key: str = ""
 

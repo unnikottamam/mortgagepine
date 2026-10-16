@@ -330,11 +330,15 @@ privacy/mortgage compliance advisor **before** building the credit/lender path.
   placeholder); first Alembic migration against a live DB; Strapi scaffold; CI.
 - **Deliverable met:** deployable skeleton (see `DEPLOY.md`).
 
-### Phase 1 — Lead capture + CRM core (MVP)
-- Contact & Deal models, pipeline board (drag between stages).
-- Public lead form + one landing page template → creates Lead/Contact.
-- Activity timeline, tasks & reminders.
-- Basic dashboard.
+### Phase 1 — Auth + Lead capture + CRM core (MVP)  🔄 in progress
+- ✅ **Auth**: FastAPI owns identity (bcrypt + JWT; `/v1/auth/login|me|register`);
+  web keeps the JWT in an httpOnly cookie, `session.ts` validates via `/auth/me`,
+  the `(dashboard)` layout gates `/app`, login at `/app/login`. _(Chose backend
+  JWT + cookie over Auth.js: the Python backend is the identity source of record,
+  and Auth.js assumes Next owns auth.)_
+- ⏭ Contact & Deal models, pipeline board (drag between stages).
+- ⏭ Public lead form + landing page template → Lead/Contact (lead intake done).
+- ⏭ Activity timeline, tasks & reminders; richer dashboard.
 
 ### Phase 2 — Communication & automation
 - Email/SMS send + logging; templates.

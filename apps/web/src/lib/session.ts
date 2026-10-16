@@ -1,16 +1,10 @@
 import "server-only";
+import { cookies } from "next/headers";
+import { api, SESSION_COOKIE } from "@/lib/api";
 
-// Roles mirror the backend (apps/api). Kept local now that the web app is a
-// pure frontend (no Prisma).
+// Roles mirror the backend (apps/api).
 export type Role = "OWNER" | "ADMIN" | "AGENT";
 
-/**
- * Session & role-based access — PLACEHOLDER for Phase 0.
- *
- * Phase 1 wires real auth (Auth.js / NextAuth) here. Until then, in development
- * we return a demo session so the dashboard and role gates are exercisable.
- * In production this throws, so nothing ships silently unauthenticated.
- */
 export type SessionUser = {
   id: string;
   email: string;
@@ -19,18 +13,20 @@ export type SessionUser = {
   organizationId: string;
 };
 
+/** The signed-in user, or null. Validates the JWT cookie against the API. */
 export async function getCurrentUser(): Promise<SessionUser | null> {
-  if (process.env.NODE_ENV === "production") {
-    // TODO(Phase 1): read the real session from Auth.js and return the user.
-    return null;
-  }
-  // Dev stand-in. Matches the seeded demo owner (see prisma/seed.ts).
+  const token = (await cookies()).get(SESSION_COOKIE)?.value;
+  if (!token) return null;
+
+  const me = await api.me(token);
+  if (!me) return null;
+
   return {
-    id: "dev-user",
-    email: "owner@acme.test",
-    name: "Demo Owner",
-    role: "OWNER",
-    organizationId: "dev-org",
+    id: me.id,
+    email: me.email,
+    name: me.name,
+    role: me.role as Role,
+    organizationId: me.organization_id,
   };
 }
 

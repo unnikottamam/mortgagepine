@@ -31,3 +31,30 @@ class LeadOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: str
+
+
+class LoginIn(BaseModel):
+    email: str
+    password: str
+
+
+class TokenOut(BaseModel):
+    access_token: str
+    token_type: str = "bearer"
+
+
+class MeOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    email: str
+    name: str | None = None
+    role: str
+    organization_id: str
+
+
+class RegisterIn(BaseModel):
+    organization_name: str
+    email: str
+    password: str
+    name: str | None = None
