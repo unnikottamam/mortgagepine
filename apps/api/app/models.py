@@ -6,6 +6,7 @@ from decimal import Decimal
 from uuid import uuid4
 
 from sqlalchemy import (
+    JSON,
     Boolean,
     DateTime,
     ForeignKey,
@@ -191,6 +192,49 @@ class LandingPage(Base):
     )
 
 
-# NOTE: qualification/underwriting models (DocumentExtraction, CreditCheck,
-# QualificationResult, LenderSubmission, Consent) arrive in Phases 5–7.
-# See PLAN.md §6 and §11.
+class DocumentType(str, enum.Enum):
+    PAYSTUB = "PAYSTUB"
+    T4 = "T4"
+    NOA = "NOA"  # Notice of Assessment
+    BANK_STATEMENT = "BANK_STATEMENT"
+    ID = "ID"
+    OTHER = "OTHER"
+
+
+class DocumentStatus(str, enum.Enum):
+    PENDING = "PENDING"  # uploaded; awaiting extraction / manual entry
+    EXTRACTED = "EXTRACTED"  # AI produced draft fields; awaiting agent review
+    CONFIRMED = "CONFIRMED"  # agent reviewed/corrected — safe to use
+    FAILED = "FAILED"  # extraction errored
+
+
+class Document(Base):
+    """An uploaded client document (paystub, T4, etc.) with AI-extracted fields.
+
+    Extracted values are a DRAFT until an agent confirms them (human in the loop,
+    PLAN.md §11). Do not log `extracted` contents (PII).
+    """
+
+    __tablename__ = "documents"
+
+    id: Mapped[str] = mapped_column(String, primary_key=True, default=_id)
+    doc_type: Mapped[DocumentType] = mapped_column(SAEnum(DocumentType), default=DocumentType.OTHER)
+    filename: Mapped[str] = mapped_column(String)
+    content_type: Mapped[str | None] = mapped_column(String, nullable=True)
+    storage_key: Mapped[str] = mapped_column(String)
+    status: Mapped[DocumentStatus] = mapped_column(
+        SAEnum(DocumentStatus), default=DocumentStatus.PENDING
+    )
+    extracted: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+    confirmed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+    organization_id: Mapped[str] = mapped_column(
+        ForeignKey("organizations.id", ondelete="CASCADE"), index=True
+    )
+    contact_id: Mapped[str] = mapped_column(ForeignKey("contacts.id", ondelete="CASCADE"))
+    confirmed_by: Mapped[str | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+
+
+# NOTE: credit/lender models (CreditCheck, QualificationResult, LenderSubmission,
+# Consent) arrive in Phase 7. See PLAN.md §6 and §11.

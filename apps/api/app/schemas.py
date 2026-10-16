@@ -223,6 +223,22 @@ class TaskUpdate(BaseModel):
     due_at: datetime | None = None
 
 
+class DocumentOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    doc_type: str
+    filename: str
+    status: str
+    extracted: dict | None = None
+    contact_id: str
+    created_at: datetime
+
+
+class DocumentConfirm(BaseModel):
+    extracted: dict | None = None  # agent-corrected fields
+
+
 class LoginIn(BaseModel):
     email: str
     password: str

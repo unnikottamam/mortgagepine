@@ -1,6 +1,8 @@
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, HTTPException
+from datetime import UTC, datetime
+
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
@@ -12,6 +14,9 @@ from app.models import (
     Contact,
     Deal,
     DealStage,
+    Document,
+    DocumentStatus,
+    DocumentType,
     Lead,
     LeadStatus,
     Organization,
@@ -28,6 +33,8 @@ from app.schemas import (
     DealCreate,
     DealOut,
     DealStageUpdate,
+    DocumentConfirm,
+    DocumentOut,
     LeadConvertOut,
     LeadCreate,
     LeadOut,
@@ -38,6 +45,7 @@ from app.schemas import (
     TaskUpdate,
     TenantOut,
 )
+from app.services import extraction, storage
 from app.services.qualification import QualificationInput, qualify
 
 router = APIRouter(prefix="/v1")
@@ -468,6 +476,95 @@ def delete_task(
         raise HTTPException(status_code=404, detail="task not found")
     db.delete(task)
     db.commit()
+
+
+MAX_DOC_BYTES = 15 * 1024 * 1024  # 15 MB
+
+
+@router.post(
+    "/orgs/{org_id}/contacts/{contact_id}/documents",
+    response_model=DocumentOut,
+    status_code=201,
+)
+async def upload_document(
+    org_id: str,
+    contact_id: str,
+    doc_type: str = Form("OTHER"),
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> Document:
+    require_org(user, org_id)
+    contact = db.get(Contact, contact_id)
+    if contact is None or contact.organization_id != org_id:
+        raise HTTPException(status_code=404, detail="contact not found")
+    try:
+        dtype = DocumentType(doc_type)
+    except ValueError as err:
+        raise HTTPException(status_code=422, detail="invalid document type") from err
+
+    data = await file.read()
+    if not data:
+        raise HTTPException(status_code=422, detail="empty file")
+    if len(data) > MAX_DOC_BYTES:
+        raise HTTPException(status_code=413, detail="file too large (max 15 MB)")
+
+    key = storage.save_file(org_id, file.filename or "document", data)
+    status_str, fields = extraction.run_extraction(data, file.content_type, dtype.value)
+
+    doc = Document(
+        organization_id=org_id,
+        contact_id=contact_id,
+        doc_type=dtype,
+        filename=file.filename or "document",
+        content_type=file.content_type,
+        storage_key=key,
+        status=DocumentStatus(status_str),
+        extracted=fields or None,
+    )
+    db.add(doc)
+    db.commit()
+    db.refresh(doc)
+    return doc
+
+
+@router.get("/orgs/{org_id}/contacts/{contact_id}/documents", response_model=list[DocumentOut])
+def list_documents(
+    org_id: str,
+    contact_id: str,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> list[Document]:
+    require_org(user, org_id)
+    rows = db.execute(
+        select(Document)
+        .where(Document.organization_id == org_id, Document.contact_id == contact_id)
+        .order_by(Document.created_at.desc())
+    ).scalars().all()
+    return list(rows)
+
+
+@router.patch("/orgs/{org_id}/documents/{doc_id}", response_model=DocumentOut)
+def confirm_document(
+    org_id: str,
+    doc_id: str,
+    payload: DocumentConfirm,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> Document:
+    """Agent reviews/corrects the extracted fields and confirms them (human in the loop)."""
+    require_org(user, org_id)
+    doc = db.get(Document, doc_id)
+    if doc is None or doc.organization_id != org_id:
+        raise HTTPException(status_code=404, detail="document not found")
+    if payload.extracted is not None:
+        doc.extracted = payload.extracted
+    doc.status = DocumentStatus.CONFIRMED
+    doc.confirmed_by = user.id
+    doc.confirmed_at = datetime.now(UTC)
+    db.commit()
+    db.refresh(doc)
+    return doc
 
 
 @router.post("/qualify")

@@ -29,6 +29,8 @@ class Settings(BaseSettings):
 
     # Claude vision for document extraction (Phase 6).
     anthropic_api_key: str = ""
+    anthropic_model: str = "claude-opus-5-5"
+    documents_dir: str = ".uploads"  # local dev store; prod uses Cloudflare R2
 
     # Regulated integrations (Phase 7) — blank until contracts are in place.
     credit_bureau_provider: str = ""

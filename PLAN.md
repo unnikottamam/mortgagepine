@@ -398,12 +398,16 @@ privacy/mortgage compliance advisor **before** building the credit/lender path.
 - ✅ Public widget now also shows **cash-to-close** (province + first-time + Toronto).
 - ⏭ CMS-managed site content (Sanity); Phase 6 document intelligence.
 
-### Phase 6 — Document intelligence (Claude vision + agent review)
-- Secure upload → async extraction job (Inngest) → Claude vision returns a
-  typed JSON schema (employer, pay frequency, gross/net, YTD, balances).
-- **Agent review/correction UI**: nothing feeds the engine until confirmed.
-- Basic tamper/consistency checks; full audit trail; Canadian-region processing.
-- Feeds verified figures into the Phase 5 engine.
+### Phase 6 — Document intelligence (Claude vision + agent review) 🔄
+- ✅ Upload (paystub/T4/NOA/bank statement/ID) → stored (local dev; R2 in prod) →
+  **Claude vision extraction** (`app/services/extraction.py`, model configurable,
+  guarded by `ANTHROPIC_API_KEY`; falls back to manual entry when unset) → draft
+  fields. Document model + migration; upload/list/confirm endpoints.
+- ✅ **Agent review/correction UI** on the contact page: nothing is trusted until
+  an agent confirms (status PENDING/EXTRACTED → CONFIRMED). PII-minimized prompts
+  (no full ID/account numbers); extracted contents never logged.
+- ⏭ Move extraction to the Celery worker (async); feed confirmed figures into the
+  Phase 5 engine; tamper/consistency checks; R2 + encryption + audit trail.
 
 ### Phase 7 — Credit pull + lender submission (regulated, funded)
 - **Prereqs (non-engineering):** bureau agreement/aggregator, lender network

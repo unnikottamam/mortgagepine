@@ -109,6 +109,16 @@ export type ContactDetail = ContactRow & {
   activities: Activity[];
 };
 
+export type Document = {
+  id: string;
+  doc_type: string;
+  filename: string;
+  status: string;
+  extracted: Record<string, unknown> | null;
+  contact_id: string;
+  created_at: string;
+};
+
 export type Task = {
   id: string;
   title: string;
@@ -303,6 +313,31 @@ export const api = {
 
   qualify: (input: QualificationInput) =>
     apiPost<QualificationResult>(`/v1/qualify`, input),
+
+  getDocuments: (orgId: string, contactId: string) =>
+    apiGet<Document[]>(`/v1/orgs/${orgId}/contacts/${contactId}/documents`, [], {
+      auth: true,
+    }),
+
+  uploadDocument: async (
+    orgId: string,
+    contactId: string,
+    formData: FormData,
+  ): Promise<Document | null> => {
+    try {
+      const res = await fetch(
+        `${API_URL}/v1/orgs/${orgId}/contacts/${contactId}/documents`,
+        { method: "POST", headers: { ...(await authHeader()) }, body: formData },
+      );
+      if (!res.ok) return null;
+      return (await res.json()) as Document;
+    } catch {
+      return null;
+    }
+  },
+
+  confirmDocument: (orgId: string, docId: string, extracted: Record<string, unknown>) =>
+    apiPatch<Document>(`/v1/orgs/${orgId}/documents/${docId}`, { extracted }),
 
   // --- auth ---
   login: (email: string, password: string) =>

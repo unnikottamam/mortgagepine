@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import AddActivity from "./AddActivity";
 import ContactInfo from "./ContactInfo";
+import Documents from "./Documents";
 
 export const dynamic = "force-dynamic";
 
@@ -36,6 +37,7 @@ export default async function ContactDetailPage({ params }: PageProps<"/app/cont
   const orgId = user?.organizationId ?? "";
   const contact = await api.getContact(orgId, id);
   if (!contact) notFound();
+  const documents = await api.getDocuments(orgId, id);
 
   const name = [contact.first_name, contact.last_name].filter(Boolean).join(" ");
   const init = [contact.first_name?.[0], contact.last_name?.[0]].filter(Boolean).join("").toUpperCase();
@@ -61,6 +63,27 @@ export default async function ContactDetailPage({ params }: PageProps<"/app/cont
     const u = await getCurrentUser();
     if (!u) return false;
     const res = await api.updateContact(u.organizationId, id, data);
+    revalidatePath(`/contacts/${id}`);
+    return res !== null;
+  }
+
+  async function uploadDoc(formData: FormData): Promise<boolean> {
+    "use server";
+    const u = await getCurrentUser();
+    if (!u) return false;
+    const res = await api.uploadDocument(u.organizationId, id, formData);
+    revalidatePath(`/contacts/${id}`);
+    return res !== null;
+  }
+
+  async function confirmDoc(
+    docId: string,
+    extracted: Record<string, unknown>,
+  ): Promise<boolean> {
+    "use server";
+    const u = await getCurrentUser();
+    if (!u) return false;
+    const res = await api.confirmDocument(u.organizationId, docId, extracted);
     revalidatePath(`/contacts/${id}`);
     return res !== null;
   }
@@ -121,6 +144,15 @@ export default async function ContactDetailPage({ params }: PageProps<"/app/cont
               ))}
             </ul>
           )}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Documents</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <Documents documents={documents} uploadDoc={uploadDoc} confirmDoc={confirmDoc} />
         </CardContent>
       </Card>
 
