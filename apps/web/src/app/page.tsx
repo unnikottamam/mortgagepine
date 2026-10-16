@@ -15,7 +15,7 @@ export default function Home() {
     <main className="mx-auto flex w-full max-w-4xl flex-1 flex-col justify-center gap-10 px-4 py-20">
       <div className="flex flex-col gap-5">
         <span className="bg-primary/10 text-primary w-fit rounded-full px-3 py-1 text-xs font-semibold">
-          MortgageGeneral
+          Lendbridge
         </span>
         <h1 className="text-4xl font-bold tracking-tight sm:text-5xl">
           Everything a mortgage broker needs, in one place.

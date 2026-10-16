@@ -1,14 +1,14 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import { ArrowLeft, Send } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import { api } from "@/lib/api";
 import { getCurrentUser } from "@/lib/session";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
+import AddActivity from "./AddActivity";
+import ContactInfo from "./ContactInfo";
 
 export const dynamic = "force-dynamic";
 
@@ -17,8 +17,6 @@ const money = new Intl.NumberFormat("en-CA", {
   currency: "CAD",
   maximumFractionDigits: 0,
 });
-
-const ACTIVITY_TYPES = ["NOTE", "CALL", "EMAIL", "SMS", "MEETING"];
 
 function when(iso: string) {
   const d = new Date(iso);
@@ -41,16 +39,30 @@ export default async function ContactDetailPage({ params }: PageProps<"/app/cont
 
   const name = [contact.first_name, contact.last_name].filter(Boolean).join(" ");
   const init = [contact.first_name?.[0], contact.last_name?.[0]].filter(Boolean).join("").toUpperCase();
+  const incomplete = !contact.email || !contact.phone || !contact.address;
 
-  async function addNote(formData: FormData) {
+  async function addNote(type: string, body: string): Promise<boolean> {
     "use server";
     const u = await getCurrentUser();
-    if (!u) return;
-    const type = String(formData.get("type") ?? "NOTE");
-    const body = String(formData.get("body") ?? "").trim();
-    if (!body) return;
-    await api.addActivity(u.organizationId, id, type, body);
+    if (!u || !body.trim()) return false;
+    const res = await api.addActivity(u.organizationId, id, type, body.trim());
     revalidatePath(`/contacts/${id}`);
+    return res !== null;
+  }
+
+  async function saveContact(data: {
+    first_name: string;
+    last_name?: string;
+    email: string;
+    phone: string;
+    address: string;
+  }): Promise<boolean> {
+    "use server";
+    const u = await getCurrentUser();
+    if (!u) return false;
+    const res = await api.updateContact(u.organizationId, id, data);
+    revalidatePath(`/contacts/${id}`);
+    return res !== null;
   }
 
   return (
@@ -68,14 +80,21 @@ export default async function ContactDetailPage({ params }: PageProps<"/app/cont
               {init}
             </AvatarFallback>
           </Avatar>
-          <div>
+          <div className="flex items-center gap-2">
             <h1 className="text-2xl font-bold tracking-tight">{name}</h1>
-            <p className="text-muted-foreground text-sm">
-              {[contact.email, contact.phone].filter(Boolean).join(" · ") || "No contact info"}
-            </p>
+            {incomplete && <Badge variant="destructive">Incomplete</Badge>}
           </div>
         </div>
       </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Contact info</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <ContactInfo contact={contact} save={saveContact} />
+        </CardContent>
+      </Card>
 
       <Card>
         <CardHeader>
@@ -110,23 +129,7 @@ export default async function ContactDetailPage({ params }: PageProps<"/app/cont
           <CardTitle className="text-base">Log activity</CardTitle>
         </CardHeader>
         <CardContent>
-          <form action={addNote} className="flex flex-col gap-2 sm:flex-row">
-            <select
-              name="type"
-              className="border-input bg-transparent dark:bg-input/30 h-9 rounded-md border px-3 text-sm shadow-xs"
-            >
-              {ACTIVITY_TYPES.map((t) => (
-                <option key={t} value={t}>
-                  {t}
-                </option>
-              ))}
-            </select>
-            <Input name="body" required placeholder="Add a note, call summary, email recap…" className="flex-1" />
-            <Button type="submit">
-              <Send className="h-4 w-4" />
-              Add
-            </Button>
-          </form>
+          <AddActivity addNote={addNote} />
         </CardContent>
       </Card>
 

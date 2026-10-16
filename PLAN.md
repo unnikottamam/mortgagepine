@@ -1,4 +1,4 @@
-# MortgageGeneral — Analysis & Project Plan
+# Lendbridge — Analysis & Project Plan
 
 _Last updated: 2026-10-16_
 

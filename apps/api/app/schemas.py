@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, field_validator
 
 
 class TenantOut(BaseModel):
@@ -86,7 +86,26 @@ class ContactRow(BaseModel):
     last_name: str | None = None
     email: str | None = None
     phone: str | None = None
+    address: str | None = None
     created_at: datetime
+
+
+class ContactUpdate(BaseModel):
+    """Editing a contact. Email, phone, and address are mandatory (non-empty)."""
+
+    first_name: str
+    last_name: str | None = None
+    email: str
+    phone: str
+    address: str
+
+    @field_validator("first_name", "email", "phone", "address")
+    @classmethod
+    def _required(cls, v: str) -> str:
+        v = (v or "").strip()
+        if not v:
+            raise ValueError("this field is required")
+        return v
 
 
 class ActivityOut(BaseModel):
@@ -109,6 +128,7 @@ class ContactDetail(BaseModel):
     last_name: str | None = None
     email: str | None = None
     phone: str | None = None
+    address: str | None = None
     created_at: datetime
     deals: list[DealOut] = []
     activities: list[ActivityOut] = []

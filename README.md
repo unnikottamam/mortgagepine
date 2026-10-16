@@ -1,4 +1,4 @@
-# MortgageGeneral (mgeneral)
+# Lendbridge (mgeneral)
 
 A platform for mortgage brokers: lead capture, a **per-broker website**
 (subdomain + custom domain), client/pipeline management, and an ML/data-pipeline

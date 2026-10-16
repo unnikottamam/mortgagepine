@@ -1,6 +1,6 @@
 # DEPLOY.md — Deployment & Environments
 
-How to run, configure, and ship **MortgageGeneral (mgeneral)**.
+How to run, configure, and ship **Lendbridge (mgeneral)**.
 See `PLAN.md` for architecture and `CLAUDE.md` for orientation.
 
 > Target stack (revised 2026-10-16): **monorepo** — Next.js frontend (Vercel),

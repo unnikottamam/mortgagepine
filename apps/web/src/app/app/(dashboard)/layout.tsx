@@ -11,7 +11,6 @@ import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
-  DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
@@ -41,9 +40,9 @@ export default async function DashboardLayout({ children }: LayoutProps<"/app">)
       <aside className="bg-sidebar border-sidebar-border hidden w-64 shrink-0 flex-col border-r p-4 md:flex">
         <div className="mb-6 flex items-center gap-2 px-2">
           <div className="bg-primary text-primary-foreground flex h-8 w-8 items-center justify-center rounded-lg text-sm font-bold">
-            M
+            L
           </div>
-          <span className="text-sidebar-foreground font-semibold">MortgageGeneral</span>
+          <span className="text-sidebar-foreground font-semibold">Lendbridge</span>
         </div>
         <SidebarNav />
         <div className="text-sidebar-foreground/50 mt-auto px-2 text-xs">
@@ -66,13 +65,13 @@ export default async function DashboardLayout({ children }: LayoutProps<"/app">)
                 <span className="hidden text-sm sm:inline">{user.name ?? user.email}</span>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-56">
-                <DropdownMenuLabel className="flex flex-col gap-1">
-                  <span>{user.name ?? "Account"}</span>
-                  <span className="text-muted-foreground text-xs font-normal">{user.email}</span>
+                <div className="flex flex-col gap-1 px-2 py-1.5 text-sm">
+                  <span className="font-medium">{user.name ?? "Account"}</span>
+                  <span className="text-muted-foreground text-xs">{user.email}</span>
                   <Badge variant="secondary" className="mt-1 w-fit">
                     {user.role}
                   </Badge>
-                </DropdownMenuLabel>
+                </div>
                 <DropdownMenuSeparator />
                 <form action={logout}>
                   <button
@@ -87,7 +86,7 @@ export default async function DashboardLayout({ children }: LayoutProps<"/app">)
             </DropdownMenu>
           </div>
         </header>
-        <main className="mx-auto w-full max-w-6xl flex-1 p-6">{children}</main>
+        <main className="mx-auto w-full max-w-[1600px] flex-1 p-6">{children}</main>
       </div>
     </div>
   );

@@ -36,9 +36,9 @@ export default async function LoginPage({ searchParams }: PageProps<"/app/login"
       <div className="w-full max-w-sm">
         <div className="mb-6 flex items-center justify-center gap-2">
           <div className="bg-primary text-primary-foreground flex h-9 w-9 items-center justify-center rounded-lg text-base font-bold">
-            M
+            L
           </div>
-          <span className="text-lg font-semibold">MortgageGeneral</span>
+          <span className="text-lg font-semibold">Lendbridge</span>
         </div>
         <Card>
           <CardHeader className="text-center">

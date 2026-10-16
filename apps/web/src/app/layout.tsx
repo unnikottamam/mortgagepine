@@ -15,7 +15,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "MortgageGeneral",
+  title: "Lendbridge",
   description: "Leads, websites, and client management for mortgage brokers.",
 };
 

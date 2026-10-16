@@ -23,6 +23,7 @@ from app.schemas import (
     ActivityOut,
     ContactDetail,
     ContactRow,
+    ContactUpdate,
     DashboardStats,
     DealCreate,
     DealOut,
@@ -301,10 +302,33 @@ def get_contact(
         last_name=contact.last_name,
         email=contact.email,
         phone=contact.phone,
+        address=contact.address,
         created_at=contact.created_at,
         deals=[_deal_out(d, contact) for d in deals],
         activities=[ActivityOut.model_validate(a) for a in activities],
     )
+
+
+@router.patch("/orgs/{org_id}/contacts/{contact_id}", response_model=ContactRow)
+def update_contact(
+    org_id: str,
+    contact_id: str,
+    payload: ContactUpdate,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> Contact:
+    require_org(user, org_id)
+    contact = db.get(Contact, contact_id)
+    if contact is None or contact.organization_id != org_id:
+        raise HTTPException(status_code=404, detail="contact not found")
+    contact.first_name = payload.first_name
+    contact.last_name = payload.last_name
+    contact.email = payload.email
+    contact.phone = payload.phone
+    contact.address = payload.address
+    db.commit()
+    db.refresh(contact)
+    return contact
 
 
 @router.post(

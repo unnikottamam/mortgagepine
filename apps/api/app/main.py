@@ -8,7 +8,7 @@ from app.api.routes import router
 from app.core.config import settings
 
 app = FastAPI(
-    title="MortgageGeneral API",
+    title="Lendbridge API",
     version="0.1.0",
     description="Core backend: CRM data, qualification engine, ML/data pipelines.",
 )

@@ -93,6 +93,7 @@ export type ContactRow = {
   last_name: string | null;
   email: string | null;
   phone: string | null;
+  address: string | null;
   created_at: string;
 };
 
@@ -194,6 +195,18 @@ export const api = {
       type,
       body,
     }),
+
+  updateContact: (
+    orgId: string,
+    contactId: string,
+    data: {
+      first_name: string;
+      last_name?: string;
+      email: string;
+      phone: string;
+      address: string;
+    },
+  ) => apiPatch<ContactRow>(`/v1/orgs/${orgId}/contacts/${contactId}`, data),
 
   // --- auth ---
   login: (email: string, password: string) =>
