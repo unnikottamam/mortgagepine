@@ -342,8 +342,11 @@ privacy/mortgage compliance advisor **before** building the credit/lender path.
 - ✅ **Leads inbox**: `/app/leads` — list with status filter tabs, inline status
   change (NEW→CONTACTED→QUALIFIED→CONVERTED/LOST), and **convert → Contact**;
   backend list/filter/patch/convert endpoints. Public lead intake already feeds it.
+- ✅ **Contacts + timeline**: `/app/contacts` list → `/app/contacts/[id]` detail
+  with the contact's deals, an activity **timeline**, and a "log activity" form
+  (NOTE/CALL/EMAIL/SMS/MEETING); backend list/detail/add-activity endpoints.
 - ⏭ Landing page template editor (per-broker content via Strapi).
-- ⏭ Activity timeline, tasks & reminders; richer dashboard.
+- ⏭ Tasks & reminders; richer dashboard.
 
 ### Phase 2 — Communication & automation
 - Email/SMS send + logging; templates.

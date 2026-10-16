@@ -78,6 +78,42 @@ class DealCreate(BaseModel):
     stage: str = "INQUIRY"
 
 
+class ContactRow(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    first_name: str
+    last_name: str | None = None
+    email: str | None = None
+    phone: str | None = None
+    created_at: datetime
+
+
+class ActivityOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    type: str
+    body: str
+    created_at: datetime
+
+
+class ActivityCreate(BaseModel):
+    type: str = "NOTE"
+    body: str
+
+
+class ContactDetail(BaseModel):
+    id: str
+    first_name: str
+    last_name: str | None = None
+    email: str | None = None
+    phone: str | None = None
+    created_at: datetime
+    deals: list[DealOut] = []
+    activities: list[ActivityOut] = []
+
+
 class LoginIn(BaseModel):
     email: str
     password: str

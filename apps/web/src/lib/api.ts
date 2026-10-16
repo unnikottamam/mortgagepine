@@ -87,6 +87,27 @@ export type Lead = {
   created_at: string;
 };
 
+export type ContactRow = {
+  id: string;
+  first_name: string;
+  last_name: string | null;
+  email: string | null;
+  phone: string | null;
+  created_at: string;
+};
+
+export type Activity = {
+  id: string;
+  type: string;
+  body: string;
+  created_at: string;
+};
+
+export type ContactDetail = ContactRow & {
+  deals: Deal[];
+  activities: Activity[];
+};
+
 async function apiPostAuth<T>(path: string, body: unknown): Promise<T | null> {
   try {
     const res = await fetch(`${API_URL}${path}`, {
@@ -157,6 +178,22 @@ export const api = {
 
   convertLead: (orgId: string, leadId: string) =>
     apiPostAuth<{ contact_id: string }>(`/v1/orgs/${orgId}/leads/${leadId}/convert`, {}),
+
+  getContacts: (orgId: string) =>
+    apiGet<ContactRow[]>(`/v1/orgs/${orgId}/contacts`, [], { auth: true }),
+
+  getContact: (orgId: string, contactId: string) =>
+    apiGet<ContactDetail | null>(
+      `/v1/orgs/${orgId}/contacts/${contactId}`,
+      null,
+      { auth: true },
+    ),
+
+  addActivity: (orgId: string, contactId: string, type: string, body: string) =>
+    apiPostAuth<Activity>(`/v1/orgs/${orgId}/contacts/${contactId}/activities`, {
+      type,
+      body,
+    }),
 
   // --- auth ---
   login: (email: string, password: string) =>

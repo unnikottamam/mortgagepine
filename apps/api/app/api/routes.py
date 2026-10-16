@@ -6,8 +6,23 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user, require_org
 from app.db.base import get_db
-from app.models import Contact, Deal, DealStage, Lead, LeadStatus, Organization, Task, User
+from app.models import (
+    Activity,
+    ActivityType,
+    Contact,
+    Deal,
+    DealStage,
+    Lead,
+    LeadStatus,
+    Organization,
+    Task,
+    User,
+)
 from app.schemas import (
+    ActivityCreate,
+    ActivityOut,
+    ContactDetail,
+    ContactRow,
     DashboardStats,
     DealCreate,
     DealOut,
@@ -242,6 +257,89 @@ def create_deal(
     db.commit()
     db.refresh(deal)
     return _deal_out(deal, contact)
+
+
+@router.get("/orgs/{org_id}/contacts", response_model=list[ContactRow])
+def list_contacts(
+    org_id: str,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> list[Contact]:
+    require_org(user, org_id)
+    stmt = (
+        select(Contact)
+        .where(Contact.organization_id == org_id)
+        .order_by(Contact.created_at.desc())
+    )
+    return list(db.execute(stmt).scalars().all())
+
+
+@router.get("/orgs/{org_id}/contacts/{contact_id}", response_model=ContactDetail)
+def get_contact(
+    org_id: str,
+    contact_id: str,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> ContactDetail:
+    require_org(user, org_id)
+    contact = db.get(Contact, contact_id)
+    if contact is None or contact.organization_id != org_id:
+        raise HTTPException(status_code=404, detail="contact not found")
+
+    deals = db.execute(
+        select(Deal).where(Deal.contact_id == contact_id).order_by(Deal.created_at)
+    ).scalars().all()
+    activities = db.execute(
+        select(Activity)
+        .where(Activity.contact_id == contact_id)
+        .order_by(Activity.created_at.desc())
+    ).scalars().all()
+
+    return ContactDetail(
+        id=contact.id,
+        first_name=contact.first_name,
+        last_name=contact.last_name,
+        email=contact.email,
+        phone=contact.phone,
+        created_at=contact.created_at,
+        deals=[_deal_out(d, contact) for d in deals],
+        activities=[ActivityOut.model_validate(a) for a in activities],
+    )
+
+
+@router.post(
+    "/orgs/{org_id}/contacts/{contact_id}/activities",
+    response_model=ActivityOut,
+    status_code=201,
+)
+def add_activity(
+    org_id: str,
+    contact_id: str,
+    payload: ActivityCreate,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> Activity:
+    require_org(user, org_id)
+    contact = db.get(Contact, contact_id)
+    if contact is None or contact.organization_id != org_id:
+        raise HTTPException(status_code=404, detail="contact not found")
+    try:
+        activity_type = ActivityType(payload.type)
+    except ValueError as err:
+        raise HTTPException(status_code=422, detail="invalid activity type") from err
+    if not payload.body.strip():
+        raise HTTPException(status_code=422, detail="body is required")
+
+    activity = Activity(
+        organization_id=org_id,
+        contact_id=contact_id,
+        type=activity_type,
+        body=payload.body.strip(),
+    )
+    db.add(activity)
+    db.commit()
+    db.refresh(activity)
+    return activity
 
 
 @router.post("/qualify")
