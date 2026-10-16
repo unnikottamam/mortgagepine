@@ -1,4 +1,9 @@
-from app.services.qualification import QualificationInput, qualify
+from app.services.qualification import (
+    QualificationInput,
+    cmhc_premium_rate,
+    min_down_payment,
+    qualify,
+)
 
 
 def test_qualify_returns_estimate_with_rule_version():
@@ -24,3 +29,40 @@ def test_high_debt_reduces_capacity_to_zero():
     )
     assert result.max_monthly_payment == 0
     assert result.max_mortgage == 0
+
+
+def test_min_down_payment_tiers():
+    assert min_down_payment(400_000) == 400_000 * 0.05
+    # 5% on first 500k + 10% on the next 100k
+    assert min_down_payment(600_000) == 500_000 * 0.05 + 100_000 * 0.10
+    # at/above the insured cap -> 20%
+    assert min_down_payment(1_500_000) == 1_500_000 * 0.20
+
+
+def test_cmhc_premium_bands():
+    # Insurance only applies above 80% LTV (<20% down).
+    assert cmhc_premium_rate(0.80, 25) == 0.0  # conventional, no premium
+    assert cmhc_premium_rate(0.85, 25) == 0.0280
+    assert cmhc_premium_rate(0.90, 25) == 0.0310
+    assert cmhc_premium_rate(0.95, 25) == 0.0400
+    # 30-year amortization adds the surcharge for insured LTV
+    assert round(cmhc_premium_rate(0.95, 30), 4) == 0.0420
+
+
+def test_down_payment_populates_insured_fields():
+    result = qualify(
+        QualificationInput(annual_income=120_000, monthly_debts=0, down_payment=25_000)
+    )
+    assert result.purchase_price is not None
+    assert result.ltv is not None and result.ltv > 0.80
+    assert result.insured is True
+    assert result.cmhc_premium and result.cmhc_premium > 0
+    assert result.total_mortgage and result.total_mortgage > result.max_mortgage
+
+
+def test_large_down_payment_is_conventional():
+    result = qualify(
+        QualificationInput(annual_income=120_000, monthly_debts=0, down_payment=300_000)
+    )
+    assert result.insured is False
+    assert result.cmhc_premium == 0

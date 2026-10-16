@@ -1,39 +1,57 @@
 """Deterministic Canadian mortgage affordability / qualification engine.
 
-Phase 5 (see PLAN.md §8, §11). This is plain, testable Python — NO ML in the
-number that matters. It outputs a PRE-QUALIFICATION ESTIMATE, never a lender
-approval.
+Phase 5 (see PLAN.md §8, §11). Plain, testable Python — NO ML in the number that
+matters. It outputs a PRE-QUALIFICATION ESTIMATE, never a lender approval.
 
 IMPORTANT: the constants below are regulatory and CHANGE over time. They live in
-a single versioned RULES block and MUST be verified against the current CMHC /
-OSFI / regulator guidance before being relied on. Each result records the rule
-version used, so historical estimates stay reproducible.
+a single versioned RULES block. Each result records the rule version, so
+historical estimates stay reproducible. Re-verify against CMHC / OSFI before
+relying on them in production.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-# --- Versioned rule set. VERIFY these values before production use. ---
-RULES_VERSION = "ca-draft-2026-10"
+# --- Versioned rule set. Verified against CMHC / Ratehub, Oct 2026. ---
+RULES_VERSION = "ca-2026-10"
 
-# GDS/TDS ceilings (insured, CMHC). VERIFY.
+# GDS/TDS ceilings (insured, CMHC).
 MAX_GDS = 0.39
 MAX_TDS = 0.44
-# Stress test: qualify at the greater of (contract rate + buffer) or the floor. VERIFY.
+# Stress test: qualify at the greater of (contract rate + buffer) or the floor.
 STRESS_BUFFER = 0.02
 STRESS_FLOOR = 0.0525
+
+# Insured (high-ratio) financing rules.
+INSURED_PRICE_CAP = 1_500_000.0  # insurance unavailable at/above this price
+DP_TIER_THRESHOLD = 500_000.0  # 5% on first 500k, 10% on the portion above
+DP_TIER1_RATE = 0.05
+DP_TIER2_RATE = 0.10
+CONVENTIONAL_MIN_DP = 0.20  # 20% down => no insurance required
+
+# CMHC premium as a % of the (pre-premium) mortgage, by loan-to-value band.
+CMHC_PREMIUM_TIERS: list[tuple[float, float]] = [
+    (0.65, 0.0060),
+    (0.75, 0.0170),
+    (0.80, 0.0240),
+    (0.85, 0.0280),
+    (0.90, 0.0310),
+    (0.95, 0.0400),
+]
+CMHC_30YR_SURCHARGE = 0.0020  # +0.20% when amortization >= 30yr (insured)
 
 
 @dataclass
 class QualificationInput:
     annual_income: float  # verified gross annual income
-    monthly_debts: float  # other monthly debt obligations
+    monthly_debts: float = 0.0  # other monthly debt obligations
     property_taxes_monthly: float = 0.0
     heating_monthly: float = 0.0
     condo_fees_monthly: float = 0.0
     contract_rate: float = 0.05  # annual, e.g. 0.05 = 5%
     amortization_years: int = 25
+    down_payment: float = 0.0  # optional; enables purchase-price / LTV / CMHC
 
 
 @dataclass
@@ -45,6 +63,16 @@ class QualificationResult:
     tds_limited_payment: float
     max_mortgage: float
     is_estimate: bool = True
+    # Down-payment-derived (only populated when down_payment > 0):
+    down_payment: float | None = None
+    purchase_price: float | None = None
+    ltv: float | None = None
+    insured: bool | None = None
+    cmhc_premium_rate: float | None = None
+    cmhc_premium: float | None = None
+    total_mortgage: float | None = None  # mortgage + financed premium
+    min_down_payment: float | None = None
+    insurance_eligible: bool | None = None
     notes: list[str] = field(default_factory=list)
 
 
@@ -61,34 +89,99 @@ def _payment_to_principal(payment: float, annual_rate: float, years: int) -> flo
     return payment * (1 - (1 + r) ** -n) / r
 
 
+def min_down_payment(price: float) -> float:
+    """Minimum required down payment for a purchase price (Canadian tiers)."""
+    if price >= INSURED_PRICE_CAP:
+        return price * CONVENTIONAL_MIN_DP
+    if price <= DP_TIER_THRESHOLD:
+        return price * DP_TIER1_RATE
+    return DP_TIER_THRESHOLD * DP_TIER1_RATE + (price - DP_TIER_THRESHOLD) * DP_TIER2_RATE
+
+
+def cmhc_premium_rate(ltv: float, amortization_years: int) -> float:
+    """CMHC premium rate for a given LTV (0 when LTV <= 80%, i.e. conventional)."""
+    if ltv <= 0.80:
+        return 0.0
+    rate = CMHC_PREMIUM_TIERS[-1][1]
+    for max_ltv, tier_rate in CMHC_PREMIUM_TIERS:
+        if ltv <= max_ltv:
+            rate = tier_rate
+            break
+    if amortization_years >= 30:
+        rate += CMHC_30YR_SURCHARGE
+    return rate
+
+
 def qualify(data: QualificationInput) -> QualificationResult:
-    """Compute the estimated maximum mortgage from income, debts, and stress test."""
+    """Compute the estimated maximum mortgage from income, debts, and stress test.
+
+    If a down payment is supplied, also estimate purchase price, LTV, whether
+    CMHC insurance is required, and the premium.
+    """
     monthly_income = data.annual_income / 12.0
     qualifying_rate = max(data.contract_rate + STRESS_BUFFER, STRESS_FLOOR)
 
     housing_costs = (
         data.property_taxes_monthly + data.heating_monthly + data.condo_fees_monthly
     )
-
-    # GDS: housing costs only. TDS: housing + other debts.
     gds_payment = MAX_GDS * monthly_income - housing_costs
     tds_payment = MAX_TDS * monthly_income - housing_costs - data.monthly_debts
     max_payment = max(0.0, min(gds_payment, tds_payment))
+    max_mortgage = _payment_to_principal(max_payment, qualifying_rate, data.amortization_years)
+    max_mortgage = round(max(0.0, max_mortgage), 2)
 
-    max_mortgage = _payment_to_principal(
-        max_payment, qualifying_rate, data.amortization_years
-    )
+    notes = [
+        "ESTIMATE ONLY — not a lender approval.",
+        f"Qualified at stress rate {round(qualifying_rate * 100, 2)}%.",
+    ]
 
-    return QualificationResult(
+    result = QualificationResult(
         rules_version=RULES_VERSION,
         qualifying_rate=round(qualifying_rate, 4),
         max_monthly_payment=round(max_payment, 2),
         gds_limited_payment=round(max(0.0, gds_payment), 2),
         tds_limited_payment=round(max(0.0, tds_payment), 2),
-        max_mortgage=round(max(0.0, max_mortgage), 2),
-        notes=[
-            "ESTIMATE ONLY — not a lender approval.",
-            f"Qualified at stress rate {round(qualifying_rate * 100, 2)}%.",
-            "Down-payment tiers and CMHC premium not yet applied (Phase 5 TODO).",
-        ],
+        max_mortgage=max_mortgage,
+        notes=notes,
     )
+
+    down = data.down_payment
+    if down and down > 0 and max_mortgage > 0:
+        purchase_price = max_mortgage + down
+        ltv = max_mortgage / purchase_price
+        insured = ltv > 0.80
+        premium_rate = cmhc_premium_rate(ltv, data.amortization_years)
+        premium = round(premium_rate * max_mortgage, 2)
+        min_dp = round(min_down_payment(purchase_price), 2)
+        eligible = True
+
+        if insured and purchase_price >= INSURED_PRICE_CAP:
+            eligible = False
+            notes.append(
+                f"Insurance unavailable at/above {INSURED_PRICE_CAP:,.0f}: "
+                "20% down is required."
+            )
+        if down < min_dp:
+            notes.append(
+                f"Down payment is below the minimum for this price "
+                f"(min ~{min_dp:,.0f})."
+            )
+        if insured:
+            notes.append("CMHC insurance required (<20% down); premium financed into the loan.")
+        else:
+            notes.append("Conventional mortgage (20%+ down) — no CMHC premium.")
+        notes.append("Premium financing slightly reduces purchasing power; treat as approximate.")
+
+        result.down_payment = round(down, 2)
+        result.purchase_price = round(purchase_price, 2)
+        result.ltv = round(ltv, 4)
+        result.insured = insured
+        result.cmhc_premium_rate = round(premium_rate, 4)
+        result.cmhc_premium = premium
+        result.total_mortgage = round(max_mortgage + premium, 2)
+        result.min_down_payment = min_dp
+        result.insurance_eligible = eligible
+    else:
+        notes.append("Add a down payment to estimate purchase price, LTV and CMHC premium.")
+
+    return result

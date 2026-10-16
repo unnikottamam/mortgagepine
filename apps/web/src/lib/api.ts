@@ -127,6 +127,7 @@ export type QualificationInput = {
   condo_fees_monthly: number;
   contract_rate: number; // annual decimal, e.g. 0.05
   amortization_years: number;
+  down_payment: number;
 };
 
 export type QualificationResult = {
@@ -137,6 +138,15 @@ export type QualificationResult = {
   tds_limited_payment: number;
   max_mortgage: number;
   is_estimate: boolean;
+  down_payment: number | null;
+  purchase_price: number | null;
+  ltv: number | null;
+  insured: boolean | null;
+  cmhc_premium_rate: number | null;
+  cmhc_premium: number | null;
+  total_mortgage: number | null;
+  min_down_payment: number | null;
+  insurance_eligible: boolean | null;
   notes: string[];
 };
 

@@ -378,8 +378,11 @@ privacy/mortgage compliance advisor **before** building the credit/lender path.
 - ✅ **Estimator UI** (`/app/qualify`): borrower-details form → calls the engine,
   shows max mortgage, stress rate, GDS/TDS breakdown, and the "estimate only"
   notes. Labelled an estimate, not an approval.
-- ⏭ Add LTV, down-payment tiers, CMHC premium to the engine (VERIFY current
-  regulatory values first); embeddable public widget for broker sites.
+- ✅ LTV, down-payment tiers, CMHC premium bands + 30yr surcharge, insured cap
+  ($1.5M) added to the engine (values verified against CMHC/Ratehub, Oct 2026;
+  `RULES_VERSION = ca-2026-10`). Estimator now shows purchase price, LTV,
+  insured/conventional, premium, and min down payment. Unit-tested (9 tests).
+- ⏭ Embeddable public widget for broker sites; land-transfer tax / closing costs.
 
 ### Phase 6 — Document intelligence (Claude vision + agent review)
 - Secure upload → async extraction job (Inngest) → Claude vision returns a

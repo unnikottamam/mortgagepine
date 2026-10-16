@@ -18,6 +18,7 @@ const money = new Intl.NumberFormat("en-CA", {
 
 const FIELDS: { key: keyof FormState; label: string; hint?: string; suffix?: string }[] = [
   { key: "annual_income", label: "Annual income", suffix: "$/yr" },
+  { key: "down_payment", label: "Down payment", suffix: "$" },
   { key: "monthly_debts", label: "Other monthly debts", hint: "car, loans, cards", suffix: "$/mo" },
   { key: "property_taxes_monthly", label: "Property taxes", suffix: "$/mo" },
   { key: "heating_monthly", label: "Heating", suffix: "$/mo" },
@@ -28,6 +29,7 @@ const FIELDS: { key: keyof FormState; label: string; hint?: string; suffix?: str
 
 type FormState = {
   annual_income: string;
+  down_payment: string;
   monthly_debts: string;
   property_taxes_monthly: string;
   heating_monthly: string;
@@ -38,6 +40,7 @@ type FormState = {
 
 const DEFAULTS: FormState = {
   annual_income: "120000",
+  down_payment: "100000",
   monthly_debts: "500",
   property_taxes_monthly: "400",
   heating_monthly: "150",
@@ -63,6 +66,7 @@ export default function QualifyCalculator({
     const num = (v: string) => (v.trim() === "" ? 0 : Number(v));
     const input: QualificationInput = {
       annual_income: num(form.annual_income),
+      down_payment: num(form.down_payment),
       monthly_debts: num(form.monthly_debts),
       property_taxes_monthly: num(form.property_taxes_monthly),
       heating_monthly: num(form.heating_monthly),
@@ -117,21 +121,54 @@ export default function QualifyCalculator({
           <Card className="bg-primary/5 border-primary/30">
             <CardHeader className="pb-2">
               <div className="flex items-center justify-between">
-                <CardTitle className="text-base">Estimated max mortgage</CardTitle>
+                <CardTitle className="text-base">
+                  {result.purchase_price != null ? "Estimated purchase power" : "Estimated max mortgage"}
+                </CardTitle>
                 <Badge variant="secondary">Estimate</Badge>
               </div>
             </CardHeader>
             <CardContent className="flex flex-col gap-4">
-              <div className="text-primary text-4xl font-bold">
-                {money.format(result.max_mortgage)}
+              <div>
+                <div className="text-primary text-4xl font-bold">
+                  {money.format(result.purchase_price ?? result.max_mortgage)}
+                </div>
+                {result.purchase_price != null && (
+                  <p className="text-muted-foreground mt-1 text-xs">
+                    max home price with {money.format(result.down_payment ?? 0)} down
+                  </p>
+                )}
               </div>
+
               <dl className="flex flex-col gap-2 text-sm">
+                <Row label="Max mortgage" value={money.format(result.max_mortgage)} />
+                {result.ltv != null && (
+                  <Row
+                    label="Loan-to-value"
+                    value={`${(result.ltv * 100).toFixed(1)}%`}
+                    extra={
+                      <Badge variant={result.insured ? "default" : "secondary"}>
+                        {result.insured ? "Insured" : "Conventional"}
+                      </Badge>
+                    }
+                  />
+                )}
+                {result.cmhc_premium != null && result.cmhc_premium > 0 && (
+                  <Row
+                    label={`CMHC premium (${((result.cmhc_premium_rate ?? 0) * 100).toFixed(2)}%)`}
+                    value={money.format(result.cmhc_premium)}
+                  />
+                )}
+                {result.total_mortgage != null && result.total_mortgage !== result.max_mortgage && (
+                  <Row label="Mortgage + premium" value={money.format(result.total_mortgage)} />
+                )}
+                {result.min_down_payment != null && (
+                  <Row label="Min. down for this price" value={money.format(result.min_down_payment)} />
+                )}
                 <Row label="Qualifying (stress) rate" value={`${(result.qualifying_rate * 100).toFixed(2)}%`} />
                 <Row label="Max monthly payment" value={money.format(result.max_monthly_payment)} />
-                <Row label="GDS-limited payment" value={money.format(result.gds_limited_payment)} />
-                <Row label="TDS-limited payment" value={money.format(result.tds_limited_payment)} />
                 <Row label="Rule version" value={result.rules_version} muted />
               </dl>
+
               <div className="text-muted-foreground flex flex-col gap-1 border-t pt-3 text-xs">
                 {result.notes.map((n, i) => (
                   <p key={i} className="flex gap-1.5">
@@ -152,11 +189,26 @@ export default function QualifyCalculator({
   );
 }
 
-function Row({ label, value, muted }: { label: string; value: string; muted?: boolean }) {
+function Row({
+  label,
+  value,
+  muted,
+  extra,
+}: {
+  label: string;
+  value: string;
+  muted?: boolean;
+  extra?: React.ReactNode;
+}) {
   return (
-    <div className="flex items-center justify-between">
+    <div className="flex items-center justify-between gap-2">
       <dt className="text-muted-foreground">{label}</dt>
-      <dd className={muted ? "text-muted-foreground font-mono text-xs" : "font-medium"}>{value}</dd>
+      <dd className="flex items-center gap-2">
+        {extra}
+        <span className={muted ? "text-muted-foreground font-mono text-xs" : "font-medium"}>
+          {value}
+        </span>
+      </dd>
     </div>
   );
 }
