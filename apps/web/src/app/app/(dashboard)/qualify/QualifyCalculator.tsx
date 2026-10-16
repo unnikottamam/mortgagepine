@@ -25,6 +25,7 @@ const FIELDS: { key: keyof FormState; label: string; hint?: string; suffix?: str
   { key: "condo_fees_monthly", label: "Condo fees", suffix: "$/mo" },
   { key: "contract_rate", label: "Contract rate", suffix: "%" },
   { key: "amortization_years", label: "Amortization", suffix: "yrs" },
+  { key: "credit_score", label: "Credit score", hint: "self-reported, optional" },
 ];
 
 type FormState = {
@@ -36,6 +37,7 @@ type FormState = {
   condo_fees_monthly: string;
   contract_rate: string;
   amortization_years: string;
+  credit_score: string;
 };
 
 const DEFAULTS: FormState = {
@@ -47,6 +49,7 @@ const DEFAULTS: FormState = {
   condo_fees_monthly: "0",
   contract_rate: "5",
   amortization_years: "25",
+  credit_score: "740",
 };
 
 export default function QualifyCalculator({
@@ -73,6 +76,7 @@ export default function QualifyCalculator({
       condo_fees_monthly: num(form.condo_fees_monthly),
       contract_rate: num(form.contract_rate) / 100, // % -> decimal
       amortization_years: num(form.amortization_years) || 25,
+      credit_score: form.credit_score.trim() === "" ? null : num(form.credit_score),
     };
     if (input.annual_income <= 0) {
       toast.error("Enter an annual income.");
@@ -163,6 +167,17 @@ export default function QualifyCalculator({
                 )}
                 {result.min_down_payment != null && (
                   <Row label="Min. down for this price" value={money.format(result.min_down_payment)} />
+                )}
+                {result.credit_band != null && (
+                  <Row
+                    label="Credit (self-reported)"
+                    value={`${result.credit_score} · ${result.credit_band}`}
+                    extra={
+                      <Badge variant="outline" className="text-[10px]">
+                        soft
+                      </Badge>
+                    }
+                  />
                 )}
                 <Row label="Qualifying (stress) rate" value={`${(result.qualifying_rate * 100).toFixed(2)}%`} />
                 <Row label="Max monthly payment" value={money.format(result.max_monthly_payment)} />

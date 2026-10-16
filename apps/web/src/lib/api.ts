@@ -128,6 +128,7 @@ export type QualificationInput = {
   contract_rate: number; // annual decimal, e.g. 0.05
   amortization_years: number;
   down_payment: number;
+  credit_score?: number | null; // self-reported (estimate only)
 };
 
 export type QualificationResult = {
@@ -147,6 +148,9 @@ export type QualificationResult = {
   total_mortgage: number | null;
   min_down_payment: number | null;
   insurance_eligible: boolean | null;
+  credit_score: number | null;
+  credit_band: string | null;
+  credit_source: string | null;
   notes: string[];
 };
 

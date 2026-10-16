@@ -52,6 +52,9 @@ class QualificationInput:
     contract_rate: float = 0.05  # annual, e.g. 0.05 = 5%
     amortization_years: int = 25
     down_payment: float = 0.0  # optional; enables purchase-price / LTV / CMHC
+    # Optional, SELF-REPORTED for estimates only (no SIN / no bureau pull).
+    # A verified hard credit check happens at application (Phase 7).
+    credit_score: int | None = None
 
 
 @dataclass
@@ -73,6 +76,10 @@ class QualificationResult:
     total_mortgage: float | None = None  # mortgage + financed premium
     min_down_payment: float | None = None
     insurance_eligible: bool | None = None
+    # Self-reported credit (estimate only; not a verified bureau score):
+    credit_score: int | None = None
+    credit_band: str | None = None
+    credit_source: str | None = None  # "self_reported" when a score is supplied
     notes: list[str] = field(default_factory=list)
 
 
@@ -96,6 +103,33 @@ def min_down_payment(price: float) -> float:
     if price <= DP_TIER_THRESHOLD:
         return price * DP_TIER1_RATE
     return DP_TIER_THRESHOLD * DP_TIER1_RATE + (price - DP_TIER_THRESHOLD) * DP_TIER2_RATE
+
+
+def credit_band(score: int) -> str:
+    """Rough Canadian credit band (indicative; lenders set their own cutoffs)."""
+    if score >= 760:
+        return "Excellent"
+    if score >= 700:
+        return "Very good"
+    if score >= 660:
+        return "Good"
+    if score >= 600:
+        return "Fair"
+    return "Poor"
+
+
+def _credit_note(score: int) -> str:
+    """Indicative lender-tier hint from a SELF-REPORTED score (not verified)."""
+    if score >= 680:
+        tier = "strong — A-lender / insured eligible, best rates"
+    elif score >= 600:
+        tier = "borderline — most A-lenders, insured financing may need review"
+    else:
+        tier = "below typical minimums — likely alternative/B-lender or more down"
+    return (
+        f"Self-reported credit {score} ({credit_band(score)}): {tier}. "
+        "Final rate and approval require a verified credit check at application."
+    )
 
 
 def cmhc_premium_rate(ltv: float, amortization_years: int) -> float:
@@ -183,5 +217,11 @@ def qualify(data: QualificationInput) -> QualificationResult:
         result.insurance_eligible = eligible
     else:
         notes.append("Add a down payment to estimate purchase price, LTV and CMHC premium.")
+
+    if data.credit_score is not None:
+        result.credit_score = data.credit_score
+        result.credit_band = credit_band(data.credit_score)
+        result.credit_source = "self_reported"
+        notes.append(_credit_note(data.credit_score))
 
     return result

@@ -1,6 +1,7 @@
 from app.services.qualification import (
     QualificationInput,
     cmhc_premium_rate,
+    credit_band,
     min_down_payment,
     qualify,
 )
@@ -66,3 +67,23 @@ def test_large_down_payment_is_conventional():
     )
     assert result.insured is False
     assert result.cmhc_premium == 0
+
+
+def test_credit_bands():
+    assert credit_band(780) == "Excellent"
+    assert credit_band(660) == "Good"
+    assert credit_band(550) == "Poor"
+
+
+def test_self_reported_credit_is_marked_not_verified():
+    result = qualify(QualificationInput(annual_income=120_000, credit_score=720))
+    assert result.credit_score == 720
+    assert result.credit_band == "Very good"
+    assert result.credit_source == "self_reported"
+    assert any("verified credit check" in n for n in result.notes)
+
+
+def test_no_credit_score_leaves_fields_empty():
+    result = qualify(QualificationInput(annual_income=120_000))
+    assert result.credit_score is None
+    assert result.credit_source is None

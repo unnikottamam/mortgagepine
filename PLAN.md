@@ -382,6 +382,10 @@ privacy/mortgage compliance advisor **before** building the credit/lender path.
   ($1.5M) added to the engine (values verified against CMHC/Ratehub, Oct 2026;
   `RULES_VERSION = ca-2026-10`). Estimator now shows purchase price, LTV,
   insured/conventional, premium, and min down payment. Unit-tested (9 tests).
+- ✅ Optional **self-reported credit score** → indicative lender-tier/band note
+  (does NOT change the affordability math), marked `self_reported` with a
+  "verified credit check at application" caveat. A hard SIN-based bureau pull is
+  Phase 7, not here.
 - ⏭ Embeddable public widget for broker sites; land-transfer tax / closing costs.
 
 ### Phase 6 — Document intelligence (Claude vision + agent review)
