@@ -4,8 +4,8 @@ How to run, configure, and ship **Lendbridge (mgeneral)**.
 See `PLAN.md` for architecture and `CLAUDE.md` for orientation.
 
 > Target stack (revised 2026-10-16): **monorepo** — Next.js frontend (Vercel),
-> Python/FastAPI backend + Celery worker (container host), Strapi CMS (container
-> host), Postgres (Neon), Redis. Keep commands here in sync as things are built.
+> Python/FastAPI backend + Celery worker (container host), Sanity CMS (managed,
+> SaaS), Postgres (Neon), Redis. Keep commands here in sync as things are built.
 
 ---
 
@@ -15,7 +15,7 @@ See `PLAN.md` for architecture and `CLAUDE.md` for orientation.
 mgeneral/
   apps/web/     Next.js frontend            → http://localhost:3000
   apps/api/     Python/FastAPI + Celery      → http://localhost:8000
-  apps/cms/     Strapi headless CMS          → http://localhost:1337  (to scaffold)
+  apps/cms/     Sanity Studio (content)      → http://localhost:3333  (to scaffold)
   docker-compose.yml   Postgres + Redis (local infra)
 ```
 
@@ -149,14 +149,15 @@ cd apps/api && uv run ruff check .          # backend lint
 
 ## 7. Deploy — backend + worker + CMS (container host)
 
-The FastAPI API, the Celery worker, and Strapi are **long-running services** —
-deploy to Render / Railway / Fly (not Vercel). Each as its own service:
+The FastAPI API and the Celery worker are **long-running services** — deploy to
+Render / Railway / Fly (not Vercel). Each as its own service:
 
 - **API:** `uv run uvicorn app.main:app --host 0.0.0.0 --port $PORT`; release
   step `uv run alembic upgrade head`.
 - **Worker:** `uv run celery -A app.workers.celery_app worker -l info`
   (same image/env, no public port).
-- **CMS (Strapi):** its own service + its schema in Postgres.
+- **CMS (Sanity):** content is hosted by Sanity (SaaS, no container). Deploy the
+  Studio with `sanity deploy` (or embed it in the Next app at `/studio`).
 - Provision **managed Postgres (Neon, Canadian region)** and **Redis**; point
   `DATABASE_URL` / `REDIS_URL` at them.
 - Front with the platform's TLS; restrict CORS to the frontend origins.

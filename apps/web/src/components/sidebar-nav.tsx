@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LayoutDashboard, Inbox, Columns3, Users, CheckSquare } from "lucide-react";
+import { LayoutDashboard, Inbox, Columns3, Users, CheckSquare, Calculator } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const ITEMS = [
@@ -11,6 +11,7 @@ const ITEMS = [
   { label: "Pipeline", href: "/pipeline", icon: Columns3 },
   { label: "Contacts", href: "/contacts", icon: Users },
   { label: "Tasks", href: "/tasks", icon: CheckSquare },
+  { label: "Estimator", href: "/qualify", icon: Calculator },
 ];
 
 export function SidebarNav() {

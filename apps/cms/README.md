@@ -1,26 +1,45 @@
-# apps/cms — Strapi (headless CMS)
+# apps/cms — Sanity Studio (headless CMS)
 
 Manages per-broker **website content** (landing pages, hero/testimonial blocks,
 SEO fields), kept separate from transactional app data (which lives in the
 FastAPI backend / Postgres). Scaffolded in Phase 3.
 
+Why Sanity: flexible structured content, strong Next.js DX, embeddable Studio,
+and multi-tenant-friendly economics — all brokers live in **one dataset**,
+scoped by an `organization` field (no per-site billing). See `PLAN.md` §5.3.
+
 ## Scaffold it
 
-From the repo root, with Postgres running (`docker compose up -d`):
+From `apps/cms`:
 
 ```bash
-cd apps
-npx create-strapi-app@latest cms --quickstart=false \
-  --dbclient=postgres --dbhost=localhost --dbport=5432 \
-  --dbname=mgeneral_cms --dbusername=mgeneral --dbpassword=mgeneral
+npm create sanity@latest -- --project-plan free --template clean \
+  --create-project "Lendbridge" --dataset production
 ```
 
-Then:
-- Create a `mgeneral_cms` database (Strapi keeps its own schema — do **not**
-  mix it with the API's tables).
-- Model content types per tenant (scope by an `organization` field/relation).
-- The Next.js frontend reads published content via `NEXT_PUBLIC_CMS_URL`
-  (see `apps/web/.env.example`).
+Then model content types, each carrying an `organization` string/reference so a
+broker only sees and edits their own content:
 
-> Why Strapi: most widely adopted open-source headless CMS — large community,
-> plugins, and talent pool. See `PLAN.md` §5.3.
+- `page` — slug, title, SEO, ordered `blocks[]`
+- blocks: `hero`, `calculator`, `testimonial`, `contactForm`, `richText`
+- `organization` — the tenant key (matches `organizations.slug` in Postgres)
+
+## How the frontend consumes it
+
+The Next.js app reads **published** content via the Sanity client using the
+public env vars in `apps/web/.env.example`:
+
+```
+NEXT_PUBLIC_SANITY_PROJECT_ID
+NEXT_PUBLIC_SANITY_DATASET
+SANITY_API_READ_TOKEN            # only if querying drafts/private content
+```
+
+Query pattern (GROQ), always tenant-scoped:
+
+```groq
+*[_type == "page" && organization == $org && slug.current == $slug][0]
+```
+
+The Studio can run standalone (`sanity dev` on :3333) or be embedded in the Next
+app at `/studio`. Deploy with `sanity deploy`.

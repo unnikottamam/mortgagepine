@@ -1,0 +1,162 @@
+"use client";
+
+import { useState, useTransition } from "react";
+import { toast } from "sonner";
+import { Calculator, Info } from "lucide-react";
+import type { QualificationInput, QualificationResult } from "@/lib/api";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Badge } from "@/components/ui/badge";
+
+const money = new Intl.NumberFormat("en-CA", {
+  style: "currency",
+  currency: "CAD",
+  maximumFractionDigits: 0,
+});
+
+const FIELDS: { key: keyof FormState; label: string; hint?: string; suffix?: string }[] = [
+  { key: "annual_income", label: "Annual income", suffix: "$/yr" },
+  { key: "monthly_debts", label: "Other monthly debts", hint: "car, loans, cards", suffix: "$/mo" },
+  { key: "property_taxes_monthly", label: "Property taxes", suffix: "$/mo" },
+  { key: "heating_monthly", label: "Heating", suffix: "$/mo" },
+  { key: "condo_fees_monthly", label: "Condo fees", suffix: "$/mo" },
+  { key: "contract_rate", label: "Contract rate", suffix: "%" },
+  { key: "amortization_years", label: "Amortization", suffix: "yrs" },
+];
+
+type FormState = {
+  annual_income: string;
+  monthly_debts: string;
+  property_taxes_monthly: string;
+  heating_monthly: string;
+  condo_fees_monthly: string;
+  contract_rate: string;
+  amortization_years: string;
+};
+
+const DEFAULTS: FormState = {
+  annual_income: "120000",
+  monthly_debts: "500",
+  property_taxes_monthly: "400",
+  heating_monthly: "150",
+  condo_fees_monthly: "0",
+  contract_rate: "5",
+  amortization_years: "25",
+};
+
+export default function QualifyCalculator({
+  runQualify,
+}: {
+  runQualify: (input: QualificationInput) => Promise<QualificationResult | null>;
+}) {
+  const [form, setForm] = useState<FormState>(DEFAULTS);
+  const [result, setResult] = useState<QualificationResult | null>(null);
+  const [pending, start] = useTransition();
+
+  function set(k: keyof FormState, v: string) {
+    setForm((f) => ({ ...f, [k]: v }));
+  }
+
+  function calculate() {
+    const num = (v: string) => (v.trim() === "" ? 0 : Number(v));
+    const input: QualificationInput = {
+      annual_income: num(form.annual_income),
+      monthly_debts: num(form.monthly_debts),
+      property_taxes_monthly: num(form.property_taxes_monthly),
+      heating_monthly: num(form.heating_monthly),
+      condo_fees_monthly: num(form.condo_fees_monthly),
+      contract_rate: num(form.contract_rate) / 100, // % -> decimal
+      amortization_years: num(form.amortization_years) || 25,
+    };
+    if (input.annual_income <= 0) {
+      toast.error("Enter an annual income.");
+      return;
+    }
+    start(async () => {
+      const res = await runQualify(input);
+      if (res) setResult(res);
+      else toast.error("Could not compute estimate.");
+    });
+  }
+
+  return (
+    <div className="grid gap-6 lg:grid-cols-5">
+      <Card className="lg:col-span-3">
+        <CardHeader>
+          <CardTitle className="text-base">Borrower details</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="grid gap-4 sm:grid-cols-2">
+            {FIELDS.map((f) => (
+              <div key={f.key} className="flex flex-col gap-1.5">
+                <Label htmlFor={f.key}>
+                  {f.label}
+                  {f.suffix && <span className="text-muted-foreground"> ({f.suffix})</span>}
+                </Label>
+                <Input
+                  id={f.key}
+                  inputMode="decimal"
+                  value={form[f.key]}
+                  onChange={(e) => set(f.key, e.target.value)}
+                />
+                {f.hint && <span className="text-muted-foreground text-xs">{f.hint}</span>}
+              </div>
+            ))}
+          </div>
+          <Button onClick={calculate} disabled={pending} className="mt-5 w-full sm:w-auto">
+            <Calculator className="h-4 w-4" />
+            {pending ? "Calculating…" : "Estimate"}
+          </Button>
+        </CardContent>
+      </Card>
+
+      <div className="lg:col-span-2">
+        {result ? (
+          <Card className="bg-primary/5 border-primary/30">
+            <CardHeader className="pb-2">
+              <div className="flex items-center justify-between">
+                <CardTitle className="text-base">Estimated max mortgage</CardTitle>
+                <Badge variant="secondary">Estimate</Badge>
+              </div>
+            </CardHeader>
+            <CardContent className="flex flex-col gap-4">
+              <div className="text-primary text-4xl font-bold">
+                {money.format(result.max_mortgage)}
+              </div>
+              <dl className="flex flex-col gap-2 text-sm">
+                <Row label="Qualifying (stress) rate" value={`${(result.qualifying_rate * 100).toFixed(2)}%`} />
+                <Row label="Max monthly payment" value={money.format(result.max_monthly_payment)} />
+                <Row label="GDS-limited payment" value={money.format(result.gds_limited_payment)} />
+                <Row label="TDS-limited payment" value={money.format(result.tds_limited_payment)} />
+                <Row label="Rule version" value={result.rules_version} muted />
+              </dl>
+              <div className="text-muted-foreground flex flex-col gap-1 border-t pt-3 text-xs">
+                {result.notes.map((n, i) => (
+                  <p key={i} className="flex gap-1.5">
+                    <Info className="mt-0.5 h-3 w-3 shrink-0" />
+                    {n}
+                  </p>
+                ))}
+              </div>
+            </CardContent>
+          </Card>
+        ) : (
+          <Card className="text-muted-foreground flex h-full items-center justify-center border-dashed p-10 text-center text-sm">
+            Enter details and hit Estimate to see the maximum mortgage.
+          </Card>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function Row({ label, value, muted }: { label: string; value: string; muted?: boolean }) {
+  return (
+    <div className="flex items-center justify-between">
+      <dt className="text-muted-foreground">{label}</dt>
+      <dd className={muted ? "text-muted-foreground font-mono text-xs" : "font-medium"}>{value}</dd>
+    </div>
+  );
+}

@@ -147,7 +147,7 @@ lender submission, with a human in the loop at every money-affecting step.
 ## 5. Architecture & tech stack
 
 **Decision (revised 2026-10-16): polyglot, separated.** Next.js frontend +
-**Python/FastAPI core backend** + **Strapi headless CMS** + PostgreSQL. The app
+**Python/FastAPI core backend** + **Sanity headless CMS** + PostgreSQL. The app
 is data-heavy and will do real ML/data pipelines, so the backend is Python; the
 frontend stays Next.js (per-org websites, §5.0); content is managed in a
 headless CMS. A **monorepo** holds all three. See §5.3 for the decision record.
@@ -158,7 +158,7 @@ headless CMS. A **monorepo** holds all three. See §5.3 for the decision record.
 | Core backend    | **Python / FastAPI** (SQLAlchemy 2 + Alembic) | OSS; needs a container host |
 | Async tasks     | **Celery + Redis**                   | OSS; Redis free tiers          |
 | Data/ML batch   | **Apache Airflow** (later)           | OSS; add when needed           |
-| Headless CMS    | **Strapi**                           | OSS self-host; container host  |
+| Headless CMS    | **Sanity** (managed content lake)    | Generous free tier             |
 | DB              | PostgreSQL                           | Neon free (Canadian region)    |
 | Doc extraction  | Anthropic API (Claude vision)        | Pay-per-use (cheap)            |
 | Auth            | Auth.js (web) ↔ API tokens           | OSS — free                     |
@@ -199,8 +199,12 @@ pipelines became a first-class requirement:
 - **Celery** (industry-standard Python task queue) runs the event-driven async
   flows: document extraction → credit pull → qualify → lender submission.
   **Airflow** is added later for scheduled data/ML batch pipelines.
-- **Strapi** (most widely adopted OSS headless CMS) manages per-broker website
-  content, kept separate from transactional app data.
+- **Sanity** (managed headless CMS / content lake) manages per-broker website
+  content, kept separate from transactional app data. Chosen over Strapi/
+  Storyblok/Contentful for its flexible structured content, strong Next.js DX,
+  embeddable Studio, and multi-tenant-friendly economics (tenant-scoped via an
+  `organization` field in a single dataset — no per-site billing). No server to
+  self-host, which trims the container footprint below.
 - **Next.js** stays the frontend/BFF — multi-tenant routing + SSR/SEO (§5.0).
 - **Discipline:** modular domain layer in the API (leads, deals, documents,
   qualification, credit, submission); domain logic in plain Python, not in
@@ -318,7 +322,7 @@ privacy/mortgage compliance advisor **before** building the credit/lender path.
 
 ### Phase 0 — Foundation (scaffolding) ✅ DONE (2026-10-16)
 - ✅ **Monorepo**: `apps/web` (Next.js 16 frontend), `apps/api` (Python/FastAPI
-  backend), `apps/cms` (Strapi — to scaffold), `docker-compose.yml` (Postgres+Redis).
+  backend), `apps/cms` (Sanity Studio — to scaffold), `docker-compose.yml` (Postgres+Redis).
 - ✅ Next.js: multi-tenant hostname routing (`proxy.ts`) — marketing / app /
   tenant sites — now a **pure frontend** calling the API.
 - ✅ FastAPI: SQLAlchemy models (Org, User, Lead, Contact, Deal, Activity, Task,
@@ -327,7 +331,7 @@ privacy/mortgage compliance advisor **before** building the credit/lender path.
 - ✅ Verified: `pnpm build:web` green; FastAPI imports + `pytest` (qualification)
   pass; `/health` and `/v1/qualify` return 200 over HTTP.
 - ⏳ Carried forward: real **Auth.js** + API auth (web `session.ts` is a dev
-  placeholder); first Alembic migration against a live DB; Strapi scaffold; CI.
+  placeholder); first Alembic migration against a live DB; Sanity scaffold; CI.
 - **Deliverable met:** deployable skeleton (see `DEPLOY.md`).
 
 ### Phase 1 — Auth + Lead capture + CRM core (MVP)  🔄 in progress
@@ -348,7 +352,7 @@ privacy/mortgage compliance advisor **before** building the credit/lender path.
 - ✅ **Tasks & reminders**: `/app/tasks` — create (title + due date + optional
   linked contact), complete via checkbox, delete, filter Open/Done/All, with
   overdue/today reminder styling; backend list/create/update/delete endpoints.
-- ⏭ Landing page template editor (per-broker content via Strapi).
+- ⏭ Landing page template editor (per-broker content via Sanity).
 - ⏭ Richer dashboard (recent activity, due-today/overdue widgets).
 
 ### Phase 2 — Communication & automation
@@ -367,13 +371,15 @@ privacy/mortgage compliance advisor **before** building the credit/lender path.
 - Ad-platform lead webhooks, CRM/LOS bridges, e-sign.
 - Multi-tenant billing (if SaaS), performance hardening, audit log UI.
 
-### Phase 5 — Affordability / qualification engine (deterministic, free)
-- In-house TypeScript rules: GDS/TDS, stress test (MQR), LTV, down-payment
-  tiers, CMHC premium → max mortgage & rate tier.
-- **Configurable + versioned rules** (never hardcode current regulation);
-  every estimate records which rule version produced it.
-- Unit-tested against known scenarios. Output clearly labelled "estimate".
-- _No external dependency — can be built now, before any contracts._
+### Phase 5 — Affordability / qualification engine (deterministic, free) 🔄
+- ✅ Deterministic engine (Python, `app/services/qualification.py`): GDS/TDS +
+  stress test (MQR) → max monthly payment & **max mortgage**; versioned rules
+  (`RULES_VERSION` stamped on each result); unit-tested; `POST /v1/qualify`.
+- ✅ **Estimator UI** (`/app/qualify`): borrower-details form → calls the engine,
+  shows max mortgage, stress rate, GDS/TDS breakdown, and the "estimate only"
+  notes. Labelled an estimate, not an approval.
+- ⏭ Add LTV, down-payment tiers, CMHC premium to the engine (VERIFY current
+  regulatory values first); embeddable public widget for broker sites.
 
 ### Phase 6 — Document intelligence (Claude vision + agent review)
 - Secure upload → async extraction job (Inngest) → Claude vision returns a

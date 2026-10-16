@@ -119,6 +119,27 @@ export type Task = {
   created_at: string;
 };
 
+export type QualificationInput = {
+  annual_income: number;
+  monthly_debts: number;
+  property_taxes_monthly: number;
+  heating_monthly: number;
+  condo_fees_monthly: number;
+  contract_rate: number; // annual decimal, e.g. 0.05
+  amortization_years: number;
+};
+
+export type QualificationResult = {
+  rules_version: string;
+  qualifying_rate: number;
+  max_monthly_payment: number;
+  gds_limited_payment: number;
+  tds_limited_payment: number;
+  max_mortgage: number;
+  is_estimate: boolean;
+  notes: string[];
+};
+
 async function apiPostAuth<T>(path: string, body: unknown): Promise<T | null> {
   try {
     const res = await fetch(`${API_URL}${path}`, {
@@ -246,6 +267,9 @@ export const api = {
 
   deleteTask: (orgId: string, taskId: string) =>
     apiDelete(`/v1/orgs/${orgId}/tasks/${taskId}`),
+
+  qualify: (input: QualificationInput) =>
+    apiPost<QualificationResult>(`/v1/qualify`, input),
 
   // --- auth ---
   login: (email: string, password: string) =>

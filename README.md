@@ -13,7 +13,7 @@ backend for document intelligence and mortgage qualification.
 ```
 apps/web/   Next.js 16 frontend (multi-tenant, SSR/SEO)   → :3000
 apps/api/   Python/FastAPI backend + Celery (ML/pipelines) → :8000
-apps/cms/   Strapi headless CMS (per-broker content)        → :1337  (to scaffold)
+apps/cms/   Sanity Studio (per-broker content)              → :3333  (to scaffold)
 docker-compose.yml   Postgres + Redis (local infra)
 ```
 
