@@ -65,6 +65,34 @@ export type Me = {
   organization_id: string;
 };
 
+export type Deal = {
+  id: string;
+  stage: string;
+  loan_amount: number | null;
+  product: string | null;
+  lender: string | null;
+  contact_id: string;
+  contact_name: string;
+};
+
+async function apiPatch<T>(path: string, body: unknown): Promise<T | null> {
+  try {
+    const res = await fetch(`${API_URL}${path}`, {
+      method: "PATCH",
+      headers: {
+        "content-type": "application/json",
+        accept: "application/json",
+        ...(await authHeader()),
+      },
+      body: JSON.stringify(body),
+    });
+    if (!res.ok) return null;
+    return (await res.json()) as T;
+  } catch {
+    return null;
+  }
+}
+
 export const api = {
   getTenantByKey: (key: string) =>
     apiGet<Tenant | null>(`/v1/tenants/by-key/${encodeURIComponent(key)}`, null),
@@ -80,6 +108,12 @@ export const api = {
     orgId: string,
     lead: { name: string; email?: string; phone?: string; message?: string },
   ) => apiPost<{ id: string }>(`/v1/orgs/${orgId}/leads`, { ...lead, source: "website" }),
+
+  getDeals: (orgId: string) =>
+    apiGet<Deal[]>(`/v1/orgs/${orgId}/deals`, [], { auth: true }),
+
+  updateDealStage: (orgId: string, dealId: string, stage: string) =>
+    apiPatch<Deal>(`/v1/orgs/${orgId}/deals/${dealId}`, { stage }),
 
   // --- auth ---
   login: (email: string, password: string) =>

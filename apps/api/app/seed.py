@@ -51,6 +51,39 @@ def main() -> None:
                 product="30yr Fixed",
             )
         )
+
+        # A spread of contacts + deals so the pipeline board shows populated columns.
+        extra = [
+            ("Morgan Lee", DealStage.INQUIRY, 540000, "5yr Variable"),
+            ("Priya Shah", DealStage.APPLICATION, 375000, "30yr Fixed"),
+            ("Chen Wu", DealStage.UNDERWRITING, 610000, "3yr Fixed"),
+            ("Alex Kim", DealStage.CLEAR_TO_CLOSE, 285000, "FHA"),
+            ("Dana Flores", DealStage.FUNDED, 499000, "30yr Fixed"),
+        ]
+        for i, (full, stage, amount, product) in enumerate(extra):
+            first, _, last = full.partition(" ")
+            cid = f"dev-contact-{i}"
+            db.add(
+                Contact(
+                    id=cid,
+                    first_name=first,
+                    last_name=last or None,
+                    organization_id="dev-org",
+                    owner_id="dev-user",
+                )
+            )
+            db.flush()
+            db.add(
+                Deal(
+                    id=f"dev-deal-{i}",
+                    organization_id="dev-org",
+                    contact_id=cid,
+                    stage=stage,
+                    loan_amount=amount,
+                    product=product,
+                )
+            )
+
         db.add(
             Lead(id="dev-lead", organization_id="dev-org", name="Sam Taylor", source="website")
         )

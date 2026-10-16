@@ -33,6 +33,27 @@ class LeadOut(BaseModel):
     id: str
 
 
+class DealOut(BaseModel):
+    id: str
+    stage: str
+    loan_amount: float | None = None
+    product: str | None = None
+    lender: str | None = None
+    contact_id: str
+    contact_name: str
+
+
+class DealStageUpdate(BaseModel):
+    stage: str
+
+
+class DealCreate(BaseModel):
+    contact_id: str
+    product: str | None = None
+    loan_amount: float | None = None
+    stage: str = "INQUIRY"
+
+
 class LoginIn(BaseModel):
     email: str
     password: str

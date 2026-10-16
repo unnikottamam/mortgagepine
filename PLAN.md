@@ -336,7 +336,9 @@ privacy/mortgage compliance advisor **before** building the credit/lender path.
   the `(dashboard)` layout gates `/app`, login at `/app/login`. _(Chose backend
   JWT + cookie over Auth.js: the Python backend is the identity source of record,
   and Auth.js assumes Next owns auth.)_
-- ⏭ Contact & Deal models, pipeline board (drag between stages).
+- ✅ **Pipeline board**: `/app/pipeline` — deals grouped by stage, drag between
+  columns (optimistic UI) → `PATCH /v1/orgs/{org}/deals/{id}`; list + create
+  deal endpoints; per-column totals. Seed spreads deals across stages.
 - ⏭ Public lead form + landing page template → Lead/Contact (lead intake done).
 - ⏭ Activity timeline, tasks & reminders; richer dashboard.
 
