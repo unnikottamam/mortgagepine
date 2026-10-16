@@ -57,7 +57,7 @@ export default function PipelineBoard({
   }
 
   return (
-    <div className="flex snap-x gap-3 overflow-x-auto pb-4 [scrollbar-width:thin]">
+    <div className="grid grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] gap-3">
       {STAGES.map((col) => {
         const cards = deals.filter((d) => d.stage === col.key);
         const total = cards.reduce((s, d) => s + (d.loan_amount ?? 0), 0);
@@ -71,7 +71,7 @@ export default function PipelineBoard({
             onDragLeave={() => setOverStage((s) => (s === col.key ? null : s))}
             onDrop={() => onDrop(col.key)}
             className={cn(
-              "bg-muted/40 flex w-72 shrink-0 snap-start flex-col rounded-xl border p-2 transition-colors",
+              "bg-muted/40 flex min-h-32 flex-col rounded-xl border p-2 transition-colors",
               overStage === col.key ? "border-primary bg-primary/5" : "border-transparent",
             )}
           >

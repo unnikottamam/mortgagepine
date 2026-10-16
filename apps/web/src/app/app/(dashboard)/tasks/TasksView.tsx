@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { Plus, Trash2, CalendarClock } from "lucide-react";
 import type { Task } from "@/lib/api";
 import { cn } from "@/lib/utils";
+import { DatePicker } from "@/components/date-picker";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -109,12 +110,11 @@ export default function TasksView({
             placeholder="Add a task… (e.g. Call Jordan re: rate lock)"
             className="flex-1"
           />
-          <Input
-            type="date"
+          <DatePicker
             value={due}
-            onChange={(e) => setDue(e.target.value)}
+            onChange={setDue}
+            placeholder="Due date"
             className="w-full sm:w-40"
-            aria-label="Due date"
           />
           <Select value={contactId} onValueChange={(v) => setContactId(v ? String(v) : "")}>
             <SelectTrigger className="w-full sm:w-44">
