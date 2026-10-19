@@ -442,11 +442,14 @@ privacy/mortgage compliance advisor **before** building the credit/lender path.
 > immutable, org-scoped `AuditLog` (actor email denormalized so the trail
 > survives user deletion; IP captured via `X-Forwarded-For`/peer). An
 > `audit.record(...)` service appends events from mutating endpoints — login,
-> lead status/assign/convert, deal stage change, document confirmation, meeting
-> deletion, settings update. Summaries never contain sensitive values (no SSNs/
-> bank/credit — per Compliance). `GET /v1/orgs/{org}/audit` is **admin/owner only**
-> (`require_admin`), filterable by action + actor, paginated. UI at `/app/audit`
-> (filters, paging, access-gated with a friendly notice for agents).
+> lead status/assign/convert, **deal & contact creation**, deal stage change,
+> document confirmation, meeting deletion, settings update (contact creation via
+> public booking is logged with a `system` actor). Summaries never contain
+> sensitive values (no SSNs/bank/credit — per Compliance). `GET /v1/orgs/{org}/audit`
+> is **admin/owner only** (`require_admin`), filterable by action + actor,
+> paginated; `GET …/audit.csv` streams the (filtered) trail as a CSV download.
+> UI at `/app/audit` (filters, paging, **Export CSV**, access-gated with a
+> friendly notice for agents).
 - ✅ Optional **self-reported credit score** → indicative lender-tier/band note
   (does NOT change the affordability math), marked `self_reported` with a
   "verified credit check at application" caveat. A hard SIN-based bureau pull is

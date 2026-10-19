@@ -566,6 +566,25 @@ export const api = {
     );
   },
 
+  getAuditCsv: async (
+    orgId: string,
+    opts: { action?: string; actorId?: string } = {},
+  ): Promise<string | null> => {
+    const q = new URLSearchParams();
+    if (opts.action) q.set("action", opts.action);
+    if (opts.actorId) q.set("actor_id", opts.actorId);
+    try {
+      const res = await fetch(`${API_URL}/v1/orgs/${orgId}/audit.csv?${q.toString()}`, {
+        headers: { accept: "text/csv", ...(await authHeader()) },
+        cache: "no-store",
+      });
+      if (!res.ok) return null;
+      return await res.text();
+    } catch {
+      return null;
+    }
+  },
+
   getReports: (orgId: string) =>
     apiGet<Reports>(
       `/v1/orgs/${orgId}/reports`,

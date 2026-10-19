@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import AuditFilters from "./AuditFilters";
+import ExportButton from "./ExportButton";
 
 export const dynamic = "force-dynamic";
 
@@ -60,6 +61,16 @@ export default async function AuditPage({ searchParams }: PageProps<"/app/audit"
     api.getUsers(admin.organizationId),
   ]);
 
+  async function exportCsv(): Promise<string | null> {
+    "use server";
+    const u = await requireRole("ADMIN");
+    if (!u) return null;
+    return api.getAuditCsv(u.organizationId, {
+      action: action || undefined,
+      actorId: actorId || undefined,
+    });
+  }
+
   const from = data.total === 0 ? 0 : page * PAGE_SIZE + 1;
   const to = Math.min(data.total, page * PAGE_SIZE + data.items.length);
   const qs = (p: number) => {
@@ -80,7 +91,10 @@ export default async function AuditPage({ searchParams }: PageProps<"/app/audit"
         </p>
       </div>
 
-      <AuditFilters actions={data.actions} users={users} action={action} actorId={actorId} />
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <AuditFilters actions={data.actions} users={users} action={action} actorId={actorId} />
+        <ExportButton load={exportCsv} />
+      </div>
 
       {data.items.length === 0 ? (
         <Card className="text-muted-foreground border-dashed p-10 text-center text-sm">

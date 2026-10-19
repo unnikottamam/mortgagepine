@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import base64
+import csv
+import io
 from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
@@ -274,6 +276,45 @@ def list_audit(
     )
 
 
+@router.get("/orgs/{org_id}/audit.csv")
+def export_audit_csv(
+    org_id: str,
+    action: str | None = None,
+    actor_id: str | None = None,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> Response:
+    """Download the (filtered) audit trail as CSV — admin/owner only."""
+    require_admin(user, org_id)
+    stmt = select(AuditLog).where(AuditLog.organization_id == org_id)
+    if action:
+        stmt = stmt.where(AuditLog.action == action)
+    if actor_id:
+        stmt = stmt.where(AuditLog.actor_id == actor_id)
+    stmt = stmt.order_by(AuditLog.created_at.desc()).limit(50000)  # safety cap
+    rows = db.execute(stmt).scalars().all()
+
+    buf = io.StringIO()
+    writer = csv.writer(buf)
+    writer.writerow(["timestamp", "action", "actor_email", "entity_type", "entity_id", "ip", "summary"])
+    for r in rows:
+        writer.writerow([
+            r.created_at.isoformat() if r.created_at else "",
+            r.action,
+            r.actor_email or "",
+            r.entity_type or "",
+            r.entity_id or "",
+            r.ip or "",
+            r.summary,
+        ])
+    stamp = datetime.now(UTC).strftime("%Y%m%d")
+    return Response(
+        content=buf.getvalue(),
+        media_type="text/csv",
+        headers={"Content-Disposition": f'attachment; filename="audit-{org_id}-{stamp}.csv"'},
+    )
+
+
 @router.post("/orgs/{org_id}/leads", response_model=LeadOut, status_code=201)
 def create_lead(org_id: str, payload: LeadCreate, db: Session = Depends(get_db)) -> Lead:
     org = db.get(Organization, org_id)
@@ -527,6 +568,7 @@ def update_deal_stage(
 def create_deal(
     org_id: str,
     payload: DealCreate,
+    request: Request,
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ) -> DealOut:
@@ -547,6 +589,14 @@ def create_deal(
         loan_amount=payload.loan_amount,
     )
     db.add(deal)
+    db.flush()
+    name = " ".join(filter(None, [contact.first_name, contact.last_name]))
+    audit.record(
+        db, org_id=org_id, actor=user, request=request,
+        action="deal.created", entity_type="deal", entity_id=deal.id,
+        summary=f"Created {stage.value} deal for {name}"
+        + (f" ({payload.product})" if payload.product else ""),
+    )
     db.commit()
     db.refresh(deal)
     return _deal_out(deal, contact)
@@ -1554,6 +1604,7 @@ def booking_slots(
 def book_appointment(
     org_id: str,
     payload: BookingRequest,
+    request: Request,
     db: Session = Depends(get_db),
 ) -> BookingOut:
     """PUBLIC: a visitor books a slot — creates/reuses a contact, a routed lead,
@@ -1597,6 +1648,11 @@ def book_appointment(
         )
         db.add(contact)
         db.flush()
+        audit.record(
+            db, org_id=org_id, actor=None, request=request,
+            action="contact.created", entity_type="contact", entity_id=contact.id,
+            summary=f"Contact created via public booking: {payload.name}",
+        )
     db.add(
         Lead(
             organization_id=org_id,
