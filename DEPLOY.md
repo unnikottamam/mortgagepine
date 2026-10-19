@@ -96,11 +96,14 @@ DATABASE_URL=postgresql+psycopg://user:pass@host:5432/mgeneral   # Canadian regi
 REDIS_URL=redis://host:6379/0
 RESEND_API_KEY=
 ANTHROPIC_API_KEY=                        # Claude vision (Phase 6)
-# Storage (Cloudflare R2 — S3-compatible)
-S3_ENDPOINT=
-S3_BUCKET=
-S3_ACCESS_KEY_ID=
-S3_SECRET_ACCESS_KEY=
+# Storage (Cloudflare R2 — S3-compatible). Blank => local filesystem fallback.
+R2_ACCOUNT_ID=
+R2_BUCKET=
+R2_ACCESS_KEY_ID=
+R2_SECRET_ACCESS_KEY=
+# R2_ENDPOINT=                     # optional override; else derived from account id
+# R2_SIGNED_URL_TTL=900            # presigned download lifetime (seconds)
+# DOCUMENTS_ENCRYPTION_KEY=        # base64 Fernet key; encrypts files at rest, API-proxied downloads
 # Google connectors (Calendar + Gmail OAuth)
 GOOGLE_CLIENT_ID=
 GOOGLE_CLIENT_SECRET=

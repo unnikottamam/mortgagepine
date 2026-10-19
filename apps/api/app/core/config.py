@@ -38,6 +38,27 @@ class Settings(BaseSettings):
     anthropic_model: str = "claude-opus-5-5"
     documents_dir: str = ".uploads"  # local dev store; prod uses Cloudflare R2
 
+    # Document storage — Cloudflare R2 (S3-compatible). Blank => local filesystem.
+    r2_account_id: str = ""
+    r2_access_key_id: str = ""
+    r2_secret_access_key: str = ""
+    r2_bucket: str = ""
+    r2_endpoint: str = ""  # optional explicit endpoint; else derived from account id
+    r2_signed_url_ttl: int = 900  # presigned GET lifetime, seconds (15 min)
+    # Optional app-layer encryption at rest (base64 Fernet key). When set, files are
+    # encrypted before upload and streamed/decrypted through the API (no direct URLs).
+    documents_encryption_key: str = ""
+
+    @property
+    def storage_backend(self) -> str:
+        required = (self.r2_account_id or self.r2_endpoint, self.r2_access_key_id,
+                    self.r2_secret_access_key, self.r2_bucket)
+        return "r2" if all(required) else "local"
+
+    @property
+    def documents_encrypted(self) -> bool:
+        return bool(self.documents_encryption_key)
+
     # Regulated integrations (Phase 7) — blank until contracts are in place.
     credit_bureau_provider: str = ""
     lender_network_provider: str = ""

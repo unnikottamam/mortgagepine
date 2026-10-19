@@ -432,8 +432,17 @@ privacy/mortgage compliance advisor **before** building the credit/lender path.
   Settings (admin-only `GET …/webhook-info`). Raw Meta `leadgen_id` webhooks
   (needing a Graph fetch + app secret) are deferred until credentials exist;
   the resolved `field_data` shape (Meta test tool / Zapier / Make) works now.
+- ✅ **Document storage hardening** (`services/storage.py`): pluggable backend —
+  local filesystem (dev) or **Cloudflare R2** (S3-compatible via boto3) when the
+  `R2_*` env is set. **Signed URLs**: R2 downloads redirect to a short-lived
+  presigned GET (`R2_SIGNED_URL_TTL`). **Encryption at rest**: optional app-layer
+  Fernet (`DOCUMENTS_ENCRYPTION_KEY`) encrypts bytes before upload; when on,
+  downloads are API-proxied/decrypted (no direct URL). `GET …/documents/{id}/download`
+  (redirect-or-stream, audited `document.downloaded`) fronted by a same-origin Next
+  route `/api/documents/[id]` that keeps the bearer token server-side. Runs fully
+  on the local backend with no keys; R2 + encryption verified in-process.
 - ⏭ CRM/LOS bridges, e-sign.
-- ⏭ Multi-tenant billing (if SaaS), performance hardening (R2 + signed URLs).
+- ⏭ Multi-tenant billing (if SaaS); further scale/perf hardening.
 - ✅ Audit log UI — see the Phase 4 audit-log note above.
 
 ### Phase 5 — Affordability / qualification engine (deterministic, free) 🔄

@@ -7,7 +7,7 @@ from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
-from fastapi.responses import Response
+from fastapi.responses import RedirectResponse, Response
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
@@ -960,6 +960,42 @@ def confirm_document(
     db.commit()
     db.refresh(doc)
     return doc
+
+
+@router.get("/orgs/{org_id}/documents/{doc_id}/download")
+def download_document(
+    org_id: str,
+    doc_id: str,
+    request: Request,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    """Download the original file. Redirects to a short-lived signed URL when the
+    storage backend supports it; otherwise streams the (decrypted) bytes."""
+    require_org(user, org_id)
+    doc = db.get(Document, doc_id)
+    if doc is None or doc.organization_id != org_id:
+        raise HTTPException(status_code=404, detail="document not found")
+
+    audit.record(
+        db, org_id=org_id, actor=user, request=request,
+        action="document.downloaded", entity_type="document", entity_id=doc.id,
+        summary=f"Downloaded {doc.doc_type.value} document “{doc.filename}”",
+    )
+    db.commit()
+
+    url = storage.signed_url(doc.storage_key, doc.filename)
+    if url:
+        return RedirectResponse(url, status_code=307)
+    try:
+        data = storage.read_file(doc.storage_key)
+    except Exception as err:
+        raise HTTPException(status_code=404, detail="file not found") from err
+    return Response(
+        content=data,
+        media_type=doc.content_type or "application/octet-stream",
+        headers={"Content-Disposition": f'attachment; filename="{doc.filename}"'},
+    )
 
 
 @router.get("/orgs/{org_id}/sequences", response_model=list[SequenceOut])

@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Upload, FileText, Check } from "lucide-react";
+import { Upload, FileText, Check, Download } from "lucide-react";
 import type { Document } from "@/lib/api";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -164,6 +164,15 @@ function DocRow({
         </div>
         <div className="flex shrink-0 items-center gap-2">
           <Badge variant={STATUS_VARIANT[doc.status] ?? "secondary"}>{doc.status}</Badge>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label="Download"
+            title="Download original"
+            render={<a href={`/api/documents/${doc.id}`} />}
+          >
+            <Download className="h-4 w-4" />
+          </Button>
           <Button variant="ghost" size="sm" onClick={() => setOpen((o) => !o)}>
             {doc.status === "CONFIRMED" ? "View" : "Review"}
           </Button>
