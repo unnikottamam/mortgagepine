@@ -23,6 +23,7 @@ from app.models import (
     Organization,
     Sequence,
     SequenceEnrollment,
+    SequenceStep,
     SequenceTrigger,
     Task,
     User,
@@ -48,7 +49,10 @@ from app.schemas import (
     LeadOut,
     LeadRow,
     LeadStatusUpdate,
+    SequenceDetail,
     SequenceOut,
+    SequenceSave,
+    SequenceStepOut,
     TaskCreate,
     TaskRow,
     TaskUpdate,
@@ -773,6 +777,157 @@ def create_template(
     db.commit()
     db.refresh(tpl)
     return tpl
+
+
+@router.patch("/orgs/{org_id}/templates/{template_id}", response_model=TemplateOut)
+def update_template(
+    org_id: str,
+    template_id: str,
+    payload: TemplateCreate,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> EmailTemplate:
+    require_org(user, org_id)
+    tpl = db.get(EmailTemplate, template_id)
+    if tpl is None or tpl.organization_id != org_id:
+        raise HTTPException(status_code=404, detail="template not found")
+    tpl.name, tpl.subject, tpl.body = payload.name, payload.subject, payload.body
+    db.commit()
+    db.refresh(tpl)
+    return tpl
+
+
+@router.delete("/orgs/{org_id}/templates/{template_id}", status_code=204)
+def delete_template(
+    org_id: str,
+    template_id: str,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> None:
+    require_org(user, org_id)
+    tpl = db.get(EmailTemplate, template_id)
+    if tpl is None or tpl.organization_id != org_id:
+        raise HTTPException(status_code=404, detail="template not found")
+    db.delete(tpl)
+    db.commit()
+
+
+# --- Sequence builder (CRUD) ---
+
+def _sequence_detail(db: Session, seq: Sequence) -> SequenceDetail:
+    steps = []
+    for s in seq.steps:
+        tpl = db.get(EmailTemplate, s.template_id)
+        steps.append(
+            SequenceStepOut(
+                template_id=s.template_id,
+                template_name=tpl.name if tpl else "—",
+                delay_hours=s.delay_hours,
+                step_order=s.step_order,
+            )
+        )
+    return SequenceDetail(
+        id=seq.id,
+        name=seq.name,
+        trigger=seq.trigger.value,
+        trigger_stage=seq.trigger_stage.value if seq.trigger_stage else None,
+        active=seq.active,
+        steps=steps,
+    )
+
+
+def _apply_sequence(db: Session, seq: Sequence, org_id: str, payload: SequenceSave) -> None:
+    try:
+        trigger = SequenceTrigger(payload.trigger)
+    except ValueError as err:
+        raise HTTPException(status_code=422, detail="invalid trigger") from err
+    stage = None
+    if trigger == SequenceTrigger.DEAL_STAGE:
+        if not payload.trigger_stage:
+            raise HTTPException(status_code=422, detail="trigger_stage required for DEAL_STAGE")
+        try:
+            stage = DealStage(payload.trigger_stage)
+        except ValueError as err:
+            raise HTTPException(status_code=422, detail="invalid trigger_stage") from err
+
+    seq.name = payload.name
+    seq.trigger = trigger
+    seq.trigger_stage = stage
+    seq.active = payload.active
+
+    # Replace steps wholesale (validate template ownership).
+    seq.steps.clear()
+    db.flush()
+    for i, step in enumerate(payload.steps):
+        tpl = db.get(EmailTemplate, step.template_id)
+        if tpl is None or tpl.organization_id != org_id:
+            raise HTTPException(status_code=422, detail="invalid template in steps")
+        seq.steps.append(
+            SequenceStep(step_order=i, delay_hours=max(0, step.delay_hours), template_id=step.template_id)
+        )
+
+
+@router.post("/orgs/{org_id}/sequences", response_model=SequenceDetail, status_code=201)
+def create_sequence(
+    org_id: str,
+    payload: SequenceSave,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> SequenceDetail:
+    require_org(user, org_id)
+    seq = Sequence(organization_id=org_id, name=payload.name)
+    db.add(seq)
+    _apply_sequence(db, seq, org_id, payload)
+    db.commit()
+    db.refresh(seq)
+    return _sequence_detail(db, seq)
+
+
+@router.get("/orgs/{org_id}/sequences/{sequence_id}", response_model=SequenceDetail)
+def get_sequence(
+    org_id: str,
+    sequence_id: str,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> SequenceDetail:
+    require_org(user, org_id)
+    seq = db.get(Sequence, sequence_id)
+    if seq is None or seq.organization_id != org_id:
+        raise HTTPException(status_code=404, detail="sequence not found")
+    return _sequence_detail(db, seq)
+
+
+@router.patch("/orgs/{org_id}/sequences/{sequence_id}", response_model=SequenceDetail)
+def update_sequence(
+    org_id: str,
+    sequence_id: str,
+    payload: SequenceSave,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> SequenceDetail:
+    require_org(user, org_id)
+    seq = db.get(Sequence, sequence_id)
+    if seq is None or seq.organization_id != org_id:
+        raise HTTPException(status_code=404, detail="sequence not found")
+    _apply_sequence(db, seq, org_id, payload)
+    db.commit()
+    db.refresh(seq)
+    return _sequence_detail(db, seq)
+
+
+@router.delete("/orgs/{org_id}/sequences/{sequence_id}", status_code=204)
+def delete_sequence(
+    org_id: str,
+    sequence_id: str,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> None:
+    require_org(user, org_id)
+    seq = db.get(Sequence, sequence_id)
+    if seq is None or seq.organization_id != org_id:
+        raise HTTPException(status_code=404, detail="sequence not found")
+    db.delete(seq)
+    db.commit()
 
 
 @router.get("/orgs/{org_id}/contacts/{contact_id}/income", response_model=ContactIncomeOut)

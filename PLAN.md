@@ -373,7 +373,11 @@ privacy/mortgage compliance advisor **before** building the credit/lender path.
   log) and advances/completes. Moving a deal into a stage **auto-enrolls** the
   contact in matching `DEAL_STAGE` sequences; manual enroll from the contact page.
   Seeded demo sequence; contact page shows enrollments + enroll picker.
-- ⏭ Sequence/template builder UI; Calendar + booking (Google Calendar); lead routing.
+- ✅ **Self-serve builder UI** (`/app/automations`): manage **templates**
+  (create/edit/delete, merge-field hints) and **sequences** (name, trigger
+  manual/stage, stage picker, active, steps editor = template + delay). Backend
+  CRUD: template update/delete, sequence create/detail/update(replace steps)/delete.
+- ⏭ Calendar + booking (Google Calendar); lead routing.
 
 ### Phase 3 — Website & documents
 - Per-agent landing pages (editable), calculator/affordability widgets, SEO.

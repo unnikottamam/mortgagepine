@@ -125,6 +125,30 @@ export type SequenceSummary = {
   step_count: number;
 };
 
+export type SequenceStepDetail = {
+  template_id: string;
+  template_name: string;
+  delay_hours: number;
+  step_order: number;
+};
+
+export type SequenceDetail = {
+  id: string;
+  name: string;
+  trigger: string;
+  trigger_stage: string | null;
+  active: boolean;
+  steps: SequenceStepDetail[];
+};
+
+export type SequenceSavePayload = {
+  name: string;
+  trigger: string;
+  trigger_stage: string | null;
+  active: boolean;
+  steps: { template_id: string; delay_hours: number }[];
+};
+
 export type Enrollment = {
   id: string;
   sequence_id: string;
@@ -317,8 +341,32 @@ export const api = {
   getTemplates: (orgId: string) =>
     apiGet<EmailTemplate[]>(`/v1/orgs/${orgId}/templates`, [], { auth: true }),
 
+  createTemplate: (orgId: string, data: { name: string; subject: string; body: string }) =>
+    apiPostAuth<EmailTemplate>(`/v1/orgs/${orgId}/templates`, data),
+
+  updateTemplate: (
+    orgId: string,
+    id: string,
+    data: { name: string; subject: string; body: string },
+  ) => apiPatch<EmailTemplate>(`/v1/orgs/${orgId}/templates/${id}`, data),
+
+  deleteTemplate: (orgId: string, id: string) =>
+    apiDelete(`/v1/orgs/${orgId}/templates/${id}`),
+
   getSequences: (orgId: string) =>
     apiGet<SequenceSummary[]>(`/v1/orgs/${orgId}/sequences`, [], { auth: true }),
+
+  getSequence: (orgId: string, id: string) =>
+    apiGet<SequenceDetail | null>(`/v1/orgs/${orgId}/sequences/${id}`, null, { auth: true }),
+
+  createSequence: (orgId: string, data: SequenceSavePayload) =>
+    apiPostAuth<SequenceDetail>(`/v1/orgs/${orgId}/sequences`, data),
+
+  updateSequence: (orgId: string, id: string, data: SequenceSavePayload) =>
+    apiPatch<SequenceDetail>(`/v1/orgs/${orgId}/sequences/${id}`, data),
+
+  deleteSequence: (orgId: string, id: string) =>
+    apiDelete(`/v1/orgs/${orgId}/sequences/${id}`),
 
   getEnrollments: (orgId: string, contactId: string) =>
     apiGet<Enrollment[]>(`/v1/orgs/${orgId}/contacts/${contactId}/enrollments`, [], {

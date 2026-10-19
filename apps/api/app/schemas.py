@@ -289,6 +289,43 @@ class SequenceOut(BaseModel):
     step_count: int
 
 
+class SequenceStepIn(BaseModel):
+    template_id: str
+    delay_hours: int = 0
+
+
+class SequenceStepOut(BaseModel):
+    template_id: str
+    template_name: str
+    delay_hours: int
+    step_order: int
+
+
+class SequenceSave(BaseModel):
+    name: str
+    trigger: str = "MANUAL"
+    trigger_stage: str | None = None
+    active: bool = True
+    steps: list[SequenceStepIn] = []
+
+    @field_validator("name")
+    @classmethod
+    def _name(cls, v: str) -> str:
+        v = (v or "").strip()
+        if not v:
+            raise ValueError("name is required")
+        return v
+
+
+class SequenceDetail(BaseModel):
+    id: str
+    name: str
+    trigger: str
+    trigger_stage: str | None = None
+    active: bool
+    steps: list[SequenceStepOut] = []
+
+
 class EnrollmentOut(BaseModel):
     id: str
     sequence_id: str
