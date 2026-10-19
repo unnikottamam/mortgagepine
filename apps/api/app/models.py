@@ -252,5 +252,70 @@ class EmailTemplate(Base):
     )
 
 
+class SequenceTrigger(str, enum.Enum):
+    MANUAL = "MANUAL"
+    DEAL_STAGE = "DEAL_STAGE"  # enroll a deal's contact when it enters trigger_stage
+
+
+class EnrollmentStatus(str, enum.Enum):
+    ACTIVE = "ACTIVE"
+    COMPLETED = "COMPLETED"
+    CANCELLED = "CANCELLED"
+
+
+class Sequence(Base):
+    """A drip sequence: ordered templated emails sent on a delay (Phase 2)."""
+
+    __tablename__ = "sequences"
+
+    id: Mapped[str] = mapped_column(String, primary_key=True, default=_id)
+    name: Mapped[str] = mapped_column(String)
+    trigger: Mapped[SequenceTrigger] = mapped_column(
+        SAEnum(SequenceTrigger), default=SequenceTrigger.MANUAL
+    )
+    trigger_stage: Mapped[DealStage | None] = mapped_column(SAEnum(DealStage), nullable=True)
+    active: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+    organization_id: Mapped[str] = mapped_column(
+        ForeignKey("organizations.id", ondelete="CASCADE"), index=True
+    )
+    steps: Mapped[list[SequenceStep]] = relationship(
+        back_populates="sequence", order_by="SequenceStep.step_order", cascade="all, delete-orphan"
+    )
+
+
+class SequenceStep(Base):
+    __tablename__ = "sequence_steps"
+
+    id: Mapped[str] = mapped_column(String, primary_key=True, default=_id)
+    step_order: Mapped[int] = mapped_column()
+    delay_hours: Mapped[int] = mapped_column(default=0)  # after enrollment / previous step
+
+    sequence_id: Mapped[str] = mapped_column(
+        ForeignKey("sequences.id", ondelete="CASCADE"), index=True
+    )
+    template_id: Mapped[str] = mapped_column(ForeignKey("email_templates.id", ondelete="CASCADE"))
+    sequence: Mapped[Sequence] = relationship(back_populates="steps")
+
+
+class SequenceEnrollment(Base):
+    __tablename__ = "sequence_enrollments"
+
+    id: Mapped[str] = mapped_column(String, primary_key=True, default=_id)
+    status: Mapped[EnrollmentStatus] = mapped_column(
+        SAEnum(EnrollmentStatus), default=EnrollmentStatus.ACTIVE
+    )
+    current_step: Mapped[int] = mapped_column(default=0)
+    next_run_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+    organization_id: Mapped[str] = mapped_column(
+        ForeignKey("organizations.id", ondelete="CASCADE"), index=True
+    )
+    sequence_id: Mapped[str] = mapped_column(ForeignKey("sequences.id", ondelete="CASCADE"))
+    contact_id: Mapped[str] = mapped_column(ForeignKey("contacts.id", ondelete="CASCADE"))
+
+
 # NOTE: credit/lender models (CreditCheck, QualificationResult, LenderSubmission,
 # Consent) arrive in Phase 7. See PLAN.md §6 and §11.

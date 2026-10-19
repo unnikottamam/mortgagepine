@@ -116,6 +116,25 @@ export type EmailTemplate = {
   body: string;
 };
 
+export type SequenceSummary = {
+  id: string;
+  name: string;
+  trigger: string;
+  trigger_stage: string | null;
+  active: boolean;
+  step_count: number;
+};
+
+export type Enrollment = {
+  id: string;
+  sequence_id: string;
+  sequence_name: string;
+  status: string;
+  current_step: number;
+  step_count: number;
+  next_run_at: string | null;
+};
+
 export type Document = {
   id: string;
   doc_type: string;
@@ -297,6 +316,19 @@ export const api = {
 
   getTemplates: (orgId: string) =>
     apiGet<EmailTemplate[]>(`/v1/orgs/${orgId}/templates`, [], { auth: true }),
+
+  getSequences: (orgId: string) =>
+    apiGet<SequenceSummary[]>(`/v1/orgs/${orgId}/sequences`, [], { auth: true }),
+
+  getEnrollments: (orgId: string, contactId: string) =>
+    apiGet<Enrollment[]>(`/v1/orgs/${orgId}/contacts/${contactId}/enrollments`, [], {
+      auth: true,
+    }),
+
+  enrollContact: (orgId: string, contactId: string, sequenceId: string) =>
+    apiPostAuth<Enrollment>(`/v1/orgs/${orgId}/contacts/${contactId}/enrollments`, {
+      sequence_id: sequenceId,
+    }),
 
   updateContact: (
     orgId: string,

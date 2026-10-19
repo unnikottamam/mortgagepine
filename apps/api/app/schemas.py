@@ -280,6 +280,29 @@ class TemplateCreate(BaseModel):
         return v
 
 
+class SequenceOut(BaseModel):
+    id: str
+    name: str
+    trigger: str
+    trigger_stage: str | None = None
+    active: bool
+    step_count: int
+
+
+class EnrollmentOut(BaseModel):
+    id: str
+    sequence_id: str
+    sequence_name: str
+    status: str
+    current_step: int
+    step_count: int
+    next_run_at: datetime | None = None
+
+
+class EnrollRequest(BaseModel):
+    sequence_id: str
+
+
 class LoginIn(BaseModel):
     email: str
     password: str

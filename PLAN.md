@@ -367,8 +367,13 @@ privacy/mortgage compliance advisor **before** building the credit/lender path.
   full_name, email, broker, agent). Template list/create endpoints + seeded
   defaults; the contact email form has a **template picker**; the server renders
   merge fields at send time (`services/templating.py`).
-- ⏭ Drip sequences / stage-triggered automations; template management UI;
-  Calendar + booking (Google Calendar); lead routing.
+- ✅ **Drip / stage-triggered sequences**: Sequence → ordered Steps (template +
+  delay_hours) → per-contact Enrollments. A Celery **beat** task
+  (`sequences.process`, every 60s) sends due steps (templated email + timeline
+  log) and advances/completes. Moving a deal into a stage **auto-enrolls** the
+  contact in matching `DEAL_STAGE` sequences; manual enroll from the contact page.
+  Seeded demo sequence; contact page shows enrollments + enroll picker.
+- ⏭ Sequence/template builder UI; Calendar + booking (Google Calendar); lead routing.
 
 ### Phase 3 — Website & documents
 - Per-agent landing pages (editable), calculator/affordability widgets, SEO.

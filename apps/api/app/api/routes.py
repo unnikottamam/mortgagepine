@@ -21,6 +21,9 @@ from app.models import (
     Lead,
     LeadStatus,
     Organization,
+    Sequence,
+    SequenceEnrollment,
+    SequenceTrigger,
     Task,
     User,
 )
@@ -38,11 +41,14 @@ from app.schemas import (
     DocumentConfirm,
     DocumentOut,
     EmailSend,
+    EnrollmentOut,
+    EnrollRequest,
     LeadConvertOut,
     LeadCreate,
     LeadOut,
     LeadRow,
     LeadStatusUpdate,
+    SequenceOut,
     TaskCreate,
     TaskRow,
     TaskUpdate,
@@ -51,6 +57,7 @@ from app.schemas import (
     TenantOut,
 )
 from app.services import email as email_service
+from app.services import sequences as sequences_service
 from app.services import storage, templating
 from app.services.income import annual_income_from_documents
 from app.services.qualification import QualificationInput, qualify
@@ -247,8 +254,25 @@ def update_deal_stage(
     deal = db.get(Deal, deal_id)
     if deal is None or deal.organization_id != org_id:
         raise HTTPException(status_code=404, detail="deal not found")
+    changed = deal.stage != stage
     deal.stage = stage
     db.commit()
+
+    # Stage-triggered sequences: enroll the deal's contact on entering a stage.
+    if changed:
+        seqs = db.execute(
+            select(Sequence).where(
+                Sequence.organization_id == org_id,
+                Sequence.active.is_(True),
+                Sequence.trigger == SequenceTrigger.DEAL_STAGE,
+                Sequence.trigger_stage == stage,
+            )
+        ).scalars().all()
+        for seq in seqs:
+            sequences_service.enroll(db, seq, deal.contact_id)
+        if seqs:
+            db.commit()
+
     contact = db.get(Contact, deal.contact_id)
     return _deal_out(deal, contact)
 
@@ -632,6 +656,88 @@ def confirm_document(
     db.commit()
     db.refresh(doc)
     return doc
+
+
+@router.get("/orgs/{org_id}/sequences", response_model=list[SequenceOut])
+def list_sequences(
+    org_id: str,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> list[SequenceOut]:
+    require_org(user, org_id)
+    seqs = db.execute(
+        select(Sequence).where(Sequence.organization_id == org_id).order_by(Sequence.name)
+    ).scalars().all()
+    return [
+        SequenceOut(
+            id=s.id,
+            name=s.name,
+            trigger=s.trigger.value,
+            trigger_stage=s.trigger_stage.value if s.trigger_stage else None,
+            active=s.active,
+            step_count=len(s.steps),
+        )
+        for s in seqs
+    ]
+
+
+def _enrollment_out(db: Session, e: SequenceEnrollment) -> EnrollmentOut:
+    seq = db.get(Sequence, e.sequence_id)
+    return EnrollmentOut(
+        id=e.id,
+        sequence_id=e.sequence_id,
+        sequence_name=seq.name if seq else "—",
+        status=e.status.value,
+        current_step=e.current_step,
+        step_count=len(seq.steps) if seq else 0,
+        next_run_at=e.next_run_at,
+    )
+
+
+@router.get(
+    "/orgs/{org_id}/contacts/{contact_id}/enrollments", response_model=list[EnrollmentOut]
+)
+def list_enrollments(
+    org_id: str,
+    contact_id: str,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> list[EnrollmentOut]:
+    require_org(user, org_id)
+    rows = db.execute(
+        select(SequenceEnrollment)
+        .where(
+            SequenceEnrollment.organization_id == org_id,
+            SequenceEnrollment.contact_id == contact_id,
+        )
+        .order_by(SequenceEnrollment.created_at.desc())
+    ).scalars().all()
+    return [_enrollment_out(db, e) for e in rows]
+
+
+@router.post(
+    "/orgs/{org_id}/contacts/{contact_id}/enrollments",
+    response_model=EnrollmentOut,
+    status_code=201,
+)
+def enroll_contact(
+    org_id: str,
+    contact_id: str,
+    payload: EnrollRequest,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> EnrollmentOut:
+    require_org(user, org_id)
+    contact = db.get(Contact, contact_id)
+    if contact is None or contact.organization_id != org_id:
+        raise HTTPException(status_code=404, detail="contact not found")
+    seq = db.get(Sequence, payload.sequence_id)
+    if seq is None or seq.organization_id != org_id:
+        raise HTTPException(status_code=404, detail="sequence not found")
+    enrollment = sequences_service.enroll(db, seq, contact_id)
+    db.commit()
+    db.refresh(enrollment)
+    return _enrollment_out(db, enrollment)
 
 
 @router.get("/orgs/{org_id}/templates", response_model=list[TemplateOut])

@@ -20,4 +20,10 @@ celery_app.conf.update(
     task_track_started=True,
     task_always_eager=settings.celery_eager,  # dev: run inline without a worker
     task_eager_propagates=False,
+    beat_schedule={
+        "process-sequences": {
+            "task": "sequences.process",
+            "schedule": 60.0,  # every minute (requires `celery ... beat`)
+        },
+    },
 )

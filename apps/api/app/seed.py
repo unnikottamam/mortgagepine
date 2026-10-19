@@ -14,6 +14,9 @@ from app.models import (
     Lead,
     Organization,
     Role,
+    Sequence,
+    SequenceStep,
+    SequenceTrigger,
     Task,
     User,
 )
@@ -141,6 +144,22 @@ def main() -> None:
                 "You can reply to this email.\n\nThanks,\n{{agent}}",
             )
         )
+        db.flush()  # templates must exist before sequence steps reference them
+
+        seq = Sequence(
+            id="seq-application",
+            organization_id="dev-org",
+            name="New application follow-up",
+            trigger=SequenceTrigger.DEAL_STAGE,
+            trigger_stage=DealStage.APPLICATION,
+        )
+        db.add(seq)
+        db.flush()
+        db.add(SequenceStep(sequence_id="seq-application", step_order=0, delay_hours=0,
+                            template_id="tpl-welcome"))
+        db.add(SequenceStep(sequence_id="seq-application", step_order=1, delay_hours=48,
+                            template_id="tpl-docs"))
+
         db.commit()
         print("Seeded demo tenant 'Acme Mortgage' (acme.localhost:3000).")
     finally:

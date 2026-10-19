@@ -13,6 +13,7 @@ import ContactInfo from "./ContactInfo";
 import Documents from "./Documents";
 import ContactAffordability from "./ContactAffordability";
 import SendEmail from "./SendEmail";
+import Sequences from "./Sequences";
 
 export const dynamic = "force-dynamic";
 
@@ -43,6 +44,10 @@ export default async function ContactDetailPage({ params }: PageProps<"/app/cont
   const documents = await api.getDocuments(orgId, id);
   const income = await api.getContactIncome(orgId, id);
   const templates = await api.getTemplates(orgId);
+  const [sequences, enrollments] = await Promise.all([
+    api.getSequences(orgId),
+    api.getEnrollments(orgId, id),
+  ]);
 
   const name = [contact.first_name, contact.last_name].filter(Boolean).join(" ");
   const init = [contact.first_name?.[0], contact.last_name?.[0]].filter(Boolean).join("").toUpperCase();
@@ -105,6 +110,15 @@ export default async function ContactDetailPage({ params }: PageProps<"/app/cont
     const u = await getCurrentUser();
     if (!u) return false;
     const res = await api.sendContactEmail(u.organizationId, id, subject, body);
+    revalidatePath(`/contacts/${id}`);
+    return res !== null;
+  }
+
+  async function enrollInSequence(sequenceId: string): Promise<boolean> {
+    "use server";
+    const u = await getCurrentUser();
+    if (!u) return false;
+    const res = await api.enrollContact(u.organizationId, id, sequenceId);
     revalidatePath(`/contacts/${id}`);
     return res !== null;
   }
@@ -187,6 +201,15 @@ export default async function ContactDetailPage({ params }: PageProps<"/app/cont
             source={income.source}
             runQualify={qualifyForContact}
           />
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Sequences</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <Sequences sequences={sequences} enrollments={enrollments} enroll={enrollInSequence} />
         </CardContent>
       </Card>
 

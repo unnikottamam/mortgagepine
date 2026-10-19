@@ -38,6 +38,20 @@ def extract_document(self, document_id: str) -> dict:
         db.close()
 
 
+@celery_app.task(name="sequences.process", bind=True)
+def process_sequences(self) -> dict:
+    """Beat task: send any due drip-sequence steps."""
+    from app.db.base import SessionLocal
+    from app.services import sequences
+
+    db = SessionLocal()
+    try:
+        sent = sequences.process_due(db)
+        return {"status": "ok", "sent": sent}
+    finally:
+        db.close()
+
+
 @celery_app.task(name="leads.notify", bind=True)
 def notify_new_lead(self, lead_id: str) -> dict:
     """Phase 2: instant auto-reply to the lead + notify the org's agents."""
