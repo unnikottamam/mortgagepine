@@ -1,86 +1,91 @@
 "use client";
 
 import * as React from "react";
-import { Input } from "@/components/ui/input";
-import { maskPhoneCA, phoneCaretIndex, phoneDigits } from "@/lib/format";
+import { cn } from "cn";
+import { maskPhoneCA, phoneDigits, phoneNationalCaret, phoneNationalMask } from "@/lib/format";
 
 /**
- * Controlled phone field with a live mask: shows "+1 (613) ___-____" as you
- * type, filling placeholders left to right.
+ * Phone field with a fixed "+1" prefix (always visible, not editable) and an
+ * auto-formatting national part: as you type it fills "(613) 555-____", adding
+ * the brackets, space and hyphen for you.
  *
- * - The caret is kept just after the last entered digit, so typing fills the
- *   next slot and backspace always removes a digit (never gets "stuck").
- * - Empty & unfocused shows nothing (optional fields stay blank); focusing an
- *   empty field reveals the full "+1 (___) ___-____" template.
- * - Stores/emits the masked string; `phoneDigits()` / server normalization
- *   strip the placeholders and formatting.
+ * - The caret snaps to the first empty slot on focus/click, and backspace over
+ *   a separator deletes a digit, so it never gets "stuck".
+ * - Emits the canonical "+1 (613) 555-0199" string (empty when no digits);
+ *   `phoneDigits()` / server normalization strip the formatting.
  */
 export function PhoneInput({
   value,
   onChange,
+  className,
   onFocus,
   onBlur,
-  ...props
-}: {
+  ...rest
+}: Omit<React.ComponentProps<"input">, "value" | "onChange" | "type"> & {
   value: string;
   onChange: (value: string) => void;
-} & Omit<React.ComponentProps<typeof Input>, "value" | "onChange" | "type">) {
+}) {
   const ref = React.useRef<HTMLInputElement>(null);
-  const [focused, setFocused] = React.useState(false);
   const caret = React.useRef<number | null>(null);
-
   const digits = phoneDigits(value);
-  const display = digits.length > 0 || focused ? maskPhoneCA(value) : "";
+  const invalid = rest["aria-invalid"] === true || rest["aria-invalid"] === "true";
 
-  // Put the caret at the first empty slot (ignore where the click landed), so
-  // typing always continues the number rather than inserting mid-mask.
-  function snapCaret() {
-    const pos = phoneCaretIndex(phoneDigits(value).length);
-    requestAnimationFrame(() => ref.current?.setSelectionRange(pos, pos));
-  }
-
-  // Keep the caret just after the last typed digit after each render.
   React.useLayoutEffect(() => {
     if (caret.current != null && ref.current && document.activeElement === ref.current) {
-      const pos = caret.current;
-      ref.current.setSelectionRange(pos, pos);
+      ref.current.setSelectionRange(caret.current, caret.current);
       caret.current = null;
     }
   });
+
+  function snap() {
+    const pos = phoneNationalCaret(phoneDigits(value).length);
+    requestAnimationFrame(() => ref.current?.setSelectionRange(pos, pos));
+  }
 
   function handleChange(e: React.ChangeEvent<HTMLInputElement>) {
     const inputType = (e.nativeEvent as InputEvent).inputType ?? "";
     const deleting = inputType.startsWith("delete");
     let next = phoneDigits(e.target.value);
-    // Deleting a separator/placeholder leaves digit count unchanged → drop one.
     if (deleting && next.length === digits.length && next.length > 0) {
       next = next.slice(0, -1);
     }
-    caret.current = phoneCaretIndex(next.length);
+    caret.current = phoneNationalCaret(next.length);
     onChange(next.length > 0 ? maskPhoneCA(next) : "");
   }
 
   return (
-    <Input
-      ref={ref}
-      type="tel"
-      inputMode="tel"
-      autoComplete="tel"
-      placeholder="+1 (___) ___-____"
-      value={display}
-      onChange={handleChange}
-      onFocus={(e) => {
-        setFocused(true);
-        caret.current = phoneCaretIndex(phoneDigits(value).length);
-        onFocus?.(e);
-      }}
-      onClick={snapCaret}
-      onMouseUp={snapCaret}
-      onBlur={(e) => {
-        setFocused(false);
-        onBlur?.(e);
-      }}
-      {...props}
-    />
+    <div
+      data-invalid={invalid ? "true" : undefined}
+      className={cn(
+        "border-input flex h-10 w-full items-center rounded-lg border bg-transparent pl-3 text-base transition-colors md:text-sm",
+        "focus-within:border-ring focus-within:ring-ring/50 focus-within:ring-3",
+        "data-[invalid=true]:border-destructive data-[invalid=true]:ring-destructive/20 data-[invalid=true]:ring-3",
+        "dark:bg-input/30",
+        rest.disabled && "pointer-events-none opacity-50",
+        className
+      )}
+    >
+      <span className="text-muted-foreground select-none pr-1" aria-hidden="true">
+        +1
+      </span>
+      <input
+        {...rest}
+        ref={ref}
+        type="tel"
+        inputMode="tel"
+        autoComplete="tel-national"
+        placeholder="(___) ___-____"
+        value={digits.length > 0 ? phoneNationalMask(value) : ""}
+        onChange={handleChange}
+        onClick={snap}
+        onMouseUp={snap}
+        onFocus={(e) => {
+          caret.current = phoneNationalCaret(phoneDigits(value).length);
+          onFocus?.(e);
+        }}
+        onBlur={onBlur}
+        className="placeholder:text-muted-foreground h-full flex-1 bg-transparent px-1 outline-none disabled:cursor-not-allowed"
+      />
+    </div>
   );
 }
