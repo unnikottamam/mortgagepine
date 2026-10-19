@@ -355,11 +355,13 @@ privacy/mortgage compliance advisor **before** building the credit/lender path.
 - ⏭ Landing page template editor (per-broker content via Sanity).
 - ⏭ Richer dashboard (recent activity, due-today/overdue widgets).
 
-### Phase 2 — Communication & automation
-- Email/SMS send + logging; templates.
-- Drip sequences / workflows; stage-triggered automations.
-- Calendar + booking (Google Calendar sync).
-- Lead routing & auto-response.
+### Phase 2 — Communication & automation 🔄
+- ✅ **Email adapter** (`app/services/email.py`): Resend when configured, else
+  logs to console (dev). **New-lead auto-response**: on lead capture, the
+  `leads.notify` Celery task sends an instant auto-reply to the prospect and
+  notifies the org's agents (async; broker hiccup is non-fatal).
+- ⏭ Email templates + activity logging of sends; drip sequences / stage-triggered
+  automations; Calendar + booking (Google Calendar); lead routing.
 
 ### Phase 3 — Website & documents
 - Per-agent landing pages (editable), calculator/affordability widgets, SEO.

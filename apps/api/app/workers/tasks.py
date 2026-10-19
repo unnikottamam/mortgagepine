@@ -40,6 +40,51 @@ def extract_document(self, document_id: str) -> dict:
 
 @celery_app.task(name="leads.notify", bind=True)
 def notify_new_lead(self, lead_id: str) -> dict:
-    """Phase 2: send instant auto-reply + notify the assigned agent."""
-    # TODO(Phase 2): email via provider adapter; in-app notification.
-    return {"lead_id": lead_id, "status": "stubbed", "phase": 2}
+    """Phase 2: instant auto-reply to the lead + notify the org's agents."""
+    from sqlalchemy import select
+
+    from app.db.base import SessionLocal
+    from app.models import Lead, Organization, User
+    from app.services import email
+
+    db = SessionLocal()
+    try:
+        lead = db.get(Lead, lead_id)
+        if lead is None:
+            return {"lead_id": lead_id, "status": "missing"}
+        org = db.get(Organization, lead.organization_id)
+        org_name = org.name if org else "your mortgage broker"
+
+        auto_reply = False
+        if lead.email:
+            auto_reply = email.send_email(
+                lead.email,
+                f"Thanks for reaching out to {org_name}",
+                f"<p>Hi {lead.name or 'there'},</p>"
+                f"<p>Thanks for your inquiry — a mortgage advisor at {org_name} will "
+                f"be in touch shortly.</p>",
+            )
+
+        users = db.execute(
+            select(User).where(User.organization_id == lead.organization_id)
+        ).scalars().all()
+        notified = 0
+        detail = (
+            f"<p>New {lead.source or 'website'} lead.</p>"
+            f"<ul><li>Name: {lead.name or '—'}</li>"
+            f"<li>Email: {lead.email or '—'}</li>"
+            f"<li>Phone: {lead.phone or '—'}</li></ul>"
+            f"<p>{lead.message or ''}</p>"
+        )
+        for u in users:
+            if email.send_email(u.email, f"New lead: {lead.name or 'Website inquiry'}", detail):
+                notified += 1
+
+        return {
+            "lead_id": lead_id,
+            "status": "ok",
+            "auto_reply": auto_reply,
+            "agents_notified": notified,
+        }
+    finally:
+        db.close()

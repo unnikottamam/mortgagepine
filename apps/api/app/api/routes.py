@@ -49,7 +49,7 @@ from app.schemas import (
 from app.services import storage
 from app.services.income import annual_income_from_documents
 from app.services.qualification import QualificationInput, qualify
-from app.workers.tasks import extract_document
+from app.workers.tasks import extract_document, notify_new_lead
 
 router = APIRouter(prefix="/v1")
 
@@ -116,7 +116,10 @@ def create_lead(org_id: str, payload: LeadCreate, db: Session = Depends(get_db))
     db.add(lead)
     db.commit()
     db.refresh(lead)
-    # Phase 2: notify_new_lead.delay(lead.id)
+    try:
+        notify_new_lead.delay(lead.id)
+    except Exception:  # noqa: BLE001, S110 - never fail lead capture on a broker hiccup
+        pass
     return lead
 
 

@@ -29,6 +29,10 @@ class Settings(BaseSettings):
     jwt_algorithm: str = "HS256"
     access_token_expire_minutes: int = 60 * 12  # 12h
 
+    # Email (Resend — free tier; blank = log to console in dev).
+    resend_api_key: str = ""
+    email_from: str = "Lendbridge <noreply@lendbridge.app>"
+
     # Claude vision for document extraction (Phase 6).
     anthropic_api_key: str = ""
     anthropic_model: str = "claude-opus-5-5"
