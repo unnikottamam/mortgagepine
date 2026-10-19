@@ -9,11 +9,12 @@ from fastapi.responses import Response
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_current_user, require_org
+from app.api.deps import get_current_user, require_admin, require_org
 from app.db.base import get_db
 from app.models import (
     Activity,
     ActivityType,
+    AuditLog,
     Contact,
     Deal,
     DealStage,
@@ -37,6 +38,8 @@ from app.models import (
 from app.schemas import (
     ActivityCreate,
     ActivityOut,
+    AuditLogRow,
+    AuditPage,
     BookingOut,
     BookingRequest,
     BookingSlots,
@@ -83,8 +86,8 @@ from app.schemas import (
     TenantOut,
     UserOut,
 )
+from app.services import audit, ics, routing, scheduling, storage, templating
 from app.services import email as email_service
-from app.services import ics, routing, scheduling, storage, templating
 from app.services import sequences as sequences_service
 from app.services.income import annual_income_from_documents
 from app.services.qualification import QualificationInput, qualify
@@ -230,6 +233,47 @@ def reports(
     )
 
 
+@router.get("/orgs/{org_id}/audit", response_model=AuditPage)
+def list_audit(
+    org_id: str,
+    action: str | None = None,
+    actor_id: str | None = None,
+    limit: int = 50,
+    offset: int = 0,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> AuditPage:
+    """Compliance trail — admin/owner only. Filterable by action and actor."""
+    require_admin(user, org_id)
+    limit = min(max(limit, 1), 200)
+    offset = max(offset, 0)
+
+    base = select(AuditLog).where(AuditLog.organization_id == org_id)
+    if action:
+        base = base.where(AuditLog.action == action)
+    if actor_id:
+        base = base.where(AuditLog.actor_id == actor_id)
+
+    total = db.execute(
+        select(func.count()).select_from(base.subquery())
+    ).scalar_one()
+    rows = db.execute(
+        base.order_by(AuditLog.created_at.desc()).limit(limit).offset(offset)
+    ).scalars().all()
+    # Distinct action types in this org (drives the filter dropdown).
+    actions = db.execute(
+        select(AuditLog.action)
+        .where(AuditLog.organization_id == org_id)
+        .distinct()
+        .order_by(AuditLog.action)
+    ).scalars().all()
+    return AuditPage(
+        items=[AuditLogRow.model_validate(r) for r in rows],
+        total=total,
+        actions=list(actions),
+    )
+
+
 @router.post("/orgs/{org_id}/leads", response_model=LeadOut, status_code=201)
 def create_lead(org_id: str, payload: LeadCreate, db: Session = Depends(get_db)) -> Lead:
     org = db.get(Organization, org_id)
@@ -295,6 +339,7 @@ def update_lead_status(
     org_id: str,
     lead_id: str,
     payload: LeadStatusUpdate,
+    request: Request,
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ) -> LeadRow:
@@ -307,7 +352,13 @@ def update_lead_status(
     lead = db.get(Lead, lead_id)
     if lead is None or lead.organization_id != org_id:
         raise HTTPException(status_code=404, detail="lead not found")
+    old = lead.status.value
     lead.status = new_status
+    audit.record(
+        db, org_id=org_id, actor=user, request=request,
+        action="lead.status_changed", entity_type="lead", entity_id=lead.id,
+        summary=f"Lead “{lead.name or lead.email or lead.id}” {old} → {new_status.value}",
+    )
     db.commit()
     db.refresh(lead)
     return _lead_row(db, lead)
@@ -318,6 +369,7 @@ def assign_lead(
     org_id: str,
     lead_id: str,
     payload: LeadAssign,
+    request: Request,
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ) -> LeadRow:
@@ -325,11 +377,18 @@ def assign_lead(
     lead = db.get(Lead, lead_id)
     if lead is None or lead.organization_id != org_id:
         raise HTTPException(status_code=404, detail="lead not found")
+    agent = None
     if payload.assignee_id:
         agent = db.get(User, payload.assignee_id)
         if agent is None or agent.organization_id != org_id:
             raise HTTPException(status_code=422, detail="invalid assignee")
     lead.assignee_id = payload.assignee_id
+    target = (agent.name or agent.email) if agent else "unassigned"
+    audit.record(
+        db, org_id=org_id, actor=user, request=request,
+        action="lead.assigned", entity_type="lead", entity_id=lead.id,
+        summary=f"Lead “{lead.name or lead.email or lead.id}” assigned to {target}",
+    )
     db.commit()
     db.refresh(lead)
     return _lead_row(db, lead)
@@ -353,6 +412,7 @@ def list_users(
 def convert_lead(
     org_id: str,
     lead_id: str,
+    request: Request,
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ) -> LeadConvertOut:
@@ -377,6 +437,11 @@ def convert_lead(
     db.flush()
     lead.contact_id = contact.id
     lead.status = LeadStatus.CONVERTED
+    audit.record(
+        db, org_id=org_id, actor=user, request=request,
+        action="lead.converted", entity_type="contact", entity_id=contact.id,
+        summary=f"Lead “{lead.name or lead.email or lead.id}” converted to a contact",
+    )
     db.commit()
     return LeadConvertOut(contact_id=contact.id)
 
@@ -415,6 +480,7 @@ def update_deal_stage(
     org_id: str,
     deal_id: str,
     payload: DealStageUpdate,
+    request: Request,
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ) -> DealOut:
@@ -428,7 +494,14 @@ def update_deal_stage(
     if deal is None or deal.organization_id != org_id:
         raise HTTPException(status_code=404, detail="deal not found")
     changed = deal.stage != stage
+    old = deal.stage.value
     deal.stage = stage
+    if changed:
+        audit.record(
+            db, org_id=org_id, actor=user, request=request,
+            action="deal.stage_changed", entity_type="deal", entity_id=deal.id,
+            summary=f"Deal moved {old} → {stage.value}",
+        )
     db.commit()
 
     # Stage-triggered sequences: enroll the deal's contact on entering a stage.
@@ -813,6 +886,7 @@ def confirm_document(
     org_id: str,
     doc_id: str,
     payload: DocumentConfirm,
+    request: Request,
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ) -> Document:
@@ -826,6 +900,12 @@ def confirm_document(
     doc.status = DocumentStatus.CONFIRMED
     doc.confirmed_by = user.id
     doc.confirmed_at = datetime.now(UTC)
+    # Record the confirmation, not the values (financial PII stays out of the trail).
+    audit.record(
+        db, org_id=org_id, actor=user, request=request,
+        action="document.confirmed", entity_type="document", entity_id=doc.id,
+        summary=f"Confirmed {doc.doc_type.value} document “{doc.filename}”",
+    )
     db.commit()
     db.refresh(doc)
     return doc
@@ -1359,6 +1439,7 @@ def update_meeting(
 def delete_meeting(
     org_id: str,
     meeting_id: str,
+    request: Request,
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ) -> None:
@@ -1366,6 +1447,11 @@ def delete_meeting(
     meeting = db.get(Meeting, meeting_id)
     if meeting is None or meeting.organization_id != org_id:
         raise HTTPException(status_code=404, detail="meeting not found")
+    audit.record(
+        db, org_id=org_id, actor=user, request=request,
+        action="meeting.deleted", entity_type="meeting", entity_id=meeting.id,
+        summary=f"Deleted meeting “{meeting.title}”",
+    )
     db.delete(meeting)
     db.commit()
 
@@ -1387,6 +1473,7 @@ def get_org_settings(
 def update_org_settings(
     org_id: str,
     payload: OrgSettingsUpdate,
+    request: Request,
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ) -> Organization:
@@ -1406,6 +1493,12 @@ def update_org_settings(
         org.workdays = ",".join(str(d) for d in days)
     if org.work_end_hour <= org.work_start_hour:
         raise HTTPException(status_code=422, detail="end hour must be after start hour")
+    if data:
+        audit.record(
+            db, org_id=org_id, actor=user, request=request,
+            action="settings.updated", entity_type="organization", entity_id=org_id,
+            summary=f"Updated calendar settings ({', '.join(sorted(data))})",
+        )
     db.commit()
     db.refresh(org)
     return org

@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -9,6 +9,7 @@ from app.core.security import create_access_token, hash_password, verify_passwor
 from app.db.base import get_db
 from app.models import Organization, Role, User
 from app.schemas import LoginIn, MeOut, RegisterIn, TokenOut
+from app.services import audit
 
 router = APIRouter(prefix="/v1/auth", tags=["auth"])
 
@@ -19,10 +20,16 @@ def _slugify(name: str) -> str:
 
 
 @router.post("/login", response_model=TokenOut)
-def login(payload: LoginIn, db: Session = Depends(get_db)) -> TokenOut:
+def login(payload: LoginIn, request: Request, db: Session = Depends(get_db)) -> TokenOut:
     user = db.execute(select(User).where(User.email == payload.email)).scalar_one_or_none()
     if user is None or not user.password_hash or not verify_password(payload.password, user.password_hash):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="invalid credentials")
+    audit.record(
+        db, org_id=user.organization_id, actor=user, request=request,
+        action="auth.login", entity_type="user", entity_id=user.id,
+        summary=f"{user.email} signed in",
+    )
+    db.commit()
     return TokenOut(access_token=create_access_token(user.id, user.organization_id))
 
 

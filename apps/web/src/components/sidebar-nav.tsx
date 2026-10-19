@@ -13,6 +13,7 @@ import {
   CalendarDays,
   Settings,
   BarChart3,
+  ScrollText,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -26,6 +27,7 @@ const ITEMS = [
   { label: "Reports", href: "/reports", icon: BarChart3 },
   { label: "Estimator", href: "/qualify", icon: Calculator },
   { label: "Automations", href: "/automations", icon: Workflow },
+  { label: "Audit log", href: "/audit", icon: ScrollText },
   { label: "Settings", href: "/settings", icon: Settings },
 ];
 

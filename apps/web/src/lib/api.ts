@@ -212,6 +212,23 @@ export type Reports = {
   funded_by_month: { month: string; count: number; volume: number }[];
 };
 
+export type AuditEntry = {
+  id: string;
+  action: string;
+  entity_type: string | null;
+  entity_id: string | null;
+  summary: string;
+  ip: string | null;
+  actor_email: string | null;
+  created_at: string;
+};
+
+export type AuditPage = {
+  items: AuditEntry[];
+  total: number;
+  actions: string[];
+};
+
 export type OrgSettings = {
   timezone: string;
   work_start_hour: number;
@@ -532,6 +549,22 @@ export const api = {
 
   deleteMeeting: (orgId: string, meetingId: string) =>
     apiDelete(`/v1/orgs/${orgId}/meetings/${meetingId}`),
+
+  getAudit: (
+    orgId: string,
+    opts: { action?: string; actorId?: string; limit?: number; offset?: number } = {},
+  ) => {
+    const q = new URLSearchParams();
+    if (opts.action) q.set("action", opts.action);
+    if (opts.actorId) q.set("actor_id", opts.actorId);
+    q.set("limit", String(opts.limit ?? 50));
+    q.set("offset", String(opts.offset ?? 0));
+    return apiGet<AuditPage>(
+      `/v1/orgs/${orgId}/audit?${q.toString()}`,
+      { items: [], total: 0, actions: [] },
+      { auth: true },
+    );
+  },
 
   getReports: (orgId: string) =>
     apiGet<Reports>(

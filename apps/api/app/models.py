@@ -171,6 +171,33 @@ class Activity(Base):
     contact_id: Mapped[str] = mapped_column(ForeignKey("contacts.id", ondelete="CASCADE"))
 
 
+class AuditLog(Base):
+    """Immutable, org-scoped record of who did what (compliance trail).
+
+    Summaries are human-readable and must never contain sensitive values
+    (SSNs, bank/credit data) — see the Compliance section in PLAN.md.
+    """
+
+    __tablename__ = "audit_logs"
+
+    id: Mapped[str] = mapped_column(String, primary_key=True, default=_id)
+    action: Mapped[str] = mapped_column(String, index=True)  # e.g. "deal.stage_changed"
+    entity_type: Mapped[str | None] = mapped_column(String, nullable=True)  # "deal", "lead", …
+    entity_id: Mapped[str | None] = mapped_column(String, nullable=True)
+    summary: Mapped[str] = mapped_column(Text)
+    ip: Mapped[str | None] = mapped_column(String, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), index=True
+    )
+
+    organization_id: Mapped[str] = mapped_column(
+        ForeignKey("organizations.id", ondelete="CASCADE"), index=True
+    )
+    # Denormalized actor email so the trail survives the user being deleted.
+    actor_id: Mapped[str | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    actor_email: Mapped[str | None] = mapped_column(String, nullable=True)
+
+
 class Task(Base):
     __tablename__ = "tasks"
 

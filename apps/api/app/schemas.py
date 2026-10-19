@@ -76,6 +76,25 @@ class ReportMonthRow(BaseModel):
     volume: float
 
 
+class AuditLogRow(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    action: str
+    entity_type: str | None = None
+    entity_id: str | None = None
+    summary: str
+    ip: str | None = None
+    actor_email: str | None = None
+    created_at: datetime
+
+
+class AuditPage(BaseModel):
+    items: list[AuditLogRow]
+    total: int
+    actions: list[str]  # distinct action types present (for the filter dropdown)
+
+
 class ReportsOut(BaseModel):
     open_pipeline_value: float
     funded_count: int

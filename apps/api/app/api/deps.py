@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 
 from app.core.security import decode_access_token
 from app.db.base import get_db
-from app.models import User
+from app.models import Role, User
 
 bearer = HTTPBearer(auto_error=False)
 
@@ -30,3 +30,12 @@ def require_org(user: User, organization_id: str) -> None:
     """Enforce that the authenticated user belongs to the org in the path."""
     if user.organization_id != organization_id:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="wrong organization")
+
+
+def require_admin(user: User, organization_id: str) -> None:
+    """Org membership + an OWNER/ADMIN role (for sensitive views like the audit log)."""
+    require_org(user, organization_id)
+    if user.role not in (Role.OWNER, Role.ADMIN):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN, detail="requires an admin role"
+        )
