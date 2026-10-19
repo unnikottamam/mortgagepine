@@ -5,7 +5,40 @@ import { Select as SelectPrimitive } from "@base-ui/react/select"
 import { cn } from "cn"
 import { ChevronDownIcon, CheckIcon, ChevronUpIcon } from "lucide-react"
 
-const Select = SelectPrimitive.Root
+// Base UI renders the raw `value` in the trigger unless the Root is given an
+// `items` map (value -> label). We derive that map automatically from the
+// <SelectItem> children so every call site shows labels without extra wiring.
+function collectItems(
+  children: React.ReactNode,
+  acc: Record<string, React.ReactNode>,
+): Record<string, React.ReactNode> {
+  React.Children.forEach(children, (child) => {
+    if (!React.isValidElement(child)) return
+    const props = child.props as { value?: unknown; children?: React.ReactNode }
+    if (child.type === SelectItem && props.value != null) {
+      acc[String(props.value)] = props.children
+    } else if (props.children != null) {
+      collectItems(props.children, acc)
+    }
+  })
+  return acc
+}
+
+function Select<Value>({
+  children,
+  ...props
+}: SelectPrimitive.Root.Props<Value>) {
+  // Auto-derive the value→label map from <SelectItem> children unless given.
+  const derived = React.useMemo(
+    () => props.items ?? collectItems(children, {}),
+    [props.items, children]
+  )
+  return (
+    <SelectPrimitive.Root {...props} items={derived}>
+      {children}
+    </SelectPrimitive.Root>
+  )
+}
 
 function SelectGroup({ className, ...props }: SelectPrimitive.Group.Props) {
   return (

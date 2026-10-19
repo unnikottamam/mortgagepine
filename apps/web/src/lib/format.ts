@@ -1,10 +1,12 @@
 // Shared email + Canadian (NANP) phone formatting / validation.
 // Canonical phone display: +1 (XXX) XXX-XXXX
 
-/** Strip to the 10 NANP digits (drops a leading country-code 1). */
+/** Strip to the 10 NANP digits. A leading "1" is the country code and is always
+ * dropped — NANP national (10-digit) numbers never start with 1, so this also
+ * prevents the "+1" display prefix from being re-captured while typing. */
 export function phoneDigits(value: string): string {
   let d = (value ?? "").replace(/\D/g, "");
-  if (d.length === 11 && d.startsWith("1")) d = d.slice(1);
+  if (d.startsWith("1")) d = d.slice(1);
   return d.slice(0, 10);
 }
 

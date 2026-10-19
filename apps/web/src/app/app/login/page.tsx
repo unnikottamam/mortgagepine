@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { TreePine } from "lucide-react";
+import { TreePine, AlertCircle } from "lucide-react";
 
 export const dynamic = "force-dynamic";
 
@@ -47,11 +47,18 @@ export default async function LoginPage({ searchParams }: PageProps<"/app/login"
             <CardDescription>Access your agent workspace</CardDescription>
           </CardHeader>
           <CardContent>
-            {hasError && (
-              <div className="bg-destructive/10 text-destructive mb-4 rounded-md px-3 py-2 text-sm">
-                Invalid email or password.
-              </div>
-            )}
+            {/* Reserved region: shows inline without shifting the form below. */}
+            <div aria-live="polite" className="mb-3 min-h-10">
+              {hasError && (
+                <div
+                  role="alert"
+                  className="bg-destructive/10 text-destructive flex items-center gap-2 rounded-md px-3 py-2 text-sm"
+                >
+                  <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  Invalid email or password.
+                </div>
+              )}
+            </div>
             <form action={login} className="flex flex-col gap-4">
               <div className="flex flex-col gap-2">
                 <Label htmlFor="email">Email</Label>
