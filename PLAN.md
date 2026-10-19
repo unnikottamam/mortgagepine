@@ -423,8 +423,18 @@ privacy/mortgage compliance advisor **before** building the credit/lender path.
   commission), pipeline value by stage, conversion by lead source, and funded
   volume over the last 6 months. Commission is a labelled estimate (1% of funded),
   not a payout. Org-scoped aggregates via SQL `GROUP BY` / `date_trunc`.
-- ⏭ Ad-platform lead webhooks, CRM/LOS bridges, e-sign.
-- ⏭ Multi-tenant billing (if SaaS), performance hardening, audit log UI.
+- ✅ **Ad-platform lead webhooks** (`POST /v1/webhooks/leads/{org}`): public,
+  per-org `webhook_token`-gated intake that normalizes **generic**, **Meta Lead
+  Ads** (`field_data`) and **Google Lead Form** (`user_column_data`) payloads
+  (`services/lead_intake.py`), then routes + notifies + audits like any lead.
+  Token via `?token=`, `X-Webhook-Token`, or Google's `google_key`; Meta's GET
+  subscription handshake (`hub.challenge`) supported. URL + token shown in
+  Settings (admin-only `GET …/webhook-info`). Raw Meta `leadgen_id` webhooks
+  (needing a Graph fetch + app secret) are deferred until credentials exist;
+  the resolved `field_data` shape (Meta test tool / Zapier / Make) works now.
+- ⏭ CRM/LOS bridges, e-sign.
+- ⏭ Multi-tenant billing (if SaaS), performance hardening (R2 + signed URLs).
+- ✅ Audit log UI — see the Phase 4 audit-log note above.
 
 ### Phase 5 — Affordability / qualification engine (deterministic, free) 🔄
 - ✅ Deterministic engine (Python, `app/services/qualification.py`): GDS/TDS +

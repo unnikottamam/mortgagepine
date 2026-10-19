@@ -72,6 +72,7 @@ class Organization(Base):
     slug: Mapped[str] = mapped_column(String, unique=True, index=True)
     custom_domain: Mapped[str | None] = mapped_column(String, unique=True, nullable=True)
     ics_token: Mapped[str] = mapped_column(String, default=_id)  # for the calendar feed URL
+    webhook_token: Mapped[str] = mapped_column(String, default=_id)  # gates inbound lead webhooks
     timezone: Mapped[str] = mapped_column(String, default="America/Toronto")  # IANA tz
     # Calendar / booking settings
     work_start_hour: Mapped[int] = mapped_column(default=9)

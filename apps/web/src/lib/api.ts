@@ -604,6 +604,13 @@ export const api = {
       { auth: true },
     ),
 
+  getWebhookInfo: (orgId: string) =>
+    apiGet<{ url: string; token: string }>(
+      `/v1/orgs/${orgId}/webhook-info`,
+      { url: "", token: "" },
+      { auth: true },
+    ),
+
   getOrgSettings: (orgId: string) =>
     apiGet<OrgSettings>(
       `/v1/orgs/${orgId}/settings`,

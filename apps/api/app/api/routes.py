@@ -87,6 +87,7 @@ from app.schemas import (
     TemplateOut,
     TenantOut,
     UserOut,
+    WebhookInfo,
 )
 from app.services import audit, ics, routing, scheduling, storage, templating
 from app.services import email as email_service
@@ -1568,6 +1569,25 @@ def calendar_feed_url(
     return CalendarFeed(
         url=f"{base}/v1/orgs/{org_id}/calendar.ics?token={org.ics_token}",
         timezone=org.timezone,
+    )
+
+
+@router.get("/orgs/{org_id}/webhook-info", response_model=WebhookInfo)
+def webhook_info(
+    org_id: str,
+    request: Request,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> WebhookInfo:
+    """The inbound lead-webhook URL + token (admin/owner only — it's a secret)."""
+    require_admin(user, org_id)
+    org = db.get(Organization, org_id)
+    if org is None:
+        raise HTTPException(status_code=404, detail="organization not found")
+    base = str(request.base_url).rstrip("/")
+    return WebhookInfo(
+        url=f"{base}/v1/webhooks/leads/{org_id}",
+        token=org.webhook_token,
     )
 
 

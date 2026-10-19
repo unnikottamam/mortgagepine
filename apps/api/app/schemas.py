@@ -398,6 +398,11 @@ class CalendarFeed(BaseModel):
     timezone: str
 
 
+class WebhookInfo(BaseModel):
+    url: str
+    token: str
+
+
 class BookingSlots(BaseModel):
     timezone: str
     slots: list[datetime] = []
