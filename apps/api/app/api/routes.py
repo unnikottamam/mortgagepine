@@ -66,6 +66,10 @@ from app.schemas import (
     MeetingUpdate,
     OrgSettings,
     OrgSettingsUpdate,
+    ReportMonthRow,
+    ReportSourceRow,
+    ReportsOut,
+    ReportStageRow,
     RsvpOut,
     SequenceDetail,
     SequenceOut,
@@ -131,6 +135,98 @@ def dashboard(
             .select_from(Task)
             .where(Task.organization_id == org_id, Task.done.is_(False))
         ),
+    )
+
+
+# A deal's gross commission is roughly this share of the funded loan amount.
+# Finder's fees vary by lender/product; this is a labelled estimate, not a payout.
+COMMISSION_RATE = 0.01
+
+
+@router.get("/orgs/{org_id}/reports", response_model=ReportsOut)
+def reports(
+    org_id: str,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> ReportsOut:
+    """Phase 4 analytics: pipeline value by stage, lead→deal conversion by source,
+    funded volume (incl. last 6 months) and an estimated commission."""
+    require_org(user, org_id)
+
+    def amt(x) -> float:
+        return float(x) if x is not None else 0.0
+
+    # Pipeline value by stage (active stages only — exclude LOST and FUNDED).
+    active = [s for s in DealStage if s not in (DealStage.LOST, DealStage.FUNDED)]
+    stage_rows = db.execute(
+        select(Deal.stage, func.count(), func.coalesce(func.sum(Deal.loan_amount), 0))
+        .where(Deal.organization_id == org_id, Deal.stage.in_(active))
+        .group_by(Deal.stage)
+    ).all()
+    by_stage = {s: (c, v) for s, c, v in stage_rows}
+    pipeline = [
+        ReportStageRow(stage=s.value, count=by_stage[s][0], value=amt(by_stage[s][1]))
+        for s in active
+        if s in by_stage
+    ]
+    open_pipeline_value = sum(r.value for r in pipeline)
+
+    # Funded totals.
+    funded_count, funded_sum = db.execute(
+        select(func.count(), func.coalesce(func.sum(Deal.loan_amount), 0)).where(
+            Deal.organization_id == org_id, Deal.stage == DealStage.FUNDED
+        )
+    ).one()
+    funded_volume = amt(funded_sum)
+
+    # Funded volume by month (last 6 calendar months), by closing date else created.
+    period = func.date_trunc("month", func.coalesce(Deal.closing_date, Deal.created_at))
+    month_rows = db.execute(
+        select(period.label("m"), func.count(), func.coalesce(func.sum(Deal.loan_amount), 0))
+        .where(Deal.organization_id == org_id, Deal.stage == DealStage.FUNDED)
+        .group_by("m")
+        .order_by(period.desc())
+        .limit(6)
+    ).all()
+    funded_by_month = [
+        ReportMonthRow(month=m.strftime("%Y-%m"), count=c, volume=amt(v))
+        for m, c, v in reversed(month_rows)
+    ]
+
+    # Lead → conversion by source (group by the raw column; label null as "unknown").
+    src_rows = db.execute(
+        select(
+            Lead.source,
+            func.count(),
+            func.count().filter(Lead.status == LeadStatus.CONVERTED),
+        )
+        .where(Lead.organization_id == org_id)
+        .group_by(Lead.source)
+    ).all()
+    sources = [
+        ReportSourceRow(
+            source=src or "unknown",
+            leads=total,
+            converted=conv,
+            conversion_rate=(conv / total) if total else 0.0,
+        )
+        for src, total, conv in sorted(src_rows, key=lambda r: r[1], reverse=True)
+    ]
+    lead_count = sum(r.leads for r in sources)
+    converted_count = sum(r.converted for r in sources)
+
+    return ReportsOut(
+        open_pipeline_value=open_pipeline_value,
+        funded_count=funded_count,
+        funded_volume=funded_volume,
+        lead_count=lead_count,
+        converted_count=converted_count,
+        conversion_rate=(converted_count / lead_count) if lead_count else 0.0,
+        commission_rate=COMMISSION_RATE,
+        estimated_commission=funded_volume * COMMISSION_RATE,
+        pipeline=pipeline,
+        sources=sources,
+        funded_by_month=funded_by_month,
     )
 
 

@@ -57,6 +57,39 @@ class DashboardStats(BaseModel):
     open_tasks: int
 
 
+class ReportStageRow(BaseModel):
+    stage: str
+    count: int
+    value: float
+
+
+class ReportSourceRow(BaseModel):
+    source: str
+    leads: int
+    converted: int
+    conversion_rate: float  # 0..1
+
+
+class ReportMonthRow(BaseModel):
+    month: str  # YYYY-MM
+    count: int
+    volume: float
+
+
+class ReportsOut(BaseModel):
+    open_pipeline_value: float
+    funded_count: int
+    funded_volume: float
+    lead_count: int
+    converted_count: int
+    conversion_rate: float
+    commission_rate: float  # the assumed rate used for the estimate
+    estimated_commission: float
+    pipeline: list[ReportStageRow]
+    sources: list[ReportSourceRow]
+    funded_by_month: list[ReportMonthRow]
+
+
 class LeadCreate(BaseModel):
     name: str
     email: str | None = None

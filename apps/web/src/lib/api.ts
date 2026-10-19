@@ -198,6 +198,20 @@ export type MeetingRow = {
   series_id: string | null;
 };
 
+export type Reports = {
+  open_pipeline_value: number;
+  funded_count: number;
+  funded_volume: number;
+  lead_count: number;
+  converted_count: number;
+  conversion_rate: number;
+  commission_rate: number;
+  estimated_commission: number;
+  pipeline: { stage: string; count: number; value: number }[];
+  sources: { source: string; leads: number; converted: number; conversion_rate: number }[];
+  funded_by_month: { month: string; count: number; volume: number }[];
+};
+
 export type OrgSettings = {
   timezone: string;
   work_start_hour: number;
@@ -518,6 +532,25 @@ export const api = {
 
   deleteMeeting: (orgId: string, meetingId: string) =>
     apiDelete(`/v1/orgs/${orgId}/meetings/${meetingId}`),
+
+  getReports: (orgId: string) =>
+    apiGet<Reports>(
+      `/v1/orgs/${orgId}/reports`,
+      {
+        open_pipeline_value: 0,
+        funded_count: 0,
+        funded_volume: 0,
+        lead_count: 0,
+        converted_count: 0,
+        conversion_rate: 0,
+        commission_rate: 0.01,
+        estimated_commission: 0,
+        pipeline: [],
+        sources: [],
+        funded_by_month: [],
+      },
+      { auth: true },
+    ),
 
   getOrgSettings: (orgId: string) =>
     apiGet<OrgSettings>(

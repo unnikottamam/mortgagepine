@@ -12,6 +12,7 @@ import {
   Workflow,
   CalendarDays,
   Settings,
+  BarChart3,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -22,6 +23,7 @@ const ITEMS = [
   { label: "Contacts", href: "/contacts", icon: Users },
   { label: "Tasks", href: "/tasks", icon: CheckSquare },
   { label: "Calendar", href: "/calendar", icon: CalendarDays },
+  { label: "Reports", href: "/reports", icon: BarChart3 },
   { label: "Estimator", href: "/qualify", icon: Calculator },
   { label: "Automations", href: "/automations", icon: Workflow },
   { label: "Settings", href: "/settings", icon: Settings },

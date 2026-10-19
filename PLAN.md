@@ -417,10 +417,14 @@ privacy/mortgage compliance advisor **before** building the credit/lender path.
 - Document checklist + secure upload per deal.
 - Client light-portal (status + doc upload).
 
-### Phase 4 — Reporting, integrations, scale
-- Full reporting (conversion, ROI, commissions).
-- Ad-platform lead webhooks, CRM/LOS bridges, e-sign.
-- Multi-tenant billing (if SaaS), performance hardening, audit log UI.
+### Phase 4 — Reporting, integrations, scale 🔄
+- ✅ **Reports / analytics** (`/app/reports`, `GET /v1/orgs/{org}/reports`):
+  KPI cards (open pipeline value, funded volume, lead→deal conversion, estimated
+  commission), pipeline value by stage, conversion by lead source, and funded
+  volume over the last 6 months. Commission is a labelled estimate (1% of funded),
+  not a payout. Org-scoped aggregates via SQL `GROUP BY` / `date_trunc`.
+- ⏭ Ad-platform lead webhooks, CRM/LOS bridges, e-sign.
+- ⏭ Multi-tenant billing (if SaaS), performance hardening, audit log UI.
 
 ### Phase 5 — Affordability / qualification engine (deterministic, free) 🔄
 - ✅ Deterministic engine (Python, `app/services/qualification.py`): GDS/TDS +
