@@ -178,6 +178,16 @@ export type Meeting = {
   contact_id: string;
 };
 
+export type MeetingRow = {
+  id: string;
+  title: string;
+  start_at: string;
+  end_at: string;
+  location: string | null;
+  contact_id: string;
+  contact_name: string;
+};
+
 export type Document = {
   id: string;
   doc_type: string;
@@ -462,6 +472,15 @@ export const api = {
 
   getMeetings: (orgId: string, contactId: string) =>
     apiGet<Meeting[]>(`/v1/orgs/${orgId}/contacts/${contactId}/meetings`, [], { auth: true }),
+
+  getOrgMeetings: (orgId: string, scope = "upcoming") =>
+    apiGet<MeetingRow[]>(`/v1/orgs/${orgId}/meetings?scope=${scope}`, [], { auth: true }),
+
+  updateMeeting: (
+    orgId: string,
+    meetingId: string,
+    data: { title?: string; start_at?: string; duration_minutes?: number; location?: string },
+  ) => apiPatch<Meeting>(`/v1/orgs/${orgId}/meetings/${meetingId}`, data),
 
   createMeeting: (
     orgId: string,

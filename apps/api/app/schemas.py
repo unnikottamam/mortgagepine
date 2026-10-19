@@ -285,6 +285,24 @@ class MeetingOut(BaseModel):
     contact_id: str
 
 
+class MeetingRow(BaseModel):
+    id: str
+    title: str
+    start_at: datetime
+    end_at: datetime
+    location: str | None = None
+    contact_id: str
+    contact_name: str
+
+
+class MeetingUpdate(BaseModel):
+    title: str | None = None
+    start_at: datetime | None = None
+    duration_minutes: int | None = None
+    location: str | None = None
+    notes: str | None = None
+
+
 class CalendarFeed(BaseModel):
     url: str
 

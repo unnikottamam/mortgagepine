@@ -10,6 +10,7 @@ import {
   CheckSquare,
   Calculator,
   Workflow,
+  CalendarDays,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -19,6 +20,7 @@ const ITEMS = [
   { label: "Pipeline", href: "/pipeline", icon: Columns3 },
   { label: "Contacts", href: "/contacts", icon: Users },
   { label: "Tasks", href: "/tasks", icon: CheckSquare },
+  { label: "Calendar", href: "/calendar", icon: CalendarDays },
   { label: "Estimator", href: "/qualify", icon: Calculator },
   { label: "Automations", href: "/automations", icon: Workflow },
 ];

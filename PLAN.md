@@ -387,7 +387,10 @@ privacy/mortgage compliance advisor **before** building the credit/lender path.
   calendar app (Google/Outlook/Apple/Fastmail) can subscribe to; an emailed
   `.ics` invite to the client on booking. No OAuth. (Optional one-click CalDAV /
   per-provider OAuth sync is a later enhancement.)
-- ⏭ Lead routing done; reporting (Phase 4) next.
+- ✅ **In-app Calendar** (`/app/calendar`): org-wide appointment agenda grouped
+  by day, Upcoming/Past, new appointment (pick contact), reschedule + delete,
+  ICS subscribe link. Org meetings list + meeting update endpoints.
+- ⏭ Reporting (Phase 4) next.
 
 ### Phase 3 — Website & documents
 - Per-agent landing pages (editable), calculator/affordability widgets, SEO.

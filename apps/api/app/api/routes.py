@@ -56,6 +56,8 @@ from app.schemas import (
     LeadStatusUpdate,
     MeetingCreate,
     MeetingOut,
+    MeetingRow,
+    MeetingUpdate,
     SequenceDetail,
     SequenceOut,
     SequenceSave,
@@ -1099,6 +1101,68 @@ def list_meetings(
             .order_by(Meeting.start_at)
         ).scalars().all()
     )
+
+
+@router.get("/orgs/{org_id}/meetings", response_model=list[MeetingRow])
+def list_org_meetings(
+    org_id: str,
+    scope: str = "upcoming",
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> list[MeetingRow]:
+    """All appointments across the org (for the Calendar view)."""
+    require_org(user, org_id)
+    stmt = (
+        select(Meeting, Contact)
+        .join(Contact, Meeting.contact_id == Contact.id)
+        .where(Meeting.organization_id == org_id)
+    )
+    if scope == "upcoming":
+        stmt = stmt.where(Meeting.end_at >= datetime.now())
+    elif scope == "past":
+        stmt = stmt.where(Meeting.end_at < datetime.now())
+    stmt = stmt.order_by(Meeting.start_at)
+    rows = db.execute(stmt).all()
+    return [
+        MeetingRow(
+            id=m.id,
+            title=m.title,
+            start_at=m.start_at,
+            end_at=m.end_at,
+            location=m.location,
+            contact_id=m.contact_id,
+            contact_name=" ".join(filter(None, [c.first_name, c.last_name])),
+        )
+        for m, c in rows
+    ]
+
+
+@router.patch("/orgs/{org_id}/meetings/{meeting_id}", response_model=MeetingOut)
+def update_meeting(
+    org_id: str,
+    meeting_id: str,
+    payload: MeetingUpdate,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> Meeting:
+    require_org(user, org_id)
+    meeting = db.get(Meeting, meeting_id)
+    if meeting is None or meeting.organization_id != org_id:
+        raise HTTPException(status_code=404, detail="meeting not found")
+    old_len = max(15, int((meeting.end_at - meeting.start_at).total_seconds() // 60))
+    if payload.title is not None and payload.title.strip():
+        meeting.title = payload.title.strip()
+    if payload.location is not None:
+        meeting.location = payload.location.strip() or None
+    if payload.notes is not None:
+        meeting.notes = payload.notes.strip() or None
+    if payload.start_at is not None:
+        meeting.start_at = payload.start_at.replace(tzinfo=None)
+    duration = payload.duration_minutes or old_len
+    meeting.end_at = meeting.start_at + timedelta(minutes=max(15, duration))
+    db.commit()
+    db.refresh(meeting)
+    return meeting
 
 
 @router.delete("/orgs/{org_id}/meetings/{meeting_id}", status_code=204)
