@@ -18,4 +18,6 @@ celery_app.conf.update(
     task_acks_late=True,
     task_reject_on_worker_lost=True,
     task_track_started=True,
+    task_always_eager=settings.celery_eager,  # dev: run inline without a worker
+    task_eager_propagates=False,
 )

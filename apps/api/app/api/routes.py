@@ -46,9 +46,10 @@ from app.schemas import (
     TaskUpdate,
     TenantOut,
 )
-from app.services import extraction, storage
+from app.services import storage
 from app.services.income import annual_income_from_documents
 from app.services.qualification import QualificationInput, qualify
+from app.workers.tasks import extract_document
 
 router = APIRouter(prefix="/v1")
 
@@ -512,8 +513,6 @@ async def upload_document(
         raise HTTPException(status_code=413, detail="file too large (max 15 MB)")
 
     key = storage.save_file(org_id, file.filename or "document", data)
-    status_str, fields = extraction.run_extraction(data, file.content_type, dtype.value)
-
     doc = Document(
         organization_id=org_id,
         contact_id=contact_id,
@@ -521,12 +520,19 @@ async def upload_document(
         filename=file.filename or "document",
         content_type=file.content_type,
         storage_key=key,
-        status=DocumentStatus(status_str),
-        extracted=fields or None,
+        status=DocumentStatus.PENDING,
     )
     db.add(doc)
     db.commit()
     db.refresh(doc)
+
+    # Extract off the request path (Celery worker). If the broker is
+    # unreachable the doc simply stays PENDING for manual entry.
+    try:
+        extract_document.delay(doc.id)
+    except Exception:  # noqa: BLE001, S110 - never fail the upload on a broker hiccup
+        pass
+    db.refresh(doc)  # picks up eager-mode result when CELERY_EAGER is set
     return doc
 
 

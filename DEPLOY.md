@@ -32,7 +32,8 @@ uv sync
 uv run alembic upgrade head          # create schema (after first migration exists)
 uv run python -m app.seed            # demo tenant
 uv run uvicorn app.main:app --reload --port 8000
-uv run celery -A app.workers.celery_app worker -l info   # (separate shell)
+uv run celery -A app.workers.celery_app worker -l info   # (separate shell; processes document extraction)
+# ...or skip the worker in dev by setting CELERY_EAGER=true (tasks run inline).
 
 # 3. frontend (apps/web)
 cd apps/web && cp .env.example .env.local && pnpm install && pnpm dev

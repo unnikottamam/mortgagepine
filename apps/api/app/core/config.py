@@ -15,6 +15,8 @@ class Settings(BaseSettings):
 
     # Celery broker/result backend (Redis).
     redis_url: str = "redis://localhost:6379/0"
+    # Run tasks inline instead of via the broker (dev without a worker).
+    celery_eager: bool = False
 
     # CORS: the Next.js frontend origins allowed to call this API.
     cors_origins: list[str] = [

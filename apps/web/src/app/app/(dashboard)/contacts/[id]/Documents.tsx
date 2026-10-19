@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Upload, FileText, Check } from "lucide-react";
@@ -45,6 +45,17 @@ export default function Documents({
   const [pending, start] = useTransition();
   const [docType, setDocType] = useState("PAYSTUB");
   const fileRef = useRef<HTMLInputElement>(null);
+
+  // While a document is still being extracted by the worker, poll for updates.
+  useEffect(() => {
+    if (!documents.some((d) => d.status === "PENDING")) return;
+    const interval = setInterval(() => router.refresh(), 3000);
+    const stop = setTimeout(() => clearInterval(interval), 30000);
+    return () => {
+      clearInterval(interval);
+      clearTimeout(stop);
+    };
+  }, [documents, router]);
 
   function upload() {
     const file = fileRef.current?.files?.[0];

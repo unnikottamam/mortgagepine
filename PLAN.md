@@ -411,8 +411,11 @@ privacy/mortgage compliance advisor **before** building the credit/lender path.
   CONFIRMED docs) exposed at `/contacts/{id}/income`; the contact page has an
   **Affordability** card that pre-fills that income and runs the estimator
   (max mortgage / cash-to-close) for the client. Unit-tested.
-- ⏭ Move extraction to the Celery worker (async); tamper/consistency checks;
-  R2 + encryption + audit trail.
+- ✅ **Async extraction via Celery**: upload returns immediately (`PENDING`) and
+  enqueues `documents.extract`; the worker reads the file, extracts, writes the
+  draft, and the contact page auto-refreshes. `CELERY_EAGER=true` runs inline in
+  dev; a broker hiccup leaves the doc `PENDING` for manual entry.
+- ⏭ Tamper/consistency checks; R2 + encryption + signed URLs + audit trail.
 
 ### Phase 7 — Credit pull + lender submission (regulated, funded)
 - **Prereqs (non-engineering):** bureau agreement/aggregator, lender network
