@@ -1,8 +1,11 @@
 packages:
   - "apps/web"
   - "apps/cms"
+  - "apps/docs"
 
 allowBuilds:
+  core-js: false
+  core-js-pure: false
   esbuild: true
   sharp: false
   unrs-resolver: false

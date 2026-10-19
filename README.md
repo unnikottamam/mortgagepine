@@ -7,6 +7,8 @@ backend for document intelligence and mortgage qualification.
 - **Analysis & roadmap:** [`PLAN.md`](./PLAN.md)
 - **Deploy, environments, local run:** [`DEPLOY.md`](./DEPLOY.md)
 - **Working in this repo (incl. session resume id):** [`CLAUDE.md`](./CLAUDE.md)
+- **Full docs site (architecture, codebase, features, API):** `apps/docs` —
+  `pnpm --filter @mgeneral/docs start` (Docusaurus)
 
 ## Architecture (polyglot monorepo)
 
