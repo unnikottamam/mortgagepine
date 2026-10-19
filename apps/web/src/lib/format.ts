@@ -37,19 +37,15 @@ export function phoneCaretIndex(n: number): number {
   return slots[Math.min(n, 10) - 1] + 1;
 }
 
-/** National part only (no "+1"), e.g. "(613) 555-____". For a field with a
- * fixed "+1" prefix shown alongside. */
-export function phoneNationalMask(value: string): string {
+/** National part only (no "+1"), progressively formatted — brackets appear once
+ * the area code is complete, the hyphen once the prefix is. No placeholders:
+ * "", "(61", "(613", "(613) 5", "(613) 555-01". For a field with a fixed "+1". */
+export function formatPhoneNational(value: string): string {
   const d = phoneDigits(value);
-  const s = (i: number) => d[i] ?? "_";
-  return `(${s(0)}${s(1)}${s(2)}) ${s(3)}${s(4)}${s(5)}-${s(6)}${s(7)}${s(8)}${s(9)}`;
-}
-
-/** Caret index within the national mask just after the nth digit. */
-export function phoneNationalCaret(n: number): number {
-  const slots = [1, 2, 3, 6, 7, 8, 10, 11, 12, 13];
-  if (n <= 0) return 1; // after "("
-  return slots[Math.min(n, 10) - 1] + 1;
+  if (d.length === 0) return "";
+  if (d.length <= 3) return `(${d}`;
+  if (d.length <= 6) return `(${d.slice(0, 3)}) ${d.slice(3)}`;
+  return `(${d.slice(0, 3)}) ${d.slice(3, 6)}-${d.slice(6)}`;
 }
 
 export function isValidPhoneCA(value: string): boolean {

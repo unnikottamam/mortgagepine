@@ -4,7 +4,7 @@ import { getCurrentUser } from "@/lib/session";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import SettingsForm from "./SettingsForm";
-import CopyField from "./CopyField";
+import { SecretField } from "@/components/secret-field";
 
 export const dynamic = "force-dynamic";
 
@@ -59,11 +59,11 @@ export default async function SettingsPage() {
             </p>
             <div className="flex flex-col gap-1.5">
               <Label>Endpoint URL (token included)</Label>
-              <CopyField value={fullUrl} />
+              <SecretField value={fullUrl} label="Webhook endpoint URL" />
             </div>
             <div className="flex flex-col gap-1.5">
               <Label>Token</Label>
-              <CopyField value={webhook.token} />
+              <SecretField value={webhook.token} label="Webhook token" />
             </div>
           </CardContent>
         </Card>

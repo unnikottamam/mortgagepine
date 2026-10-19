@@ -2,55 +2,52 @@
 
 import * as React from "react";
 import { cn } from "cn";
-import { maskPhoneCA, phoneDigits, phoneNationalCaret, phoneNationalMask } from "@/lib/format";
+import { formatPhoneCA, formatPhoneNational, phoneDigits } from "@/lib/format";
 
 /**
- * Phone field with a fixed "+1" prefix (always visible, not editable) and an
- * auto-formatting national part: as you type it fills "(613) 555-____", adding
- * the brackets, space and hyphen for you.
+ * Phone field with a fixed "+1" prefix (always visible, not editable) and a
+ * progressively-formatted national part: brackets appear once the area code is
+ * entered and the hyphen once the prefix is — e.g. 6 → "(6", 613 → "(613",
+ * 6135 → "(613) 5", 6135550199 → "(613) 555-0199". No placeholder characters.
  *
- * - The caret snaps to the first empty slot on focus/click, and backspace over
- *   a separator deletes a digit, so it never gets "stuck".
- * - Emits the canonical "+1 (613) 555-0199" string (empty when no digits);
- *   `phoneDigits()` / server normalization strip the formatting.
+ * Emits the canonical "+1 (613) 555-0199" (empty when no digits);
+ * `phoneDigits()` / server normalization strip the formatting.
  */
 export function PhoneInput({
   value,
   onChange,
   className,
   onFocus,
-  onBlur,
   ...rest
 }: Omit<React.ComponentProps<"input">, "value" | "onChange" | "type"> & {
   value: string;
   onChange: (value: string) => void;
 }) {
   const ref = React.useRef<HTMLInputElement>(null);
-  const caret = React.useRef<number | null>(null);
+  const toEnd = React.useRef(false);
   const digits = phoneDigits(value);
+  const national = formatPhoneNational(value);
   const invalid = rest["aria-invalid"] === true || rest["aria-invalid"] === "true";
 
+  // Keep the caret at the end after we reformat (typing/backspace append-style).
   React.useLayoutEffect(() => {
-    if (caret.current != null && ref.current && document.activeElement === ref.current) {
-      ref.current.setSelectionRange(caret.current, caret.current);
-      caret.current = null;
+    if (toEnd.current && ref.current && document.activeElement === ref.current) {
+      const end = ref.current.value.length;
+      ref.current.setSelectionRange(end, end);
+      toEnd.current = false;
     }
   });
-
-  function snap() {
-    const pos = phoneNationalCaret(phoneDigits(value).length);
-    requestAnimationFrame(() => ref.current?.setSelectionRange(pos, pos));
-  }
 
   function handleChange(e: React.ChangeEvent<HTMLInputElement>) {
     const inputType = (e.nativeEvent as InputEvent).inputType ?? "";
     const deleting = inputType.startsWith("delete");
     let next = phoneDigits(e.target.value);
+    // Deleting a separator leaves the digit count unchanged → drop a digit too.
     if (deleting && next.length === digits.length && next.length > 0) {
       next = next.slice(0, -1);
     }
-    caret.current = phoneNationalCaret(next.length);
-    onChange(next.length > 0 ? maskPhoneCA(next) : "");
+    toEnd.current = true;
+    onChange(next.length > 0 ? formatPhoneCA(next) : "");
   }
 
   return (
@@ -74,16 +71,13 @@ export function PhoneInput({
         type="tel"
         inputMode="tel"
         autoComplete="tel-national"
-        placeholder="(___) ___-____"
-        value={digits.length > 0 ? phoneNationalMask(value) : ""}
+        placeholder="(613) 555-0199"
+        value={national}
         onChange={handleChange}
-        onClick={snap}
-        onMouseUp={snap}
         onFocus={(e) => {
-          caret.current = phoneNationalCaret(phoneDigits(value).length);
+          toEnd.current = true;
           onFocus?.(e);
         }}
-        onBlur={onBlur}
         className="placeholder:text-muted-foreground h-full flex-1 bg-transparent px-1 outline-none disabled:cursor-not-allowed"
       />
     </div>

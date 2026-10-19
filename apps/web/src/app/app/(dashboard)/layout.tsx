@@ -4,6 +4,7 @@ import { LogOut, TreePine } from "lucide-react";
 import { getCurrentUser } from "@/lib/session";
 import { SESSION_COOKIE } from "@/lib/api";
 import { SidebarNav } from "@/components/sidebar-nav";
+import { MobileNav } from "@/components/mobile-nav";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
@@ -37,7 +38,7 @@ export default async function DashboardLayout({ children }: LayoutProps<"/app">)
 
   return (
     <div className="flex min-h-full flex-1">
-      <aside className="bg-sidebar border-sidebar-border hidden w-64 shrink-0 flex-col border-r p-4 md:flex">
+      <aside className="bg-sidebar border-sidebar-border sticky top-0 hidden h-svh w-64 shrink-0 flex-col self-start overflow-y-auto border-r p-4 md:flex">
         <div className="mb-6 flex items-center gap-2 px-2">
           <div className="bg-primary text-primary-foreground flex h-8 w-8 items-center justify-center rounded-lg">
             <TreePine className="h-5 w-5" />
@@ -51,8 +52,11 @@ export default async function DashboardLayout({ children }: LayoutProps<"/app">)
       </aside>
 
       <div className="flex flex-1 flex-col">
-        <header className="bg-background/80 supports-[backdrop-filter]:bg-background/60 sticky top-0 z-10 flex h-14 items-center justify-between border-b px-6 backdrop-blur">
-          <span className="text-muted-foreground text-sm">Agent workspace</span>
+        <header className="bg-background/80 supports-[backdrop-filter]:bg-background/60 sticky top-0 z-10 flex h-14 items-center justify-between border-b px-4 backdrop-blur sm:px-6">
+          <div className="flex items-center gap-2">
+            <MobileNav />
+            <span className="text-muted-foreground text-sm">Agent workspace</span>
+          </div>
           <div className="flex items-center gap-1">
             <ThemeToggle />
             <DropdownMenu>

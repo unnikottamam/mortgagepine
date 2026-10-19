@@ -9,8 +9,11 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Calendar } from "@/components/ui/calendar";
 import { PhoneInput } from "@/components/phone-input";
 import { FieldError } from "@/components/field-error";
+
+const pad = (n: number) => String(n).padStart(2, "0");
 
 export default function BookingWidget({
   orgName,
@@ -30,6 +33,7 @@ export default function BookingWidget({
   const [slots, setSlots] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
   const [picked, setPicked] = useState<string | null>(null);
+  const [day, setDay] = useState<string | null>(null);
   const [form, setForm] = useState({ name: "", email: "", phone: "" });
   const [errors, setErrors] = useState<{ name?: string; email?: string; phone?: string }>({});
   const [sent, setSent] = useState(false);
@@ -90,6 +94,13 @@ export default function BookingWidget({
     arr.push(s);
     byDay.set(k, arr);
   }
+  const availableDays = new Set(byDay.keys());
+  const keyToDate = (k: string) => {
+    const [y, m, d] = k.split("-").map(Number);
+    return new Date(y, m - 1, d, 12);
+  };
+  const dateToKey = (dt: Date) => `${dt.getFullYear()}-${pad(dt.getMonth() + 1)}-${pad(dt.getDate())}`;
+  const times = day ? (byDay.get(day) ?? []) : [];
 
   return (
     <Card className="border-primary/30">
@@ -104,28 +115,45 @@ export default function BookingWidget({
         ) : slots.length === 0 ? (
           <p className="text-muted-foreground text-sm">No times available right now — please check back.</p>
         ) : (
-          <div className="flex flex-col gap-3">
-            {[...byDay.entries()].slice(0, 5).map(([k, daySlots]) => (
-              <div key={k} className="flex flex-col gap-1.5">
-                <p className="text-muted-foreground text-xs font-medium">
-                  {fmtInTz(`${k}T12:00:00Z`, tz, { weekday: "long", month: "short", day: "numeric" })}
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:gap-5">
+            <Calendar
+              mode="single"
+              selected={day ? keyToDate(day) : undefined}
+              onSelect={(dt) => {
+                if (!dt) return;
+                setDay(dateToKey(dt));
+                setPicked(null);
+              }}
+              disabled={(dt) => !availableDays.has(dateToKey(dt))}
+              className="rounded-lg border p-2"
+            />
+            <div className="flex min-w-0 flex-1 flex-col gap-1.5">
+              {day ? (
+                <>
+                  <p className="text-sm font-medium">
+                    {fmtInTz(`${day}T12:00:00Z`, tz, { weekday: "long", month: "short", day: "numeric" })}
+                  </p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {times.map((s) => (
+                      <Button
+                        key={s}
+                        type="button"
+                        size="sm"
+                        variant={picked === s ? "default" : "outline"}
+                        onClick={() => setPicked(s)}
+                      >
+                        {fmtInTz(s, tz, { hour: "numeric", minute: "2-digit" })}
+                      </Button>
+                    ))}
+                  </div>
+                  <p className="text-muted-foreground mt-1 text-xs">Times shown in {tz}.</p>
+                </>
+              ) : (
+                <p className="text-muted-foreground text-sm">
+                  Pick an available date to see open times.
                 </p>
-                <div className="flex flex-wrap gap-1.5">
-                  {daySlots.map((s) => (
-                    <Button
-                      key={s}
-                      type="button"
-                      size="sm"
-                      variant={picked === s ? "default" : "outline"}
-                      onClick={() => setPicked(s)}
-                    >
-                      {fmtInTz(s, tz, { hour: "numeric", minute: "2-digit" })}
-                    </Button>
-                  ))}
-                </div>
-              </div>
-            ))}
-            <p className="text-muted-foreground text-xs">Times shown in {tz}.</p>
+              )}
+            </div>
           </div>
         )}
 

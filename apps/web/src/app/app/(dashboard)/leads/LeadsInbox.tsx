@@ -1,11 +1,13 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Check, UserPlus } from "lucide-react";
+import { ArrowUpRight, UserPlus } from "lucide-react";
 import type { Lead, OrgUser } from "@/lib/api";
 import { formatPhoneCA } from "@/lib/format";
+import { leadStatusLabel } from "@/lib/labels";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import {
@@ -160,7 +162,7 @@ export default function LeadsInbox({
                     <SelectContent>
                       {STATUSES.map((s) => (
                         <SelectItem key={s} value={s}>
-                          {s}
+                          {leadStatusLabel(s)}
                         </SelectItem>
                       ))}
                     </SelectContent>
@@ -168,19 +170,26 @@ export default function LeadsInbox({
                 </TableCell>
                 <TableCell className="text-right">
                   {lead.contact_id ? (
-                    <span className="text-xs font-medium text-emerald-600 dark:text-emerald-400">
-                      <Check className="mr-1 inline h-3.5 w-3.5" />
-                      Contact
-                    </span>
-                  ) : (
                     <Button
                       variant="outline"
                       size="sm"
+                      render={<Link href={`/contacts/${lead.contact_id}`} />}
+                    >
+                      View contact
+                      <ArrowUpRight className="h-3.5 w-3.5" />
+                    </Button>
+                  ) : (
+                    <Button
+                      variant="default"
+                      size="sm"
                       disabled={busy}
-                      onClick={() => act(lead.id, () => convert(lead.id), "Converted to contact")}
+                      onClick={() =>
+                        act(lead.id, () => convert(lead.id), "Contact created from lead")
+                      }
+                      title="Create a client contact from this lead and link them"
                     >
                       <UserPlus className="h-3.5 w-3.5" />
-                      Convert
+                      Create contact
                     </Button>
                   )}
                 </TableCell>
