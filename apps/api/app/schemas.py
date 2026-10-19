@@ -244,6 +244,19 @@ class ContactIncomeOut(BaseModel):
     source: str | None = None  # which confirmed document it came from
 
 
+class EmailSend(BaseModel):
+    subject: str
+    body: str
+
+    @field_validator("subject", "body")
+    @classmethod
+    def _required(cls, v: str) -> str:
+        v = (v or "").strip()
+        if not v:
+            raise ValueError("this field is required")
+        return v
+
+
 class LoginIn(BaseModel):
     email: str
     password: str

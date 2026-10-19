@@ -282,6 +282,12 @@ export const api = {
       body,
     }),
 
+  sendContactEmail: (orgId: string, contactId: string, subject: string, body: string) =>
+    apiPostAuth<Activity>(`/v1/orgs/${orgId}/contacts/${contactId}/email`, {
+      subject,
+      body,
+    }),
+
   updateContact: (
     orgId: string,
     contactId: string,

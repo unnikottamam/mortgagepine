@@ -360,8 +360,11 @@ privacy/mortgage compliance advisor **before** building the credit/lender path.
   logs to console (dev). **New-lead auto-response**: on lead capture, the
   `leads.notify` Celery task sends an instant auto-reply to the prospect and
   notifies the org's agents (async; broker hiccup is non-fatal).
-- ⏭ Email templates + activity logging of sends; drip sequences / stage-triggered
-  automations; Calendar + booking (Google Calendar); lead routing.
+- ✅ **Agent → contact email**, sent via the adapter and **logged as an EMAIL
+  activity** on the contact timeline (`POST /contacts/{id}/email`; "Email {name}"
+  card on the contact page).
+- ⏭ Email templates; drip sequences / stage-triggered automations; Calendar +
+  booking (Google Calendar); lead routing.
 
 ### Phase 3 — Website & documents
 - Per-agent landing pages (editable), calculator/affordability widgets, SEO.

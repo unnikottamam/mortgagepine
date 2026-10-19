@@ -36,6 +36,7 @@ from app.schemas import (
     DealStageUpdate,
     DocumentConfirm,
     DocumentOut,
+    EmailSend,
     LeadConvertOut,
     LeadCreate,
     LeadOut,
@@ -46,6 +47,7 @@ from app.schemas import (
     TaskUpdate,
     TenantOut,
 )
+from app.services import email as email_service
 from app.services import storage
 from app.services.income import annual_income_from_documents
 from app.services.qualification import QualificationInput, qualify
@@ -346,6 +348,45 @@ def update_contact(
     db.commit()
     db.refresh(contact)
     return contact
+
+
+@router.post(
+    "/orgs/{org_id}/contacts/{contact_id}/email",
+    response_model=ActivityOut,
+    status_code=201,
+)
+def send_contact_email(
+    org_id: str,
+    contact_id: str,
+    payload: EmailSend,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> Activity:
+    """Send an email to a contact and log it on their timeline (Phase 2)."""
+    import html as html_lib
+
+    require_org(user, org_id)
+    contact = db.get(Contact, contact_id)
+    if contact is None or contact.organization_id != org_id:
+        raise HTTPException(status_code=404, detail="contact not found")
+    if not contact.email:
+        raise HTTPException(status_code=422, detail="contact has no email address")
+
+    paragraphs = [p for p in payload.body.split("\n\n") if p.strip()]
+    html_body = "".join(f"<p>{html_lib.escape(p).replace(chr(10), '<br>')}</p>" for p in paragraphs)
+    if not email_service.send_email(contact.email, payload.subject, html_body):
+        raise HTTPException(status_code=502, detail="email send failed")
+
+    activity = Activity(
+        organization_id=org_id,
+        contact_id=contact_id,
+        type=ActivityType.EMAIL,
+        body=f"Sent email: {payload.subject}",
+    )
+    db.add(activity)
+    db.commit()
+    db.refresh(activity)
+    return activity
 
 
 @router.post(

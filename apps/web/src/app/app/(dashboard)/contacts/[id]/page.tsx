@@ -12,6 +12,7 @@ import AddActivity from "./AddActivity";
 import ContactInfo from "./ContactInfo";
 import Documents from "./Documents";
 import ContactAffordability from "./ContactAffordability";
+import SendEmail from "./SendEmail";
 
 export const dynamic = "force-dynamic";
 
@@ -98,6 +99,15 @@ export default async function ContactDetailPage({ params }: PageProps<"/app/cont
     return api.qualify(input);
   }
 
+  async function sendEmail(subject: string, body: string): Promise<boolean> {
+    "use server";
+    const u = await getCurrentUser();
+    if (!u) return false;
+    const res = await api.sendContactEmail(u.organizationId, id, subject, body);
+    revalidatePath(`/contacts/${id}`);
+    return res !== null;
+  }
+
   return (
     <div className="flex max-w-3xl flex-col gap-6">
       <div>
@@ -176,6 +186,15 @@ export default async function ContactDetailPage({ params }: PageProps<"/app/cont
             source={income.source}
             runQualify={qualifyForContact}
           />
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Email {contact.first_name}</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <SendEmail contactEmail={contact.email} send={sendEmail} />
         </CardContent>
       </Card>
 
