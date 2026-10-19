@@ -131,6 +131,9 @@ export default async function ContactDetailPage({ params }: PageProps<"/app/cont
     start_at: string;
     duration_minutes: number;
     location?: string;
+    repeat?: string;
+    occurrences?: number;
+    attendees?: { email: string }[];
   }): Promise<boolean> {
     "use server";
     const u = await getCurrentUser();

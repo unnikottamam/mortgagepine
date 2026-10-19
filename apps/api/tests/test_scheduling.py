@@ -1,6 +1,12 @@
 from datetime import UTC, datetime, timedelta
 
-from app.services.scheduling import SLOT_MINUTES, available_slots, to_utc
+from app.services.scheduling import (
+    SLOT_MINUTES,
+    add_recurrence,
+    available_slots,
+    parse_workdays,
+    to_utc,
+)
 
 
 def test_to_utc_interprets_naive_in_org_tz():
@@ -23,3 +29,42 @@ def test_available_slots_excludes_busy_and_past():
         busy = [(first, first + timedelta(minutes=SLOT_MINUTES))]
         after = available_slots("America/Toronto", busy=busy, days=3)
         assert first not in after
+
+
+def test_parse_workdays():
+    assert parse_workdays("0,1,2,3,4") == {0, 1, 2, 3, 4}
+    assert parse_workdays("") == {0, 1, 2, 3, 4}  # falls back to Mon–Fri
+    assert parse_workdays("5,6") == {5, 6}
+    assert parse_workdays("garbage") == {0, 1, 2, 3, 4}
+
+
+def test_available_slots_honors_custom_hours_and_days():
+    # Saturdays only, 10:00–12:00, 60-min slots -> at most 2 slots/day, all on Sat.
+    slots = available_slots(
+        "America/Toronto",
+        busy=[],
+        days=14,
+        duration_minutes=60,
+        work_start_hour=10,
+        work_end_hour=12,
+        slot_minutes=60,
+        workdays={5},  # Saturday
+    )
+    from zoneinfo import ZoneInfo
+
+    tz = ZoneInfo("America/Toronto")
+    for s in slots:
+        local = s.astimezone(tz)
+        assert local.weekday() == 5
+        assert 10 <= local.hour < 12
+
+
+def test_add_recurrence():
+    base = datetime(2026, 1, 15, 9, 0, tzinfo=UTC)
+    assert add_recurrence(base, "weekly", 2) == datetime(2026, 1, 29, 9, 0, tzinfo=UTC)
+    assert add_recurrence(base, "biweekly", 1) == datetime(2026, 1, 29, 9, 0, tzinfo=UTC)
+    assert add_recurrence(base, "monthly", 1) == datetime(2026, 2, 15, 9, 0, tzinfo=UTC)
+    # Jan 31 + 1 month clamps to Feb 28 (2026 is not a leap year)
+    jan31 = datetime(2026, 1, 31, 9, 0, tzinfo=UTC)
+    assert add_recurrence(jan31, "monthly", 1) == datetime(2026, 2, 28, 9, 0, tzinfo=UTC)
+    assert add_recurrence(base, "none", 3) == base

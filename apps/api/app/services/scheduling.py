@@ -26,28 +26,66 @@ def to_utc(dt: datetime, tz_name: str) -> datetime:
     return dt.astimezone(UTC)
 
 
+def parse_workdays(raw: str | None) -> set[int]:
+    """'0,1,2,3,4' -> {0,1,2,3,4}; falls back to Mon–Fri on bad input."""
+    if not raw:
+        return set(WORKDAYS)
+    try:
+        days = {int(p) for p in raw.split(",") if p.strip() != ""}
+        return {d for d in days if 0 <= d <= 6} or set(WORKDAYS)
+    except ValueError:
+        return set(WORKDAYS)
+
+
 def available_slots(
     tz_name: str,
     busy: list[tuple[datetime, datetime]],
     days: int = 7,
     duration_minutes: int = SLOT_MINUTES,
+    *,
+    work_start_hour: int = WORK_START_HOUR,
+    work_end_hour: int = WORK_END_HOUR,
+    slot_minutes: int = SLOT_MINUTES,
+    workdays: set[int] | None = None,
 ) -> list[datetime]:
     """Free UTC slot-starts over the next `days`, within working hours, not in the past
     and not overlapping any busy interval. `busy` intervals are UTC-aware."""
     zone = tz(tz_name)
     now = datetime.now(UTC)
+    workday_set = workdays if workdays is not None else set(WORKDAYS)
+    step = max(1, slot_minutes)
     slots: list[datetime] = []
     today_local = datetime.now(zone).date()
     for d in range(days):
         day_local: date = today_local + timedelta(days=d)
-        if day_local.weekday() not in WORKDAYS:
+        if day_local.weekday() not in workday_set:
             continue
-        cursor = datetime.combine(day_local, time(WORK_START_HOUR), tzinfo=zone)
-        day_end = datetime.combine(day_local, time(WORK_END_HOUR), tzinfo=zone)
+        cursor = datetime.combine(day_local, time(work_start_hour), tzinfo=zone)
+        day_end = datetime.combine(day_local, time(work_end_hour), tzinfo=zone)
         while cursor + timedelta(minutes=duration_minutes) <= day_end:
             start_utc = cursor.astimezone(UTC)
             end_utc = start_utc + timedelta(minutes=duration_minutes)
             if start_utc > now and not any(s < end_utc and e > start_utc for s, e in busy):
                 slots.append(start_utc)
-            cursor += timedelta(minutes=SLOT_MINUTES)
+            cursor += timedelta(minutes=step)
     return slots
+
+
+def add_recurrence(start: datetime, repeat: str, n: int) -> datetime:
+    """Advance `start` by `n` units of `repeat` (weekly/biweekly/monthly)."""
+    if repeat == "weekly":
+        return start + timedelta(weeks=n)
+    if repeat == "biweekly":
+        return start + timedelta(weeks=2 * n)
+    if repeat == "monthly":
+        month0 = start.month - 1 + n
+        year = start.year + month0 // 12
+        month = month0 % 12 + 1
+        # clamp day to the target month's length
+        for day in (start.day, 28, 29, 30, 31):
+            try:
+                return start.replace(year=year, month=month, day=min(day, start.day))
+            except ValueError:
+                continue
+        return start.replace(year=year, month=month, day=28)
+    return start

@@ -168,6 +168,13 @@ export type Enrollment = {
   next_run_at: string | null;
 };
 
+export type Attendee = {
+  id: string;
+  name: string | null;
+  email: string;
+  status: string;
+};
+
 export type Meeting = {
   id: string;
   title: string;
@@ -176,6 +183,8 @@ export type Meeting = {
   location: string | null;
   notes: string | null;
   contact_id: string;
+  series_id: string | null;
+  attendees: Attendee[];
 };
 
 export type MeetingRow = {
@@ -186,6 +195,16 @@ export type MeetingRow = {
   location: string | null;
   contact_id: string;
   contact_name: string;
+  series_id: string | null;
+};
+
+export type OrgSettings = {
+  timezone: string;
+  work_start_hour: number;
+  work_end_hour: number;
+  slot_minutes: number;
+  workdays: string;
+  reminder_lead_minutes: number;
 };
 
 export type Document = {
@@ -485,11 +504,37 @@ export const api = {
   createMeeting: (
     orgId: string,
     contactId: string,
-    data: { title: string; start_at: string; duration_minutes: number; location?: string; notes?: string },
+    data: {
+      title: string;
+      start_at: string;
+      duration_minutes: number;
+      location?: string;
+      notes?: string;
+      repeat?: string;
+      occurrences?: number;
+      attendees?: { name?: string; email: string }[];
+    },
   ) => apiPostAuth<Meeting>(`/v1/orgs/${orgId}/contacts/${contactId}/meetings`, data),
 
   deleteMeeting: (orgId: string, meetingId: string) =>
     apiDelete(`/v1/orgs/${orgId}/meetings/${meetingId}`),
+
+  getOrgSettings: (orgId: string) =>
+    apiGet<OrgSettings>(
+      `/v1/orgs/${orgId}/settings`,
+      {
+        timezone: "America/Toronto",
+        work_start_hour: 9,
+        work_end_hour: 17,
+        slot_minutes: 30,
+        workdays: "0,1,2,3,4",
+        reminder_lead_minutes: 60,
+      },
+      { auth: true },
+    ),
+
+  updateOrgSettings: (orgId: string, data: Partial<OrgSettings>) =>
+    apiPatch<OrgSettings>(`/v1/orgs/${orgId}/settings`, data),
 
   getCalendarFeed: (orgId: string) =>
     apiGet<{ url: string; timezone: string }>(

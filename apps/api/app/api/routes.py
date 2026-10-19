@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import base64
 from datetime import UTC, datetime, timedelta
+from uuid import uuid4
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import Response
@@ -23,7 +24,9 @@ from app.models import (
     Lead,
     LeadStatus,
     Meeting,
+    MeetingAttendee,
     Organization,
+    RsvpStatus,
     Sequence,
     SequenceEnrollment,
     SequenceStep,
@@ -61,6 +64,9 @@ from app.schemas import (
     MeetingOut,
     MeetingRow,
     MeetingUpdate,
+    OrgSettings,
+    OrgSettingsUpdate,
+    RsvpOut,
     SequenceDetail,
     SequenceOut,
     SequenceSave,
@@ -1038,8 +1044,8 @@ def _assert_no_conflict(db, org_id, owner_id, start, end, exclude_id=None):
         )
 
 
-def _send_ics_invite(email_to: str, meeting: Meeting) -> None:
-    cal = ics.build_calendar(
+def _meeting_ics(meeting: Meeting) -> str:
+    return ics.build_calendar(
         [
             ics.IcsEvent(
                 uid=f"{meeting.id}@lendbridge",
@@ -1048,9 +1054,14 @@ def _send_ics_invite(email_to: str, meeting: Meeting) -> None:
                 end=meeting.end_at,
                 location=meeting.location,
                 description=meeting.notes,
+                attendees=[(a.email, a.name) for a in meeting.attendees],
             )
         ]
     )
+
+
+def _send_ics_invite(email_to: str, meeting: Meeting) -> None:
+    cal = _meeting_ics(meeting)
     email_service.send_email(
         email_to,
         f"Meeting scheduled: {meeting.title}",
@@ -1065,6 +1076,33 @@ def _send_ics_invite(email_to: str, meeting: Meeting) -> None:
     )
 
 
+def _send_attendee_invites(base_url: str, meeting: Meeting) -> None:
+    """Email each invited guest an .ics plus one-click RSVP links."""
+    base = base_url.rstrip("/")
+    cal = _meeting_ics(meeting)
+    when = f"{meeting.start_at:%b %d, %Y %H:%M} UTC"
+    for a in meeting.attendees:
+        yes = f"{base}/v1/rsvp/{a.token}?response=accept"
+        no = f"{base}/v1/rsvp/{a.token}?response=decline"
+        html = (
+            f"<p>You're invited to <strong>{meeting.title}</strong> ({when}).</p>"
+            f'<p><a href="{yes}">Accept</a> &nbsp;·&nbsp; <a href="{no}">Decline</a></p>'
+            "<p>The calendar invite is attached.</p>"
+        )
+        email_service.send_email(
+            a.email,
+            f"Invitation: {meeting.title}",
+            html,
+            attachments=[
+                {
+                    "filename": "invite.ics",
+                    "content": base64.b64encode(cal.encode()).decode(),
+                    "content_type": "text/calendar",
+                }
+            ],
+        )
+
+
 @router.post(
     "/orgs/{org_id}/contacts/{contact_id}/meetings",
     response_model=MeetingOut,
@@ -1074,6 +1112,7 @@ def create_meeting(
     org_id: str,
     contact_id: str,
     payload: MeetingCreate,
+    request: Request,
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ) -> Meeting:
@@ -1083,36 +1122,59 @@ def create_meeting(
         raise HTTPException(status_code=404, detail="contact not found")
 
     org = db.get(Organization, org_id)
-    start = scheduling.to_utc(payload.start_at, org.timezone if org else "UTC")
-    end = start + timedelta(minutes=max(15, payload.duration_minutes))
+    tz_name = org.timezone if org else "UTC"
+    duration = max(15, payload.duration_minutes)
+    series_id = uuid4().hex if payload.repeat != "none" and payload.occurrences > 1 else None
     owner_id = contact.owner_id or user.id
-    _assert_no_conflict(db, org_id, owner_id, start, end)
-    meeting = Meeting(
-        organization_id=org_id,
-        contact_id=contact_id,
-        owner_id=owner_id,
-        title=payload.title,
-        start_at=start,
-        end_at=end,
-        location=payload.location,
-        notes=payload.notes,
-    )
-    db.add(meeting)
+
+    # Recur on the local wall-clock time, then convert each to UTC — this keeps
+    # "every week at 9am" correct across daylight-saving transitions.
+    occurrences = payload.occurrences if series_id else 1
+    starts = [
+        scheduling.to_utc(scheduling.add_recurrence(payload.start_at, payload.repeat, i), tz_name)
+        for i in range(occurrences)
+    ]
+    first_start = starts[0]
+    for s in starts:
+        _assert_no_conflict(db, org_id, owner_id, s, s + timedelta(minutes=duration))
+
+    first_meeting: Meeting | None = None
+    for s in starts:
+        meeting = Meeting(
+            organization_id=org_id,
+            contact_id=contact_id,
+            owner_id=owner_id,
+            title=payload.title,
+            start_at=s,
+            end_at=s + timedelta(minutes=duration),
+            location=payload.location,
+            notes=payload.notes,
+            series_id=series_id,
+        )
+        for att in payload.attendees:
+            meeting.attendees.append(MeetingAttendee(name=att.name, email=att.email))
+        db.add(meeting)
+        if first_meeting is None:
+            first_meeting = meeting
+
+    label = payload.title + (f" ×{occurrences}" if series_id else "")
     db.add(
         Activity(
             organization_id=org_id,
             contact_id=contact_id,
             type=ActivityType.MEETING,
-            body=f"Scheduled: {payload.title} ({start:%b %d, %Y %H:%M})",
+            body=f"Scheduled: {label} ({first_start:%b %d, %Y %H:%M})",
         )
     )
     db.commit()
-    db.refresh(meeting)
+    db.refresh(first_meeting)
 
-    # Email a provider-agnostic .ics invite to the contact (best-effort).
+    # Best-effort provider-agnostic .ics invites for the first occurrence.
     if contact.email:
-        _send_ics_invite(contact.email, meeting)
-    return meeting
+        _send_ics_invite(contact.email, first_meeting)
+    if first_meeting.attendees:
+        _send_attendee_invites(str(request.base_url), first_meeting)
+    return first_meeting
 
 
 @router.get("/orgs/{org_id}/contacts/{contact_id}/meetings", response_model=list[MeetingOut])
@@ -1161,6 +1223,7 @@ def list_org_meetings(
             location=m.location,
             contact_id=m.contact_id,
             contact_name=" ".join(filter(None, [c.first_name, c.last_name])),
+            series_id=m.series_id,
         )
         for m, c in rows
     ]
@@ -1211,6 +1274,47 @@ def delete_meeting(
     db.commit()
 
 
+@router.get("/orgs/{org_id}/settings", response_model=OrgSettings)
+def get_org_settings(
+    org_id: str,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> Organization:
+    require_org(user, org_id)
+    org = db.get(Organization, org_id)
+    if org is None:
+        raise HTTPException(status_code=404, detail="organization not found")
+    return org
+
+
+@router.patch("/orgs/{org_id}/settings", response_model=OrgSettings)
+def update_org_settings(
+    org_id: str,
+    payload: OrgSettingsUpdate,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> Organization:
+    require_org(user, org_id)
+    org = db.get(Organization, org_id)
+    if org is None:
+        raise HTTPException(status_code=404, detail="organization not found")
+    data = payload.model_dump(exclude_unset=True)
+    if data.get("timezone"):
+        org.timezone = data["timezone"].strip()
+    for field in ("work_start_hour", "work_end_hour", "slot_minutes", "reminder_lead_minutes"):
+        if field in data and data[field] is not None:
+            setattr(org, field, data[field])
+    if "workdays" in data and data["workdays"] is not None:
+        # normalize via the parser so bad input can't persist
+        days = sorted(scheduling.parse_workdays(data["workdays"]))
+        org.workdays = ",".join(str(d) for d in days)
+    if org.work_end_hour <= org.work_start_hour:
+        raise HTTPException(status_code=422, detail="end hour must be after start hour")
+    db.commit()
+    db.refresh(org)
+    return org
+
+
 @router.get("/orgs/{org_id}/calendar-feed", response_model=CalendarFeed)
 def calendar_feed_url(
     org_id: str,
@@ -1244,7 +1348,16 @@ def booking_slots(
             select(Meeting).where(Meeting.organization_id == org_id)
         ).scalars().all()
     ]
-    slots = scheduling.available_slots(org.timezone, busy, days=min(max(days, 1), 30))
+    slots = scheduling.available_slots(
+        org.timezone,
+        busy,
+        days=min(max(days, 1), 30),
+        duration_minutes=org.slot_minutes,
+        work_start_hour=org.work_start_hour,
+        work_end_hour=org.work_end_hour,
+        slot_minutes=org.slot_minutes,
+        workdays=scheduling.parse_workdays(org.workdays),
+    )
     return BookingSlots(timezone=org.timezone, slots=slots)
 
 
@@ -1261,7 +1374,7 @@ def book_appointment(
         raise HTTPException(status_code=404, detail="organization not found")
 
     start = scheduling.to_utc(payload.start_at, org.timezone)
-    end = start + timedelta(minutes=scheduling.SLOT_MINUTES)
+    end = start + timedelta(minutes=org.slot_minutes)
     if start <= datetime.now(UTC):
         raise HTTPException(status_code=422, detail="slot is in the past")
 
@@ -1350,6 +1463,39 @@ def calendar_ics(
         content=body,
         media_type="text/calendar",
         headers={"Content-Disposition": 'inline; filename="lendbridge.ics"'},
+    )
+
+
+@router.get("/rsvp/{token}", response_model=RsvpOut)
+def rsvp(
+    token: str,
+    response: str = "accept",
+    db: Session = Depends(get_db),
+) -> RsvpOut:
+    """PUBLIC: an attendee accepts or declines via the link in their invite email."""
+    attendee = db.execute(
+        select(MeetingAttendee).where(MeetingAttendee.token == token)
+    ).scalars().first()
+    if attendee is None:
+        raise HTTPException(status_code=404, detail="invitation not found")
+    status = RsvpStatus.ACCEPTED if response.lower() == "accept" else RsvpStatus.DECLINED
+    attendee.status = status
+    attendee.responded_at = datetime.now(UTC)
+    meeting = db.get(Meeting, attendee.meeting_id)
+    if meeting is not None:
+        db.add(
+            Activity(
+                organization_id=meeting.organization_id,
+                contact_id=meeting.contact_id,
+                type=ActivityType.MEETING,
+                body=f"{attendee.email} {status.value.lower()} the invite to {meeting.title}",
+            )
+        )
+    db.commit()
+    return RsvpOut(
+        meeting_title=meeting.title if meeting else "",
+        start_at=meeting.start_at if meeting else datetime.now(UTC),
+        status=status.value,
     )
 
 

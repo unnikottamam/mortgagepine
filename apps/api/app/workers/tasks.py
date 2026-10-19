@@ -54,41 +54,63 @@ def process_sequences(self) -> dict:
 
 @celery_app.task(name="meetings.remind", bind=True)
 def send_meeting_reminders(self) -> dict:
-    """Beat task: email a reminder for meetings starting within the next hour."""
-    from datetime import UTC, datetime, timedelta
+    """Beat task: two reminders per meeting — a 24h heads-up and a near one whose
+    lead time is the org's `reminder_lead_minutes` setting."""
+    from datetime import UTC, datetime
 
     from sqlalchemy import select
 
     from app.db.base import SessionLocal
-    from app.models import Contact, Meeting
+    from app.models import Meeting, Organization
     from app.services import email
 
     now = datetime.now(UTC)
-    window = now + timedelta(hours=1)
     db = SessionLocal()
     try:
-        due = db.execute(
+        # Any upcoming meeting still missing at least one reminder.
+        upcoming = db.execute(
             select(Meeting).where(
-                Meeting.reminder_sent_at.is_(None),
                 Meeting.start_at > now,
-                Meeting.start_at <= window,
+                (Meeting.reminder_sent_at.is_(None))
+                | (Meeting.reminder2_sent_at.is_(None)),
             )
         ).scalars().all()
         sent = 0
-        for m in due:
-            contact = db.get(Contact, m.contact_id)
-            if contact and contact.email:
-                email.send_email(
-                    contact.email,
-                    f"Reminder: {m.title}",
-                    f"<p>This is a reminder for your upcoming meeting: {m.title}.</p>",
-                )
+        lead_cache: dict[str, int] = {}
+        for m in upcoming:
+            lead_min = lead_cache.get(m.organization_id)
+            if lead_min is None:
+                org = db.get(Organization, m.organization_id)
+                lead_min = org.reminder_lead_minutes if org else 60
+                lead_cache[m.organization_id] = lead_min
+            mins_out = (m.start_at - now).total_seconds() / 60
+
+            # 24h heads-up
+            if m.reminder2_sent_at is None and mins_out <= 24 * 60:
+                _remind(db, email, m, "Tomorrow")
+                m.reminder2_sent_at = now
                 sent += 1
-            m.reminder_sent_at = now
+            # near reminder at the org's configured lead time
+            if m.reminder_sent_at is None and mins_out <= lead_min:
+                _remind(db, email, m, "Soon")
+                m.reminder_sent_at = now
+                sent += 1
         db.commit()
         return {"status": "ok", "reminded": sent}
     finally:
         db.close()
+
+
+def _remind(db, email, meeting, label: str) -> None:
+    from app.models import Contact
+
+    contact = db.get(Contact, meeting.contact_id)
+    if contact and contact.email:
+        email.send_email(
+            contact.email,
+            f"Reminder ({label}): {meeting.title}",
+            f"<p>This is a reminder for your upcoming meeting: {meeting.title}.</p>",
+        )
 
 
 @celery_app.task(name="leads.notify", bind=True)

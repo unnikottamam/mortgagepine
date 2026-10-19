@@ -73,6 +73,12 @@ class Organization(Base):
     custom_domain: Mapped[str | None] = mapped_column(String, unique=True, nullable=True)
     ics_token: Mapped[str] = mapped_column(String, default=_id)  # for the calendar feed URL
     timezone: Mapped[str] = mapped_column(String, default="America/Toronto")  # IANA tz
+    # Calendar / booking settings
+    work_start_hour: Mapped[int] = mapped_column(default=9)
+    work_end_hour: Mapped[int] = mapped_column(default=17)
+    slot_minutes: Mapped[int] = mapped_column(default=30)
+    workdays: Mapped[str] = mapped_column(String, default="0,1,2,3,4")  # 0=Mon
+    reminder_lead_minutes: Mapped[int] = mapped_column(default=60)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     users: Mapped[list[User]] = relationship(back_populates="organization")
@@ -210,6 +216,11 @@ class Meeting(Base):
     reminder_sent_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
+    # second reminder (e.g. 24h before) tracked separately from the near one above
+    reminder2_sent_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    series_id: Mapped[str | None] = mapped_column(String, nullable=True, index=True)  # recurring group
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     organization_id: Mapped[str] = mapped_column(
@@ -217,6 +228,38 @@ class Meeting(Base):
     )
     contact_id: Mapped[str] = mapped_column(ForeignKey("contacts.id", ondelete="CASCADE"))
     owner_id: Mapped[str | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+
+    attendees: Mapped[list[MeetingAttendee]] = relationship(
+        back_populates="meeting", cascade="all, delete-orphan"
+    )
+
+
+class RsvpStatus(str, enum.Enum):
+    PENDING = "PENDING"
+    ACCEPTED = "ACCEPTED"
+    DECLINED = "DECLINED"
+
+
+class MeetingAttendee(Base):
+    """An invited guest on a meeting. Each has an opaque token for public RSVP."""
+
+    __tablename__ = "meeting_attendees"
+
+    id: Mapped[str] = mapped_column(String, primary_key=True, default=_id)
+    name: Mapped[str | None] = mapped_column(String, nullable=True)
+    email: Mapped[str] = mapped_column(String)
+    status: Mapped[RsvpStatus] = mapped_column(
+        SAEnum(RsvpStatus, name="rsvpstatus"), default=RsvpStatus.PENDING
+    )
+    token: Mapped[str] = mapped_column(String, default=_id, index=True)
+    responded_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+
+    meeting_id: Mapped[str] = mapped_column(
+        ForeignKey("meetings.id", ondelete="CASCADE"), index=True
+    )
+    meeting: Mapped[Meeting] = relationship(back_populates="attendees")
 
 
 class DocumentType(str, enum.Enum):

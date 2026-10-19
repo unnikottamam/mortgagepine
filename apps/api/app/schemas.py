@@ -257,12 +257,34 @@ class ContactIncomeOut(BaseModel):
     source: str | None = None  # which confirmed document it came from
 
 
+class AttendeeIn(BaseModel):
+    name: str | None = None
+    email: str
+
+    @field_validator("email")
+    @classmethod
+    def _email(cls, v: str) -> str:
+        return validate_email(v)
+
+
+class AttendeeOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    name: str | None = None
+    email: str
+    status: str
+
+
 class MeetingCreate(BaseModel):
     title: str
     start_at: datetime
     duration_minutes: int = 60
     location: str | None = None
     notes: str | None = None
+    repeat: str = "none"  # none | weekly | biweekly | monthly
+    occurrences: int = 1  # total meetings in the series (1 = non-recurring)
+    attendees: list[AttendeeIn] = []
 
     @field_validator("title")
     @classmethod
@@ -271,6 +293,19 @@ class MeetingCreate(BaseModel):
         if not v:
             raise ValueError("title is required")
         return v
+
+    @field_validator("repeat")
+    @classmethod
+    def _repeat(cls, v: str) -> str:
+        v = (v or "none").strip().lower()
+        if v not in {"none", "weekly", "biweekly", "monthly"}:
+            raise ValueError("invalid repeat")
+        return v
+
+    @field_validator("occurrences")
+    @classmethod
+    def _occ(cls, v: int) -> int:
+        return max(1, min(v, 52))
 
 
 class MeetingOut(BaseModel):
@@ -283,6 +318,8 @@ class MeetingOut(BaseModel):
     location: str | None = None
     notes: str | None = None
     contact_id: str
+    series_id: str | None = None
+    attendees: list[AttendeeOut] = []
 
 
 class MeetingRow(BaseModel):
@@ -293,6 +330,7 @@ class MeetingRow(BaseModel):
     location: str | None = None
     contact_id: str
     contact_name: str
+    series_id: str | None = None
 
 
 class MeetingUpdate(BaseModel):
@@ -337,6 +375,46 @@ class BookingRequest(BaseModel):
 class BookingOut(BaseModel):
     meeting_id: str
     start_at: datetime
+
+
+class OrgSettings(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    timezone: str
+    work_start_hour: int
+    work_end_hour: int
+    slot_minutes: int
+    workdays: str
+    reminder_lead_minutes: int
+
+
+class OrgSettingsUpdate(BaseModel):
+    timezone: str | None = None
+    work_start_hour: int | None = None
+    work_end_hour: int | None = None
+    slot_minutes: int | None = None
+    workdays: str | None = None
+    reminder_lead_minutes: int | None = None
+
+    @field_validator("work_start_hour", "work_end_hour")
+    @classmethod
+    def _hour(cls, v: int | None) -> int | None:
+        if v is not None and not (0 <= v <= 23):
+            raise ValueError("hour must be 0–23")
+        return v
+
+    @field_validator("slot_minutes")
+    @classmethod
+    def _slot(cls, v: int | None) -> int | None:
+        if v is not None and v not in {15, 20, 30, 45, 60}:
+            raise ValueError("slot must be 15, 20, 30, 45, or 60")
+        return v
+
+
+class RsvpOut(BaseModel):
+    meeting_title: str
+    start_at: datetime
+    status: str
 
 
 class EmailSend(BaseModel):

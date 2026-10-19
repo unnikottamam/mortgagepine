@@ -11,6 +11,7 @@ import {
   Calculator,
   Workflow,
   CalendarDays,
+  Settings,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -23,6 +24,7 @@ const ITEMS = [
   { label: "Calendar", href: "/calendar", icon: CalendarDays },
   { label: "Estimator", href: "/qualify", icon: Calculator },
   { label: "Automations", href: "/automations", icon: Workflow },
+  { label: "Settings", href: "/settings", icon: Settings },
 ];
 
 export function SidebarNav() {

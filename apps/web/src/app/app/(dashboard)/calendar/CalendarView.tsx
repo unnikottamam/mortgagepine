@@ -95,6 +95,24 @@ export default function CalendarView({
     });
   }
 
+  // Drag-to-reschedule on the month grid: keep the time of day, move to the dropped date.
+  function onMove(m: MeetingRow, dayKey: string) {
+    const current = toTzInputValue(m.start_at, timezone); // YYYY-MM-DDTHH:mm (org tz)
+    if (current.slice(0, 10) === dayKey) return; // dropped on the same day
+    const when = `${dayKey}T${current.slice(11)}`;
+    const mins = Math.max(
+      15,
+      Math.round((new Date(m.end_at).getTime() - new Date(m.start_at).getTime()) / 60000),
+    );
+    start(async () => {
+      const ok = await reschedule(m.id, { start_at: when, duration_minutes: mins });
+      if (ok) {
+        toast.success("Rescheduled");
+        router.refresh();
+      } else toast.error("Could not reschedule — the time may conflict.");
+    });
+  }
+
   function del(id: string) {
     start(async () => {
       const ok = await remove(id);
@@ -184,7 +202,7 @@ export default function CalendarView({
       {creating && scheduleForm}
 
       {view === "month" ? (
-        <MonthGrid ym={ym} setYm={setYm} byDay={byDay} timeFmt={timeFmt} />
+        <MonthGrid ym={ym} setYm={setYm} byDay={byDay} timeFmt={timeFmt} onMove={onMove} />
       ) : meetings.length === 0 ? (
         <Card className="text-muted-foreground border-dashed p-10 text-center text-sm">
           No appointments. Schedule one above.
@@ -240,13 +258,22 @@ export default function CalendarView({
 }
 
 function MonthGrid({
-  ym, setYm, byDay, timeFmt,
+  ym, setYm, byDay, timeFmt, onMove,
 }: {
   ym: { y: number; m: number };
   setYm: (v: { y: number; m: number }) => void;
   byDay: Map<string, MeetingRow[]>;
   timeFmt: (iso: string) => string;
+  onMove: (m: MeetingRow, dayKey: string) => void;
 }) {
+  const [dragId, setDragId] = useState<string | null>(null);
+  const [overKey, setOverKey] = useState<string | null>(null);
+  const byId = useMemo(() => {
+    const map = new Map<string, MeetingRow>();
+    for (const items of byDay.values()) for (const m of items) map.set(m.id, m);
+    return map;
+  }, [byDay]);
+
   const first = new Date(ym.y, ym.m, 1);
   const startOffset = first.getDay();
   const cells: (string | null)[] = [];
@@ -278,14 +305,30 @@ function MonthGrid({
         ))}
         {cells.map((key, i) => {
           const items = key ? byDay.get(key) ?? [] : [];
+          const isOver = key != null && key === overKey;
           return (
-            <div key={i} className={`min-h-20 rounded-md border p-1 ${key === todayKey ? "border-primary bg-primary/5" : "border-border"} ${!key ? "opacity-40" : ""}`}>
+            <div
+              key={i}
+              className={`min-h-20 rounded-md border p-1 ${key === todayKey ? "border-primary bg-primary/5" : "border-border"} ${!key ? "opacity-40" : ""} ${isOver ? "ring-primary bg-primary/10 ring-2" : ""}`}
+              onDragOver={(e) => { if (key && dragId) { e.preventDefault(); setOverKey(key); } }}
+              onDragLeave={() => { if (isOver) setOverKey(null); }}
+              onDrop={(e) => {
+                e.preventDefault();
+                const m = dragId ? byId.get(dragId) : null;
+                if (key && m) onMove(m, key);
+                setDragId(null);
+                setOverKey(null);
+              }}
+            >
               {key && <div className="text-muted-foreground mb-1 text-[10px]">{Number(key.slice(8))}</div>}
               <div className="flex flex-col gap-0.5">
                 {items.slice(0, 3).map((m) => (
                   <Link key={m.id} href={`/contacts/${m.contact_id}`}
-                    className="bg-primary/10 text-primary truncate rounded px-1 py-0.5 text-[10px] hover:underline"
-                    title={`${timeFmt(m.start_at)} ${m.title} — ${m.contact_name}`}>
+                    draggable
+                    onDragStart={() => setDragId(m.id)}
+                    onDragEnd={() => { setDragId(null); setOverKey(null); }}
+                    className="bg-primary/10 text-primary block cursor-grab truncate rounded px-1 py-0.5 text-[10px] hover:underline active:cursor-grabbing"
+                    title={`${timeFmt(m.start_at)} ${m.title} — ${m.contact_name} (drag to reschedule)`}>
                     {timeFmt(m.start_at)} {m.title}
                   </Link>
                 ))}

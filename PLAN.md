@@ -392,13 +392,25 @@ privacy/mortgage compliance advisor **before** building the credit/lender path.
 - ✅ **Time zones**: org `timezone` (IANA); meeting times stored UTC, interpreted
   and displayed in the org tz (`services/scheduling.py`, `lib/datetime.ts`).
 - ✅ **Conflict detection**: overlapping appointments for the same agent → 409.
-- ✅ **Meeting reminders**: Celery beat task emails the contact ~1h before
-  (reminder_sent_at guards against repeats).
+- ✅ **Meeting reminders**: Celery beat task sends **two** reminders — a 24h
+  heads-up and a near one at the org's configurable lead time
+  (`reminder_sent_at` / `reminder2_sent_at` guard against repeats).
 - ✅ **Public self-booking** on broker sites: free-slot picker (working hours −
   booked, org tz) → books a meeting, creates a routed lead + contact, emails the
   .ics invite. Public `booking/slots` + `booking` endpoints.
-- ⏭ Known gaps: two-way sync (CalDAV/OAuth), recurring meetings, multi-attendee/
-  RSVP, per-org working-hours config, drag-to-reschedule. Reporting (Phase 4) next.
+- ✅ **Per-org calendar settings** (`/app/settings`): working hours, working days,
+  appointment length, reminder lead time, time zone — drive booking slots +
+  reminders (`GET/PATCH /v1/orgs/{org}/settings`).
+- ✅ **Recurring meetings**: weekly / biweekly / monthly × N occurrences, grouped
+  by `series_id`; recurs on **local wall-clock** time so it's DST-correct.
+- ✅ **Multi-attendee + RSVP**: invite extra guests; each gets an emailed .ics
+  with one-click Accept/Decline links (public `GET /v1/rsvp/{token}`); statuses
+  shown on the meeting and logged to the contact timeline.
+- ✅ **Drag-to-reschedule**: drag a chip to another day on the month grid (keeps
+  time of day, honors conflict detection).
+- ⏭ Remaining: two-way sync (**CalDAV / per-provider OAuth**) — built around the
+  ICS standard already; wiring it needs the broker's own calendar credentials, so
+  it's deferred until accounts are connected. Reporting (Phase 4) next.
 
 ### Phase 3 — Website & documents
 - Per-agent landing pages (editable), calculator/affordability widgets, SEO.

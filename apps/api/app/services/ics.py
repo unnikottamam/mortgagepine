@@ -18,6 +18,7 @@ class IcsEvent:
     end: datetime
     location: str | None = None
     description: str | None = None
+    attendees: list[tuple[str, str | None]] | None = None  # (email, name)
 
 
 def _fmt(dt: datetime) -> str:
@@ -49,6 +50,9 @@ def _event_lines(e: IcsEvent) -> list[str]:
         lines.append(f"LOCATION:{_escape(e.location)}")
     if e.description:
         lines.append(f"DESCRIPTION:{_escape(e.description)}")
+    for email, name in e.attendees or []:
+        cn = f';CN={_escape(name)}' if name else ""
+        lines.append(f"ATTENDEE{cn};RSVP=TRUE:mailto:{email}")
     lines.append("END:VEVENT")
     return lines
 
