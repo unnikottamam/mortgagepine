@@ -173,6 +173,7 @@ export default function LeadsInbox({
                     <Button
                       variant="outline"
                       size="sm"
+                      className="w-36 justify-center"
                       render={<Link href={`/contacts/${lead.contact_id}`} />}
                     >
                       View contact
@@ -182,6 +183,7 @@ export default function LeadsInbox({
                     <Button
                       variant="default"
                       size="sm"
+                      className="w-36 justify-center"
                       disabled={busy}
                       onClick={() =>
                         act(lead.id, () => convert(lead.id), "Contact created from lead")

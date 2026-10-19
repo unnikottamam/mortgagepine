@@ -22,7 +22,7 @@ export default async function PipelinePage() {
   return (
     <div className="flex flex-col gap-6">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight">Pipeline</h1>
+        <h1 className="text-2xl font-bold tracking-tight">Deals</h1>
         <p className="text-muted-foreground text-sm">
           Drag a deal between stages to update it. {deals.length} active deal
           {deals.length === 1 ? "" : "s"}.

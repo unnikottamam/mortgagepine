@@ -20,7 +20,7 @@ import { cn } from "@/lib/utils";
 const ITEMS = [
   { label: "Dashboard", href: "/", icon: LayoutDashboard },
   { label: "Leads", href: "/leads", icon: Inbox },
-  { label: "Pipeline", href: "/pipeline", icon: Columns3 },
+  { label: "Deals", href: "/pipeline", icon: Columns3 },
   { label: "Contacts", href: "/contacts", icon: Users },
   { label: "Tasks", href: "/tasks", icon: CheckSquare },
   { label: "Calendar", href: "/calendar", icon: CalendarDays },
