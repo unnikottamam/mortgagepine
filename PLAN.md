@@ -381,7 +381,13 @@ privacy/mortgage compliance advisor **before** building the credit/lender path.
   (`services/routing.py`); the assignee carries onto the converted contact's
   owner; agents reassign from an **Assigned** column in the inbox; org users
   endpoint. `Lead.assignee_id` + migration.
-- ⏭ Calendar + booking (Google Calendar — needs the broker's Google OAuth).
+- ✅ **Calendar / scheduling — provider-agnostic (iCalendar/ICS), not Google-locked**:
+  native `Meeting` model; schedule from the contact page; a tokenized
+  **subscribable ICS feed** (`/v1/orgs/{org}/calendar.ics?token=…`) that any
+  calendar app (Google/Outlook/Apple/Fastmail) can subscribe to; an emailed
+  `.ics` invite to the client on booking. No OAuth. (Optional one-click CalDAV /
+  per-provider OAuth sync is a later enhancement.)
+- ⏭ Lead routing done; reporting (Phase 4) next.
 
 ### Phase 3 — Website & documents
 - Per-agent landing pages (editable), calculator/affordability widgets, SEO.

@@ -168,6 +168,16 @@ export type Enrollment = {
   next_run_at: string | null;
 };
 
+export type Meeting = {
+  id: string;
+  title: string;
+  start_at: string;
+  end_at: string;
+  location: string | null;
+  notes: string | null;
+  contact_id: string;
+};
+
 export type Document = {
   id: string;
   doc_type: string;
@@ -449,6 +459,21 @@ export const api = {
 
   confirmDocument: (orgId: string, docId: string, extracted: Record<string, unknown>) =>
     apiPatch<Document>(`/v1/orgs/${orgId}/documents/${docId}`, { extracted }),
+
+  getMeetings: (orgId: string, contactId: string) =>
+    apiGet<Meeting[]>(`/v1/orgs/${orgId}/contacts/${contactId}/meetings`, [], { auth: true }),
+
+  createMeeting: (
+    orgId: string,
+    contactId: string,
+    data: { title: string; start_at: string; duration_minutes: number; location?: string; notes?: string },
+  ) => apiPostAuth<Meeting>(`/v1/orgs/${orgId}/contacts/${contactId}/meetings`, data),
+
+  deleteMeeting: (orgId: string, meetingId: string) =>
+    apiDelete(`/v1/orgs/${orgId}/meetings/${meetingId}`),
+
+  getCalendarFeed: (orgId: string) =>
+    apiGet<{ url: string }>(`/v1/orgs/${orgId}/calendar-feed`, { url: "" }, { auth: true }),
 
   getContactIncome: (orgId: string, contactId: string) =>
     apiGet<{ annual_income: number | null; source: string | null }>(

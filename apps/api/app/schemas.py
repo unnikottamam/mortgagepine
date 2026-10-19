@@ -257,6 +257,38 @@ class ContactIncomeOut(BaseModel):
     source: str | None = None  # which confirmed document it came from
 
 
+class MeetingCreate(BaseModel):
+    title: str
+    start_at: datetime
+    duration_minutes: int = 60
+    location: str | None = None
+    notes: str | None = None
+
+    @field_validator("title")
+    @classmethod
+    def _title(cls, v: str) -> str:
+        v = (v or "").strip()
+        if not v:
+            raise ValueError("title is required")
+        return v
+
+
+class MeetingOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    title: str
+    start_at: datetime
+    end_at: datetime
+    location: str | None = None
+    notes: str | None = None
+    contact_id: str
+
+
+class CalendarFeed(BaseModel):
+    url: str
+
+
 class EmailSend(BaseModel):
     subject: str
     body: str

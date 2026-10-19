@@ -14,6 +14,7 @@ import Documents from "./Documents";
 import ContactAffordability from "./ContactAffordability";
 import SendEmail from "./SendEmail";
 import Sequences from "./Sequences";
+import Meetings from "./Meetings";
 
 export const dynamic = "force-dynamic";
 
@@ -44,9 +45,11 @@ export default async function ContactDetailPage({ params }: PageProps<"/app/cont
   const documents = await api.getDocuments(orgId, id);
   const income = await api.getContactIncome(orgId, id);
   const templates = await api.getTemplates(orgId);
-  const [sequences, enrollments] = await Promise.all([
+  const [sequences, enrollments, meetings, calendarFeed] = await Promise.all([
     api.getSequences(orgId),
     api.getEnrollments(orgId, id),
+    api.getMeetings(orgId, id),
+    api.getCalendarFeed(orgId),
   ]);
 
   const name = [contact.first_name, contact.last_name].filter(Boolean).join(" ");
@@ -121,6 +124,29 @@ export default async function ContactDetailPage({ params }: PageProps<"/app/cont
     const res = await api.enrollContact(u.organizationId, id, sequenceId);
     revalidatePath(`/contacts/${id}`);
     return res !== null;
+  }
+
+  async function scheduleMeeting(data: {
+    title: string;
+    start_at: string;
+    duration_minutes: number;
+    location?: string;
+  }): Promise<boolean> {
+    "use server";
+    const u = await getCurrentUser();
+    if (!u) return false;
+    const res = await api.createMeeting(u.organizationId, id, data);
+    revalidatePath(`/contacts/${id}`);
+    return res !== null;
+  }
+
+  async function removeMeeting(meetingId: string): Promise<boolean> {
+    "use server";
+    const u = await getCurrentUser();
+    if (!u) return false;
+    const ok = await api.deleteMeeting(u.organizationId, meetingId);
+    revalidatePath(`/contacts/${id}`);
+    return ok;
   }
 
   return (
@@ -210,6 +236,20 @@ export default async function ContactDetailPage({ params }: PageProps<"/app/cont
         </CardHeader>
         <CardContent>
           <Sequences sequences={sequences} enrollments={enrollments} enroll={enrollInSequence} />
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Meetings</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <Meetings
+            meetings={meetings}
+            feedUrl={calendarFeed.url}
+            schedule={scheduleMeeting}
+            remove={removeMeeting}
+          />
         </CardContent>
       </Card>
 

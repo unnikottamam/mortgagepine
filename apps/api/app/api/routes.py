@@ -1,8 +1,10 @@
 from __future__ import annotations
 
-from datetime import UTC, datetime
+import base64
+from datetime import UTC, datetime, timedelta
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
+from fastapi.responses import Response
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
@@ -20,6 +22,7 @@ from app.models import (
     EmailTemplate,
     Lead,
     LeadStatus,
+    Meeting,
     Organization,
     Sequence,
     SequenceEnrollment,
@@ -31,6 +34,7 @@ from app.models import (
 from app.schemas import (
     ActivityCreate,
     ActivityOut,
+    CalendarFeed,
     ContactDetail,
     ContactIncomeOut,
     ContactRow,
@@ -50,6 +54,8 @@ from app.schemas import (
     LeadOut,
     LeadRow,
     LeadStatusUpdate,
+    MeetingCreate,
+    MeetingOut,
     SequenceDetail,
     SequenceOut,
     SequenceSave,
@@ -63,7 +69,7 @@ from app.schemas import (
     UserOut,
 )
 from app.services import email as email_service
-from app.services import routing, storage, templating
+from app.services import ics, routing, storage, templating
 from app.services import sequences as sequences_service
 from app.services.income import annual_income_from_documents
 from app.services.qualification import QualificationInput, qualify
@@ -1005,6 +1011,155 @@ def contact_income(
     ).scalars().all()
     income, source = annual_income_from_documents(docs)
     return ContactIncomeOut(annual_income=income, source=source)
+
+
+@router.post(
+    "/orgs/{org_id}/contacts/{contact_id}/meetings",
+    response_model=MeetingOut,
+    status_code=201,
+)
+def create_meeting(
+    org_id: str,
+    contact_id: str,
+    payload: MeetingCreate,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> Meeting:
+    require_org(user, org_id)
+    contact = db.get(Contact, contact_id)
+    if contact is None or contact.organization_id != org_id:
+        raise HTTPException(status_code=404, detail="contact not found")
+
+    start = payload.start_at.replace(tzinfo=None)
+    end = start + timedelta(minutes=max(15, payload.duration_minutes))
+    meeting = Meeting(
+        organization_id=org_id,
+        contact_id=contact_id,
+        owner_id=contact.owner_id or user.id,
+        title=payload.title,
+        start_at=start,
+        end_at=end,
+        location=payload.location,
+        notes=payload.notes,
+    )
+    db.add(meeting)
+    db.add(
+        Activity(
+            organization_id=org_id,
+            contact_id=contact_id,
+            type=ActivityType.MEETING,
+            body=f"Scheduled: {payload.title} ({start:%b %d, %Y %H:%M})",
+        )
+    )
+    db.commit()
+    db.refresh(meeting)
+
+    # Email a provider-agnostic .ics invite to the contact (best-effort).
+    if contact.email:
+        cal = ics.build_calendar(
+            [
+                ics.IcsEvent(
+                    uid=f"{meeting.id}@lendbridge",
+                    summary=meeting.title,
+                    start=start,
+                    end=end,
+                    location=meeting.location,
+                    description=meeting.notes,
+                )
+            ]
+        )
+        email_service.send_email(
+            contact.email,
+            f"Meeting scheduled: {meeting.title}",
+            f"<p>Your meeting is booked for {start:%b %d, %Y at %H:%M}. "
+            f"The calendar invite is attached.</p>",
+            attachments=[
+                {
+                    "filename": "invite.ics",
+                    "content": base64.b64encode(cal.encode()).decode(),
+                    "content_type": "text/calendar",
+                }
+            ],
+        )
+    return meeting
+
+
+@router.get("/orgs/{org_id}/contacts/{contact_id}/meetings", response_model=list[MeetingOut])
+def list_meetings(
+    org_id: str,
+    contact_id: str,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> list[Meeting]:
+    require_org(user, org_id)
+    return list(
+        db.execute(
+            select(Meeting)
+            .where(Meeting.organization_id == org_id, Meeting.contact_id == contact_id)
+            .order_by(Meeting.start_at)
+        ).scalars().all()
+    )
+
+
+@router.delete("/orgs/{org_id}/meetings/{meeting_id}", status_code=204)
+def delete_meeting(
+    org_id: str,
+    meeting_id: str,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> None:
+    require_org(user, org_id)
+    meeting = db.get(Meeting, meeting_id)
+    if meeting is None or meeting.organization_id != org_id:
+        raise HTTPException(status_code=404, detail="meeting not found")
+    db.delete(meeting)
+    db.commit()
+
+
+@router.get("/orgs/{org_id}/calendar-feed", response_model=CalendarFeed)
+def calendar_feed_url(
+    org_id: str,
+    request: Request,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> CalendarFeed:
+    """The subscribable ICS URL — paste into any calendar app (Google/Outlook/Apple)."""
+    require_org(user, org_id)
+    org = db.get(Organization, org_id)
+    base = str(request.base_url).rstrip("/")
+    return CalendarFeed(url=f"{base}/v1/orgs/{org_id}/calendar.ics?token={org.ics_token}")
+
+
+@router.get("/orgs/{org_id}/calendar.ics")
+def calendar_ics(
+    org_id: str,
+    token: str,
+    db: Session = Depends(get_db),
+) -> Response:
+    """Public (token-gated) ICS feed — no bearer auth so calendar apps can subscribe."""
+    org = db.get(Organization, org_id)
+    if org is None or not token or token != org.ics_token:
+        raise HTTPException(status_code=404, detail="calendar not found")
+    meetings = db.execute(
+        select(Meeting).where(Meeting.organization_id == org_id).order_by(Meeting.start_at)
+    ).scalars().all()
+    events = [
+        ics.IcsEvent(
+            uid=f"{m.id}@lendbridge",
+            summary=m.title,
+            start=m.start_at,
+            end=m.end_at,
+            location=m.location,
+            description=m.notes,
+        )
+        for m in meetings
+    ]
+    body = ics.build_calendar(events, name=f"{org.name} — Lendbridge")
+    return Response(
+        content=body,
+        media_type="text/calendar",
+        headers={"Content-Disposition": 'inline; filename="lendbridge.ics"'},
+    )
 
 
 @router.post("/qualify")

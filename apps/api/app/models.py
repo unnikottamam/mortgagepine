@@ -71,6 +71,7 @@ class Organization(Base):
     name: Mapped[str] = mapped_column(String)
     slug: Mapped[str] = mapped_column(String, unique=True, index=True)
     custom_domain: Mapped[str | None] = mapped_column(String, unique=True, nullable=True)
+    ics_token: Mapped[str] = mapped_column(String, default=_id)  # for the calendar feed URL
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     users: Mapped[list[User]] = relationship(back_populates="organization")
@@ -191,6 +192,27 @@ class LandingPage(Base):
     organization_id: Mapped[str] = mapped_column(
         ForeignKey("organizations.id", ondelete="CASCADE"), index=True
     )
+
+
+class Meeting(Base):
+    """A scheduled appointment with a contact. Times are floating local wall-clock;
+    exported via the iCalendar (ICS) standard — calendar-provider agnostic."""
+
+    __tablename__ = "meetings"
+
+    id: Mapped[str] = mapped_column(String, primary_key=True, default=_id)
+    title: Mapped[str] = mapped_column(String)
+    start_at: Mapped[datetime] = mapped_column(DateTime(timezone=False))
+    end_at: Mapped[datetime] = mapped_column(DateTime(timezone=False))
+    location: Mapped[str | None] = mapped_column(String, nullable=True)
+    notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+    organization_id: Mapped[str] = mapped_column(
+        ForeignKey("organizations.id", ondelete="CASCADE"), index=True
+    )
+    contact_id: Mapped[str] = mapped_column(ForeignKey("contacts.id", ondelete="CASCADE"))
+    owner_id: Mapped[str | None] = mapped_column(ForeignKey("users.id"), nullable=True)
 
 
 class DocumentType(str, enum.Enum):
