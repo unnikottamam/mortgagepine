@@ -47,12 +47,11 @@ export default async function LoginPage({ searchParams }: PageProps<"/app/login"
             <CardDescription>Access your agent workspace</CardDescription>
           </CardHeader>
           <CardContent>
-            {/* Reserved region: shows inline without shifting the form below. */}
-            <div aria-live="polite" className="mb-3 min-h-10">
+            <div aria-live="polite">
               {hasError && (
                 <div
                   role="alert"
-                  className="bg-destructive/10 text-destructive flex items-center gap-2 rounded-md px-3 py-2 text-sm"
+                  className="bg-destructive/10 text-destructive mb-4 flex items-center gap-2 rounded-md px-3 py-2 text-sm"
                 >
                   <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
                   Invalid email or password.

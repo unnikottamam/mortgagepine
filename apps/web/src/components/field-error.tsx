@@ -1,5 +1,4 @@
 import { AlertCircle } from "lucide-react";
-import { cn } from "cn";
 
 /**
  * Inline validation message shown directly under a field (or a form).
@@ -16,10 +15,12 @@ export function FieldError({
   message?: string | null;
   className?: string;
 }) {
+  // Live region stays mounted (0 height when empty) so it announces on change
+  // but adds no vertical gap when there's no error.
   return (
-    <div aria-live="polite" className={cn("min-h-4", className)}>
+    <div aria-live="polite" className={className}>
       {message ? (
-        <p id={id} role="alert" className="text-destructive flex items-center gap-1 text-xs">
+        <p id={id} role="alert" className="text-destructive mt-1 flex items-center gap-1 text-xs">
           <AlertCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
           {message}
         </p>

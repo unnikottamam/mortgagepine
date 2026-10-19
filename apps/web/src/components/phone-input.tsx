@@ -32,6 +32,13 @@ export function PhoneInput({
   const digits = phoneDigits(value);
   const display = digits.length > 0 || focused ? maskPhoneCA(value) : "";
 
+  // Put the caret at the first empty slot (ignore where the click landed), so
+  // typing always continues the number rather than inserting mid-mask.
+  function snapCaret() {
+    const pos = phoneCaretIndex(phoneDigits(value).length);
+    requestAnimationFrame(() => ref.current?.setSelectionRange(pos, pos));
+  }
+
   // Keep the caret just after the last typed digit after each render.
   React.useLayoutEffect(() => {
     if (caret.current != null && ref.current && document.activeElement === ref.current) {
@@ -67,6 +74,8 @@ export function PhoneInput({
         caret.current = phoneCaretIndex(phoneDigits(value).length);
         onFocus?.(e);
       }}
+      onClick={snapCaret}
+      onMouseUp={snapCaret}
       onBlur={(e) => {
         setFocused(false);
         onBlur?.(e);
