@@ -339,6 +339,13 @@ export const api = {
   confirmDocument: (orgId: string, docId: string, extracted: Record<string, unknown>) =>
     apiPatch<Document>(`/v1/orgs/${orgId}/documents/${docId}`, { extracted }),
 
+  getContactIncome: (orgId: string, contactId: string) =>
+    apiGet<{ annual_income: number | null; source: string | null }>(
+      `/v1/orgs/${orgId}/contacts/${contactId}/income`,
+      { annual_income: null, source: null },
+      { auth: true },
+    ),
+
   // --- auth ---
   login: (email: string, password: string) =>
     apiPost<{ access_token: string }>(`/v1/auth/login`, { email, password }),

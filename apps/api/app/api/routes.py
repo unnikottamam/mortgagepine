@@ -27,6 +27,7 @@ from app.schemas import (
     ActivityCreate,
     ActivityOut,
     ContactDetail,
+    ContactIncomeOut,
     ContactRow,
     ContactUpdate,
     DashboardStats,
@@ -46,6 +47,7 @@ from app.schemas import (
     TenantOut,
 )
 from app.services import extraction, storage
+from app.services.income import annual_income_from_documents
 from app.services.qualification import QualificationInput, qualify
 
 router = APIRouter(prefix="/v1")
@@ -565,6 +567,27 @@ def confirm_document(
     db.commit()
     db.refresh(doc)
     return doc
+
+
+@router.get("/orgs/{org_id}/contacts/{contact_id}/income", response_model=ContactIncomeOut)
+def contact_income(
+    org_id: str,
+    contact_id: str,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> ContactIncomeOut:
+    """Annual income derived from the contact's CONFIRMED documents (Phase 6 → 5)."""
+    require_org(user, org_id)
+    contact = db.get(Contact, contact_id)
+    if contact is None or contact.organization_id != org_id:
+        raise HTTPException(status_code=404, detail="contact not found")
+    docs = db.execute(
+        select(Document).where(
+            Document.organization_id == org_id, Document.contact_id == contact_id
+        )
+    ).scalars().all()
+    income, source = annual_income_from_documents(docs)
+    return ContactIncomeOut(annual_income=income, source=source)
 
 
 @router.post("/qualify")

@@ -239,6 +239,11 @@ class DocumentConfirm(BaseModel):
     extracted: dict | None = None  # agent-corrected fields
 
 
+class ContactIncomeOut(BaseModel):
+    annual_income: float | None = None
+    source: str | None = None  # which confirmed document it came from
+
+
 class LoginIn(BaseModel):
     email: str
     password: str

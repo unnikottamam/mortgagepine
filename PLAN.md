@@ -406,8 +406,13 @@ privacy/mortgage compliance advisor **before** building the credit/lender path.
 - ✅ **Agent review/correction UI** on the contact page: nothing is trusted until
   an agent confirms (status PENDING/EXTRACTED → CONFIRMED). PII-minimized prompts
   (no full ID/account numbers); extracted contents never logged.
-- ⏭ Move extraction to the Celery worker (async); feed confirmed figures into the
-  Phase 5 engine; tamper/consistency checks; R2 + encryption + audit trail.
+- ✅ **Closed the loop (Phase 6 → 5):** confirmed documents derive an annual
+  income (T4 > NOA > annualized pay stub; `app/services/income.py`, only
+  CONFIRMED docs) exposed at `/contacts/{id}/income`; the contact page has an
+  **Affordability** card that pre-fills that income and runs the estimator
+  (max mortgage / cash-to-close) for the client. Unit-tested.
+- ⏭ Move extraction to the Celery worker (async); tamper/consistency checks;
+  R2 + encryption + audit trail.
 
 ### Phase 7 — Credit pull + lender submission (regulated, funded)
 - **Prereqs (non-engineering):** bureau agreement/aggregator, lender network

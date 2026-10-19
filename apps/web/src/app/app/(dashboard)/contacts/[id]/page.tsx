@@ -7,9 +7,11 @@ import { getCurrentUser } from "@/lib/session";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import type { QualificationInput, QualificationResult } from "@/lib/api";
 import AddActivity from "./AddActivity";
 import ContactInfo from "./ContactInfo";
 import Documents from "./Documents";
+import ContactAffordability from "./ContactAffordability";
 
 export const dynamic = "force-dynamic";
 
@@ -38,6 +40,7 @@ export default async function ContactDetailPage({ params }: PageProps<"/app/cont
   const contact = await api.getContact(orgId, id);
   if (!contact) notFound();
   const documents = await api.getDocuments(orgId, id);
+  const income = await api.getContactIncome(orgId, id);
 
   const name = [contact.first_name, contact.last_name].filter(Boolean).join(" ");
   const init = [contact.first_name?.[0], contact.last_name?.[0]].filter(Boolean).join("").toUpperCase();
@@ -86,6 +89,13 @@ export default async function ContactDetailPage({ params }: PageProps<"/app/cont
     const res = await api.confirmDocument(u.organizationId, docId, extracted);
     revalidatePath(`/contacts/${id}`);
     return res !== null;
+  }
+
+  async function qualifyForContact(
+    input: QualificationInput,
+  ): Promise<QualificationResult | null> {
+    "use server";
+    return api.qualify(input);
   }
 
   return (
@@ -153,6 +163,19 @@ export default async function ContactDetailPage({ params }: PageProps<"/app/cont
         </CardHeader>
         <CardContent>
           <Documents documents={documents} uploadDoc={uploadDoc} confirmDoc={confirmDoc} />
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Affordability</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <ContactAffordability
+            income={income.annual_income}
+            source={income.source}
+            runQualify={qualifyForContact}
+          />
         </CardContent>
       </Card>
 
