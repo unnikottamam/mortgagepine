@@ -111,6 +111,7 @@ class Lead(Base):
     contact_id: Mapped[str | None] = mapped_column(
         ForeignKey("contacts.id"), nullable=True
     )
+    assignee_id: Mapped[str | None] = mapped_column(ForeignKey("users.id"), nullable=True)
 
 
 class Contact(Base):

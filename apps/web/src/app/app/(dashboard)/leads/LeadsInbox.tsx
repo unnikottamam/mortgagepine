@@ -4,7 +4,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Check, UserPlus } from "lucide-react";
-import type { Lead } from "@/lib/api";
+import type { Lead, OrgUser } from "@/lib/api";
 import { formatPhoneCA } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -41,14 +41,20 @@ function when(iso: string) {
     : d.toLocaleDateString(undefined, { month: "short", day: "numeric" });
 }
 
+const UNASSIGNED = "__unassigned__";
+
 export default function LeadsInbox({
   leads,
+  users,
   setStatus,
   convert,
+  assign,
 }: {
   leads: Lead[];
+  users: OrgUser[];
   setStatus: (leadId: string, status: string) => Promise<boolean>;
   convert: (leadId: string) => Promise<boolean>;
+  assign: (leadId: string, assigneeId: string | null) => Promise<boolean>;
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
@@ -81,6 +87,7 @@ export default function LeadsInbox({
             <TableHead>Name</TableHead>
             <TableHead>Contact</TableHead>
             <TableHead>Source</TableHead>
+            <TableHead>Assigned</TableHead>
             <TableHead>Received</TableHead>
             <TableHead>Status</TableHead>
             <TableHead className="text-right">Action</TableHead>
@@ -109,6 +116,31 @@ export default function LeadsInbox({
                 </TableCell>
                 <TableCell className="text-muted-foreground capitalize">
                   {lead.source ?? "—"}
+                </TableCell>
+                <TableCell>
+                  <Select
+                    value={lead.assignee_id ?? UNASSIGNED}
+                    disabled={busy}
+                    onValueChange={(v) =>
+                      act(
+                        lead.id,
+                        () => assign(lead.id, v === UNASSIGNED ? null : String(v)),
+                        "Lead reassigned",
+                      )
+                    }
+                  >
+                    <SelectTrigger size="sm" className="w-36">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value={UNASSIGNED}>Unassigned</SelectItem>
+                      {users.map((u) => (
+                        <SelectItem key={u.id} value={u.id}>
+                          {u.name ?? u.email}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
                 </TableCell>
                 <TableCell className="text-muted-foreground">{when(lead.created_at)}</TableCell>
                 <TableCell>

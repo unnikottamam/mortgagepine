@@ -44,6 +44,7 @@ from app.schemas import (
     EmailSend,
     EnrollmentOut,
     EnrollRequest,
+    LeadAssign,
     LeadConvertOut,
     LeadCreate,
     LeadOut,
@@ -59,10 +60,11 @@ from app.schemas import (
     TemplateCreate,
     TemplateOut,
     TenantOut,
+    UserOut,
 )
 from app.services import email as email_service
+from app.services import routing, storage, templating
 from app.services import sequences as sequences_service
-from app.services import storage, templating
 from app.services.income import annual_income_from_documents
 from app.services.qualification import QualificationInput, qualify
 from app.workers.tasks import extract_document, notify_new_lead
@@ -128,6 +130,7 @@ def create_lead(org_id: str, payload: LeadCreate, db: Session = Depends(get_db))
         phone=payload.phone,
         message=payload.message,
         source=payload.source,
+        assignee_id=routing.pick_assignee(db, org_id),  # auto-route to an agent
     )
     db.add(lead)
     db.commit()
@@ -139,13 +142,30 @@ def create_lead(org_id: str, payload: LeadCreate, db: Session = Depends(get_db))
     return lead
 
 
+def _lead_row(db: Session, lead: Lead) -> LeadRow:
+    assignee = db.get(User, lead.assignee_id) if lead.assignee_id else None
+    return LeadRow(
+        id=lead.id,
+        name=lead.name,
+        email=lead.email,
+        phone=lead.phone,
+        source=lead.source,
+        message=lead.message,
+        status=lead.status.value,
+        contact_id=lead.contact_id,
+        assignee_id=lead.assignee_id,
+        assignee_name=(assignee.name or assignee.email) if assignee else None,
+        created_at=lead.created_at,
+    )
+
+
 @router.get("/orgs/{org_id}/leads", response_model=list[LeadRow])
 def list_leads(
     org_id: str,
     status: str | None = None,
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
-) -> list[Lead]:
+) -> list[LeadRow]:
     require_org(user, org_id)
     stmt = select(Lead).where(Lead.organization_id == org_id)
     if status:
@@ -154,7 +174,7 @@ def list_leads(
         except ValueError as err:
             raise HTTPException(status_code=422, detail="invalid status") from err
     stmt = stmt.order_by(Lead.created_at.desc())
-    return list(db.execute(stmt).scalars().all())
+    return [_lead_row(db, lead) for lead in db.execute(stmt).scalars().all()]
 
 
 @router.patch("/orgs/{org_id}/leads/{lead_id}", response_model=LeadRow)
@@ -164,7 +184,7 @@ def update_lead_status(
     payload: LeadStatusUpdate,
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
-) -> Lead:
+) -> LeadRow:
     require_org(user, org_id)
     try:
         new_status = LeadStatus(payload.status)
@@ -177,7 +197,43 @@ def update_lead_status(
     lead.status = new_status
     db.commit()
     db.refresh(lead)
-    return lead
+    return _lead_row(db, lead)
+
+
+@router.patch("/orgs/{org_id}/leads/{lead_id}/assign", response_model=LeadRow)
+def assign_lead(
+    org_id: str,
+    lead_id: str,
+    payload: LeadAssign,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> LeadRow:
+    require_org(user, org_id)
+    lead = db.get(Lead, lead_id)
+    if lead is None or lead.organization_id != org_id:
+        raise HTTPException(status_code=404, detail="lead not found")
+    if payload.assignee_id:
+        agent = db.get(User, payload.assignee_id)
+        if agent is None or agent.organization_id != org_id:
+            raise HTTPException(status_code=422, detail="invalid assignee")
+    lead.assignee_id = payload.assignee_id
+    db.commit()
+    db.refresh(lead)
+    return _lead_row(db, lead)
+
+
+@router.get("/orgs/{org_id}/users", response_model=list[UserOut])
+def list_users(
+    org_id: str,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> list[User]:
+    require_org(user, org_id)
+    return list(
+        db.execute(
+            select(User).where(User.organization_id == org_id).order_by(User.name)
+        ).scalars().all()
+    )
 
 
 @router.post("/orgs/{org_id}/leads/{lead_id}/convert", response_model=LeadConvertOut)
@@ -202,7 +258,7 @@ def convert_lead(
         email=lead.email,
         phone=lead.phone,
         organization_id=org_id,
-        owner_id=user.id,
+        owner_id=lead.assignee_id or user.id,  # carry the routed agent onto the contact
     )
     db.add(contact)
     db.flush()

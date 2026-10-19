@@ -377,7 +377,11 @@ privacy/mortgage compliance advisor **before** building the credit/lender path.
   (create/edit/delete, merge-field hints) and **sequences** (name, trigger
   manual/stage, stage picker, active, steps editor = template + delay). Backend
   CRUD: template update/delete, sequence create/detail/update(replace steps)/delete.
-- ⏭ Calendar + booking (Google Calendar); lead routing.
+- ✅ **Lead routing**: new leads auto-assign to the least-loaded agent
+  (`services/routing.py`); the assignee carries onto the converted contact's
+  owner; agents reassign from an **Assigned** column in the inbox; org users
+  endpoint. `Lead.assignee_id` + migration.
+- ⏭ Calendar + booking (Google Calendar — needs the broker's Google OAuth).
 
 ### Phase 3 — Website & documents
 - Per-agent landing pages (editable), calculator/affordability widgets, SEO.

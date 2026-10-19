@@ -84,7 +84,16 @@ export type Lead = {
   message: string | null;
   status: string;
   contact_id: string | null;
+  assignee_id: string | null;
+  assignee_name: string | null;
   created_at: string;
+};
+
+export type OrgUser = {
+  id: string;
+  name: string | null;
+  email: string;
+  role: string;
 };
 
 export type ContactRow = {
@@ -312,6 +321,12 @@ export const api = {
 
   updateLeadStatus: (orgId: string, leadId: string, status: string) =>
     apiPatch<Lead>(`/v1/orgs/${orgId}/leads/${leadId}`, { status }),
+
+  assignLead: (orgId: string, leadId: string, assigneeId: string | null) =>
+    apiPatch<Lead>(`/v1/orgs/${orgId}/leads/${leadId}/assign`, { assignee_id: assigneeId }),
+
+  getUsers: (orgId: string) =>
+    apiGet<OrgUser[]>(`/v1/orgs/${orgId}/users`, [], { auth: true }),
 
   convertLead: (orgId: string, leadId: string) =>
     apiPostAuth<{ contact_id: string }>(`/v1/orgs/${orgId}/leads/${leadId}/convert`, {}),

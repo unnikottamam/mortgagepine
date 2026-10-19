@@ -21,7 +21,10 @@ export default async function LeadsPage({ searchParams }: PageProps<"/app/leads"
   const orgId = user?.organizationId ?? "";
   const sp = await searchParams;
   const status = typeof sp?.status === "string" ? sp.status : "";
-  const leads = await api.getLeads(orgId, status || undefined);
+  const [leads, users] = await Promise.all([
+    api.getLeads(orgId, status || undefined),
+    api.getUsers(orgId),
+  ]);
 
   async function setStatus(leadId: string, next: string): Promise<boolean> {
     "use server";
@@ -37,6 +40,15 @@ export default async function LeadsPage({ searchParams }: PageProps<"/app/leads"
     const u = await getCurrentUser();
     if (!u) return false;
     const res = await api.convertLead(u.organizationId, leadId);
+    revalidatePath("/leads");
+    return res !== null;
+  }
+
+  async function assign(leadId: string, assigneeId: string | null): Promise<boolean> {
+    "use server";
+    const u = await getCurrentUser();
+    if (!u) return false;
+    const res = await api.assignLead(u.organizationId, leadId, assigneeId);
     revalidatePath("/leads");
     return res !== null;
   }
@@ -70,7 +82,13 @@ export default async function LeadsPage({ searchParams }: PageProps<"/app/leads"
         })}
       </div>
 
-      <LeadsInbox leads={leads} setStatus={setStatus} convert={convert} />
+      <LeadsInbox
+        leads={leads}
+        users={users}
+        setStatus={setStatus}
+        convert={convert}
+        assign={assign}
+      />
     </div>
   );
 }

@@ -85,8 +85,6 @@ class LeadOut(BaseModel):
 
 
 class LeadRow(BaseModel):
-    model_config = ConfigDict(from_attributes=True)
-
     id: str
     name: str | None = None
     email: str | None = None
@@ -95,7 +93,22 @@ class LeadRow(BaseModel):
     message: str | None = None
     status: str
     contact_id: str | None = None
+    assignee_id: str | None = None
+    assignee_name: str | None = None
     created_at: datetime
+
+
+class LeadAssign(BaseModel):
+    assignee_id: str | None = None
+
+
+class UserOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    name: str | None = None
+    email: str
+    role: str
 
 
 class LeadStatusUpdate(BaseModel):
