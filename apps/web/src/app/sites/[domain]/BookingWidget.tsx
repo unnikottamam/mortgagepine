@@ -8,7 +8,9 @@ import { isValidEmail, isValidPhoneCA } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { PhoneInput } from "@/components/phone-input";
+import { FieldError } from "@/components/field-error";
 
 export default function BookingWidget({
   orgName,
@@ -29,8 +31,14 @@ export default function BookingWidget({
   const [loading, setLoading] = useState(true);
   const [picked, setPicked] = useState<string | null>(null);
   const [form, setForm] = useState({ name: "", email: "", phone: "" });
+  const [errors, setErrors] = useState<{ name?: string; email?: string; phone?: string }>({});
   const [sent, setSent] = useState(false);
   const [pending, start] = useTransition();
+
+  function set<K extends keyof typeof form>(k: K, v: string) {
+    setForm((f) => ({ ...f, [k]: v }));
+    setErrors((e) => ({ ...e, [k]: undefined }));
+  }
 
   useEffect(() => {
     loadSlots()
@@ -43,14 +51,14 @@ export default function BookingWidget({
 
   function submit() {
     if (!picked) return;
-    if (!form.name.trim() || !isValidEmail(form.email)) {
-      toast.error("Add your name and a valid email.");
-      return;
-    }
-    if (form.phone.trim() && !isValidPhoneCA(form.phone)) {
-      toast.error("Enter a valid phone, or leave it blank.");
-      return;
-    }
+    const e: { name?: string; email?: string; phone?: string } = {};
+    if (!form.name.trim()) e.name = "Please enter your name.";
+    if (!form.email.trim()) e.email = "Please enter your email.";
+    else if (!isValidEmail(form.email)) e.email = "Enter a valid email address.";
+    if (form.phone.trim() && !isValidPhoneCA(form.phone))
+      e.phone = "Enter a valid phone, or leave it blank.";
+    setErrors(e);
+    if (Object.keys(e).length > 0) return;
     start(async () => {
       const ok = await book({
         name: form.name.trim(),
@@ -127,9 +135,42 @@ export default function BookingWidget({
               Selected: {fmtInTz(picked, tz, { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}
             </p>
             <div className="grid gap-2 sm:grid-cols-3">
-              <Input placeholder="Your name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
-              <Input type="email" placeholder="Email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
-              <PhoneInput value={form.phone} onChange={(v) => setForm({ ...form, phone: v })} />
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="bk-name">Your name</Label>
+                <Input
+                  id="bk-name"
+                  placeholder="Jane Doe"
+                  value={form.name}
+                  onChange={(e) => set("name", e.target.value)}
+                  aria-invalid={!!errors.name}
+                  aria-describedby={errors.name ? "bk-name-err" : undefined}
+                />
+                <FieldError id="bk-name-err" message={errors.name} />
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="bk-email">Email</Label>
+                <Input
+                  id="bk-email"
+                  type="email"
+                  placeholder="you@example.com"
+                  value={form.email}
+                  onChange={(e) => set("email", e.target.value)}
+                  aria-invalid={!!errors.email}
+                  aria-describedby={errors.email ? "bk-email-err" : undefined}
+                />
+                <FieldError id="bk-email-err" message={errors.email} />
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="bk-phone">Phone (optional)</Label>
+                <PhoneInput
+                  id="bk-phone"
+                  value={form.phone}
+                  onChange={(v) => set("phone", v)}
+                  aria-invalid={!!errors.phone}
+                  aria-describedby={errors.phone ? "bk-phone-err" : undefined}
+                />
+                <FieldError id="bk-phone-err" message={errors.phone} />
+              </div>
             </div>
             <Button type="button" className="w-fit" onClick={submit} disabled={pending}>
               Confirm booking

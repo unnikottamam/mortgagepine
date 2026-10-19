@@ -19,6 +19,24 @@ export function formatPhoneCA(value: string): string {
   return `+1 (${d.slice(0, 3)}) ${d.slice(3, 6)}-${d.slice(6)}`;
 }
 
+/** Full masked template with typed digits + "_" placeholders, e.g.
+ * "+1 (613) ___-____". Used by the phone field so the shape is always visible. */
+export function maskPhoneCA(value: string): string {
+  const d = phoneDigits(value);
+  const slot = (i: number) => d[i] ?? "_";
+  const area = `${slot(0)}${slot(1)}${slot(2)}`;
+  const pre = `${slot(3)}${slot(4)}${slot(5)}`;
+  const line = `${slot(6)}${slot(7)}${slot(8)}${slot(9)}`;
+  return `+1 (${area}) ${pre}-${line}`;
+}
+
+/** Caret index (within the masked string) just after the nth digit. */
+export function phoneCaretIndex(n: number): number {
+  const slots = [4, 5, 6, 9, 10, 11, 13, 14, 15, 16]; // digit positions in the mask
+  if (n <= 0) return 4; // ready for the first area-code digit, after "("
+  return slots[Math.min(n, 10) - 1] + 1;
+}
+
 export function isValidPhoneCA(value: string): boolean {
   return phoneDigits(value).length === 10;
 }

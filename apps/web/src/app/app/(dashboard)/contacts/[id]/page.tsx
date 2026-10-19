@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { ArrowLeft } from "lucide-react";
 import { api } from "@/lib/api";
+import { dealStageLabel, activityTypeLabel } from "@/lib/labels";
 import { getCurrentUser } from "@/lib/session";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
@@ -198,7 +199,7 @@ export default async function ContactDetailPage({ params }: PageProps<"/app/cont
                   className="flex items-center justify-between rounded-lg border px-3 py-2 text-sm"
                 >
                   <span className="flex items-center gap-2">
-                    <Badge variant="secondary">{d.stage}</Badge>
+                    <Badge variant="secondary">{dealStageLabel(d.stage)}</Badge>
                     <span className="text-muted-foreground">{d.product ?? "—"}</span>
                   </span>
                   <span className="font-medium">
@@ -288,7 +289,7 @@ export default async function ContactDetailPage({ params }: PageProps<"/app/cont
                 <li key={a.id} className="relative">
                   <span className="bg-primary ring-background absolute -left-[26px] top-1 h-2.5 w-2.5 rounded-full ring-4" />
                   <div className="flex items-center gap-2">
-                    <Badge variant="outline">{a.type}</Badge>
+                    <Badge variant="outline">{activityTypeLabel(a.type)}</Badge>
                     <span className="text-muted-foreground text-xs">{when(a.created_at)}</span>
                   </div>
                   <p className="mt-1.5 text-sm whitespace-pre-wrap">{a.body}</p>

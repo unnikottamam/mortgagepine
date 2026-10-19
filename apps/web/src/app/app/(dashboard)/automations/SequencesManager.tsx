@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Plus, Pencil, Trash2, X } from "lucide-react";
 import type { EmailTemplate, SequenceSavePayload, SequenceSummary } from "@/lib/api";
+import { dealStageLabel } from "@/lib/labels";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -153,7 +154,7 @@ export default function SequencesManager({
                   >
                     <SelectTrigger><SelectValue placeholder="Pick a stage" /></SelectTrigger>
                     <SelectContent>
-                      {STAGES.map((s) => <SelectItem key={s} value={s}>{s}</SelectItem>)}
+                      {STAGES.map((s) => <SelectItem key={s} value={s}>{dealStageLabel(s)}</SelectItem>)}
                     </SelectContent>
                   </Select>
                 </div>
@@ -226,7 +227,7 @@ export default function SequencesManager({
               <div className="flex min-w-0 items-center gap-2">
                 <span className="truncate text-sm font-medium">{s.name}</span>
                 <Badge variant="secondary" className="text-[10px]">
-                  {s.trigger === "DEAL_STAGE" ? `stage: ${s.trigger_stage}` : "manual"}
+                  {s.trigger === "DEAL_STAGE" ? `stage: ${dealStageLabel(s.trigger_stage ?? "")}` : "manual"}
                 </Badge>
                 <span className="text-muted-foreground text-xs">{s.step_count} steps</span>
                 {!s.active && <Badge variant="outline" className="text-[10px]">paused</Badge>}

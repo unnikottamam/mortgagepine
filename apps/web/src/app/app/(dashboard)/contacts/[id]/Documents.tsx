@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Upload, FileText, Check, Download } from "lucide-react";
 import type { Document } from "@/lib/api";
+import { docTypeLabel, humanize } from "@/lib/labels";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -159,11 +160,11 @@ function DocRow({
           <FileText className="text-muted-foreground h-4 w-4 shrink-0" />
           <span className="truncate text-sm">{doc.filename}</span>
           <Badge variant="outline" className="shrink-0 text-[10px]">
-            {doc.doc_type}
+            {docTypeLabel(doc.doc_type)}
           </Badge>
         </div>
         <div className="flex shrink-0 items-center gap-2">
-          <Badge variant={STATUS_VARIANT[doc.status] ?? "secondary"}>{doc.status}</Badge>
+          <Badge variant={STATUS_VARIANT[doc.status] ?? "secondary"}>{humanize(doc.status)}</Badge>
           <Button
             variant="ghost"
             size="icon-sm"

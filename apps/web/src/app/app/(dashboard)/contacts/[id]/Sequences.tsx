@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Workflow, Plus } from "lucide-react";
 import type { Enrollment, SequenceSummary } from "@/lib/api";
+import { enrollmentStatusLabel } from "@/lib/labels";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -67,7 +68,7 @@ export default function Sequences({
                   {e.step_count}
                 </span>
               </span>
-              <Badge variant={STATUS_VARIANT[e.status] ?? "secondary"}>{e.status}</Badge>
+              <Badge variant={STATUS_VARIANT[e.status] ?? "secondary"}>{enrollmentStatusLabel(e.status)}</Badge>
             </li>
           ))}
         </ul>

@@ -9,6 +9,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { PhoneInput } from "@/components/phone-input";
+import { FieldError } from "@/components/field-error";
 import { isValidEmail, isValidPhoneCA } from "@/lib/format";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -60,7 +61,13 @@ export default function PublicEstimator({
   const [toronto, setToronto] = useState(false);
   const [result, setResult] = useState<QualificationResult | null>(null);
   const [lead, setLead] = useState({ name: "", email: "", phone: "" });
+  const [leadErrors, setLeadErrors] = useState<{ name?: string; email?: string; phone?: string }>({});
   const [sent, setSent] = useState(false);
+
+  function setLeadField(k: "name" | "email" | "phone", v: string) {
+    setLead((l) => ({ ...l, [k]: v }));
+    setLeadErrors((e) => ({ ...e, [k]: undefined }));
+  }
   const [pending, start] = useTransition();
 
   const num = (v: string) => (v.trim() === "" ? 0 : Number(v));
@@ -91,18 +98,16 @@ export default function PublicEstimator({
   }
 
   function submitLead() {
-    if (!lead.name.trim() || (!lead.email.trim() && !lead.phone.trim())) {
-      toast.error("Add your name and an email or phone.");
-      return;
-    }
-    if (lead.email.trim() && !isValidEmail(lead.email)) {
-      toast.error("Enter a valid email address.");
-      return;
-    }
-    if (lead.phone.trim() && !isValidPhoneCA(lead.phone)) {
-      toast.error("Enter a valid 10-digit phone number.");
-      return;
-    }
+    const e: { name?: string; email?: string; phone?: string } = {};
+    if (!lead.name.trim()) e.name = "Please enter your name.";
+    if (!lead.email.trim() && !lead.phone.trim())
+      e.email = "Add an email or a phone number so we can reach you.";
+    else if (lead.email.trim() && !isValidEmail(lead.email))
+      e.email = "Enter a valid email address.";
+    if (lead.phone.trim() && !isValidPhoneCA(lead.phone))
+      e.phone = "Enter a valid 10-digit phone number.";
+    setLeadErrors(e);
+    if (Object.keys(e).length > 0) return;
     const summary = result
       ? `Estimator: income ${money.format(num(form.income))}, down ${money.format(
           num(form.down),
@@ -211,22 +216,40 @@ export default function PublicEstimator({
               <div className="border-primary/20 flex flex-col gap-2 border-t pt-3">
                 <p className="text-sm font-medium">Get a personalized quote</p>
                 <div className="grid gap-2 sm:grid-cols-3">
-                  <Input
-                    placeholder="Your name"
-                    value={lead.name}
-                    onChange={(e) => setLead((l) => ({ ...l, name: e.target.value }))}
-                  />
-                  <Input
-                    type="email"
-                    placeholder="Email"
-                    value={lead.email}
-                    onChange={(e) => setLead((l) => ({ ...l, email: e.target.value }))}
-                  />
-                  <PhoneInput
-                    placeholder="Phone"
-                    value={lead.phone}
-                    onChange={(v) => setLead((l) => ({ ...l, phone: v }))}
-                  />
+                  <div className="flex flex-col gap-1.5">
+                    <Input
+                      aria-label="Your name"
+                      placeholder="Your name"
+                      value={lead.name}
+                      onChange={(e) => setLeadField("name", e.target.value)}
+                      aria-invalid={!!leadErrors.name}
+                      aria-describedby={leadErrors.name ? "est-name-err" : undefined}
+                    />
+                    <FieldError id="est-name-err" message={leadErrors.name} />
+                  </div>
+                  <div className="flex flex-col gap-1.5">
+                    <Input
+                      aria-label="Email"
+                      type="email"
+                      placeholder="Email"
+                      value={lead.email}
+                      onChange={(e) => setLeadField("email", e.target.value)}
+                      aria-invalid={!!leadErrors.email}
+                      aria-describedby={leadErrors.email ? "est-email-err" : undefined}
+                    />
+                    <FieldError id="est-email-err" message={leadErrors.email} />
+                  </div>
+                  <div className="flex flex-col gap-1.5">
+                    <PhoneInput
+                      aria-label="Phone"
+                      placeholder="Phone"
+                      value={lead.phone}
+                      onChange={(v) => setLeadField("phone", v)}
+                      aria-invalid={!!leadErrors.phone}
+                      aria-describedby={leadErrors.phone ? "est-phone-err" : undefined}
+                    />
+                    <FieldError id="est-phone-err" message={leadErrors.phone} />
+                  </div>
                 </div>
                 <Button onClick={submitLead} disabled={pending} className="w-full sm:w-fit">
                   Request my quote <ArrowRight className="h-4 w-4" />

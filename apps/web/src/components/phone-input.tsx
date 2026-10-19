@@ -2,15 +2,18 @@
 
 import * as React from "react";
 import { Input } from "@/components/ui/input";
-import { formatPhoneCA, phoneDigits } from "@/lib/format";
+import { maskPhoneCA, phoneCaretIndex, phoneDigits } from "@/lib/format";
 
 /**
- * Controlled phone field that live-formats to +1 (XXX) XXX-XXXX.
+ * Controlled phone field with a live mask: shows "+1 (613) ___-____" as you
+ * type, filling placeholders left to right.
  *
- * - Shows the "+1 (" prefix as soon as the field is focused.
- * - Backspace over a separator deletes a digit (not just the separator), so the
- *   field never gets "stuck".
- * - Stores/emits the canonical formatted string; empty when no digits.
+ * - The caret is kept just after the last entered digit, so typing fills the
+ *   next slot and backspace always removes a digit (never gets "stuck").
+ * - Empty & unfocused shows nothing (optional fields stay blank); focusing an
+ *   empty field reveals the full "+1 (___) ___-____" template.
+ * - Stores/emits the masked string; `phoneDigits()` / server normalization
+ *   strip the placeholders and formatting.
  */
 export function PhoneInput({
   value,
@@ -22,24 +25,37 @@ export function PhoneInput({
   value: string;
   onChange: (value: string) => void;
 } & Omit<React.ComponentProps<typeof Input>, "value" | "onChange" | "type">) {
+  const ref = React.useRef<HTMLInputElement>(null);
   const [focused, setFocused] = React.useState(false);
+  const caret = React.useRef<number | null>(null);
 
-  // While focused, always show at least the prefix so the format is obvious.
-  const display = value || (focused ? "+1 (" : "");
+  const digits = phoneDigits(value);
+  const display = digits.length > 0 || focused ? maskPhoneCA(value) : "";
+
+  // Keep the caret just after the last typed digit after each render.
+  React.useLayoutEffect(() => {
+    if (caret.current != null && ref.current && document.activeElement === ref.current) {
+      const pos = caret.current;
+      ref.current.setSelectionRange(pos, pos);
+      caret.current = null;
+    }
+  });
 
   function handleChange(e: React.ChangeEvent<HTMLInputElement>) {
     const inputType = (e.nativeEvent as InputEvent).inputType ?? "";
     const deleting = inputType.startsWith("delete");
-    let digits = phoneDigits(e.target.value);
-    // Deleting a separator leaves the digit count unchanged → drop a digit too.
-    if (deleting && digits.length === phoneDigits(value).length && digits.length > 0) {
-      digits = digits.slice(0, -1);
+    let next = phoneDigits(e.target.value);
+    // Deleting a separator/placeholder leaves digit count unchanged → drop one.
+    if (deleting && next.length === digits.length && next.length > 0) {
+      next = next.slice(0, -1);
     }
-    onChange(formatPhoneCA(digits));
+    caret.current = phoneCaretIndex(next.length);
+    onChange(next.length > 0 ? maskPhoneCA(next) : "");
   }
 
   return (
     <Input
+      ref={ref}
       type="tel"
       inputMode="tel"
       autoComplete="tel"
@@ -48,12 +64,11 @@ export function PhoneInput({
       onChange={handleChange}
       onFocus={(e) => {
         setFocused(true);
+        caret.current = phoneCaretIndex(phoneDigits(value).length);
         onFocus?.(e);
       }}
       onBlur={(e) => {
         setFocused(false);
-        // Drop a lone prefix on blur so empty optional fields stay empty.
-        if (phoneDigits(value).length === 0 && value) onChange("");
         onBlur?.(e);
       }}
       {...props}
