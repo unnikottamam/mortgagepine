@@ -363,8 +363,12 @@ privacy/mortgage compliance advisor **before** building the credit/lender path.
 - ✅ **Agent → contact email**, sent via the adapter and **logged as an EMAIL
   activity** on the contact timeline (`POST /contacts/{id}/email`; "Email {name}"
   card on the contact page).
-- ⏭ Email templates; drip sequences / stage-triggered automations; Calendar +
-  booking (Google Calendar); lead routing.
+- ✅ **Email templates** with `{{merge_field}}` rendering (first_name, last_name,
+  full_name, email, broker, agent). Template list/create endpoints + seeded
+  defaults; the contact email form has a **template picker**; the server renders
+  merge fields at send time (`services/templating.py`).
+- ⏭ Drip sequences / stage-triggered automations; template management UI;
+  Calendar + booking (Google Calendar); lead routing.
 
 ### Phase 3 — Website & documents
 - Per-agent landing pages (editable), calculator/affordability widgets, SEO.

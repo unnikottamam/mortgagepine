@@ -236,5 +236,21 @@ class Document(Base):
     confirmed_by: Mapped[str | None] = mapped_column(ForeignKey("users.id"), nullable=True)
 
 
+class EmailTemplate(Base):
+    """Reusable email template with {{merge_field}} placeholders (Phase 2)."""
+
+    __tablename__ = "email_templates"
+
+    id: Mapped[str] = mapped_column(String, primary_key=True, default=_id)
+    name: Mapped[str] = mapped_column(String)
+    subject: Mapped[str] = mapped_column(String)
+    body: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+    organization_id: Mapped[str] = mapped_column(
+        ForeignKey("organizations.id", ondelete="CASCADE"), index=True
+    )
+
+
 # NOTE: credit/lender models (CreditCheck, QualificationResult, LenderSubmission,
 # Consent) arrive in Phase 7. See PLAN.md §6 and §11.

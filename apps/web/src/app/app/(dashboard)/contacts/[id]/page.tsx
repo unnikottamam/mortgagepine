@@ -42,6 +42,7 @@ export default async function ContactDetailPage({ params }: PageProps<"/app/cont
   if (!contact) notFound();
   const documents = await api.getDocuments(orgId, id);
   const income = await api.getContactIncome(orgId, id);
+  const templates = await api.getTemplates(orgId);
 
   const name = [contact.first_name, contact.last_name].filter(Boolean).join(" ");
   const init = [contact.first_name?.[0], contact.last_name?.[0]].filter(Boolean).join("").toUpperCase();
@@ -194,7 +195,7 @@ export default async function ContactDetailPage({ params }: PageProps<"/app/cont
           <CardTitle className="text-base">Email {contact.first_name}</CardTitle>
         </CardHeader>
         <CardContent>
-          <SendEmail contactEmail={contact.email} send={sendEmail} />
+          <SendEmail contactEmail={contact.email} templates={templates} send={sendEmail} />
         </CardContent>
       </Card>
 

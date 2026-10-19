@@ -4,15 +4,25 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Send } from "lucide-react";
+import type { EmailTemplate } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 
 export default function SendEmail({
   contactEmail,
+  templates,
   send,
 }: {
   contactEmail: string | null;
+  templates: EmailTemplate[];
   send: (subject: string, body: string) => Promise<boolean>;
 }) {
   const router = useRouter();
@@ -46,9 +56,33 @@ export default function SendEmail({
     });
   }
 
+  function applyTemplate(id: string) {
+    const tpl = templates.find((t) => t.id === id);
+    if (tpl) {
+      setSubject(tpl.subject);
+      setBody(tpl.body);
+    }
+  }
+
   return (
     <div className="flex flex-col gap-2">
-      <p className="text-muted-foreground text-xs">To: {contactEmail}</p>
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-muted-foreground text-xs">To: {contactEmail}</p>
+        {templates.length > 0 && (
+          <Select onValueChange={(v) => v && applyTemplate(String(v))}>
+            <SelectTrigger size="sm" className="w-48">
+              <SelectValue placeholder="Use a template" />
+            </SelectTrigger>
+            <SelectContent>
+              {templates.map((t) => (
+                <SelectItem key={t.id} value={t.id}>
+                  {t.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        )}
+      </div>
       <Input
         placeholder="Subject"
         value={subject}

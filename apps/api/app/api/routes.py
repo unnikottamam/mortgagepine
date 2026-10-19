@@ -17,6 +17,7 @@ from app.models import (
     Document,
     DocumentStatus,
     DocumentType,
+    EmailTemplate,
     Lead,
     LeadStatus,
     Organization,
@@ -45,10 +46,12 @@ from app.schemas import (
     TaskCreate,
     TaskRow,
     TaskUpdate,
+    TemplateCreate,
+    TemplateOut,
     TenantOut,
 )
 from app.services import email as email_service
-from app.services import storage
+from app.services import storage, templating
 from app.services.income import annual_income_from_documents
 from app.services.qualification import QualificationInput, qualify
 from app.workers.tasks import extract_document, notify_new_lead
@@ -372,16 +375,28 @@ def send_contact_email(
     if not contact.email:
         raise HTTPException(status_code=422, detail="contact has no email address")
 
-    paragraphs = [p for p in payload.body.split("\n\n") if p.strip()]
+    org = db.get(Organization, org_id)
+    ctx = {
+        "first_name": contact.first_name or "",
+        "last_name": contact.last_name or "",
+        "full_name": " ".join(filter(None, [contact.first_name, contact.last_name])),
+        "email": contact.email or "",
+        "broker": org.name if org else "",
+        "agent": user.name or user.email,
+    }
+    subject = templating.render(payload.subject, ctx)
+    body = templating.render(payload.body, ctx)
+
+    paragraphs = [p for p in body.split("\n\n") if p.strip()]
     html_body = "".join(f"<p>{html_lib.escape(p).replace(chr(10), '<br>')}</p>" for p in paragraphs)
-    if not email_service.send_email(contact.email, payload.subject, html_body):
+    if not email_service.send_email(contact.email, subject, html_body):
         raise HTTPException(status_code=502, detail="email send failed")
 
     activity = Activity(
         organization_id=org_id,
         contact_id=contact_id,
         type=ActivityType.EMAIL,
-        body=f"Sent email: {payload.subject}",
+        body=f"Sent email: {subject}",
     )
     db.add(activity)
     db.commit()
@@ -617,6 +632,41 @@ def confirm_document(
     db.commit()
     db.refresh(doc)
     return doc
+
+
+@router.get("/orgs/{org_id}/templates", response_model=list[TemplateOut])
+def list_templates(
+    org_id: str,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> list[EmailTemplate]:
+    require_org(user, org_id)
+    rows = db.execute(
+        select(EmailTemplate)
+        .where(EmailTemplate.organization_id == org_id)
+        .order_by(EmailTemplate.name)
+    ).scalars().all()
+    return list(rows)
+
+
+@router.post("/orgs/{org_id}/templates", response_model=TemplateOut, status_code=201)
+def create_template(
+    org_id: str,
+    payload: TemplateCreate,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> EmailTemplate:
+    require_org(user, org_id)
+    tpl = EmailTemplate(
+        organization_id=org_id,
+        name=payload.name,
+        subject=payload.subject,
+        body=payload.body,
+    )
+    db.add(tpl)
+    db.commit()
+    db.refresh(tpl)
+    return tpl
 
 
 @router.get("/orgs/{org_id}/contacts/{contact_id}/income", response_model=ContactIncomeOut)

@@ -6,7 +6,17 @@ from datetime import UTC, datetime, timedelta
 
 from app.core.security import hash_password
 from app.db.base import SessionLocal
-from app.models import Contact, Deal, DealStage, Lead, Organization, Role, Task, User
+from app.models import (
+    Contact,
+    Deal,
+    DealStage,
+    EmailTemplate,
+    Lead,
+    Organization,
+    Role,
+    Task,
+    User,
+)
 
 
 def main() -> None:
@@ -107,6 +117,28 @@ def main() -> None:
                 title="Collect pay stubs and T4",
                 due_at=datetime.now(UTC) - timedelta(days=1),  # overdue demo
                 assignee_id="dev-user",
+            )
+        )
+        db.add(
+            EmailTemplate(
+                id="tpl-welcome",
+                organization_id="dev-org",
+                name="Welcome / intro",
+                subject="Welcome from {{broker}}",
+                body="Hi {{first_name}},\n\nThanks for reaching out to {{broker}}. "
+                "I'm {{agent}} and I'll be helping with your mortgage. "
+                "When's a good time for a quick call?\n\n{{agent}}",
+            )
+        )
+        db.add(
+            EmailTemplate(
+                id="tpl-docs",
+                organization_id="dev-org",
+                name="Missing documents reminder",
+                subject="A few documents to move forward",
+                body="Hi {{first_name}},\n\nTo keep your application moving, could you send "
+                "your two most recent pay stubs and last year's T4? "
+                "You can reply to this email.\n\nThanks,\n{{agent}}",
             )
         )
         db.commit()

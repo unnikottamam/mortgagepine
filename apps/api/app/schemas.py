@@ -257,6 +257,29 @@ class EmailSend(BaseModel):
         return v
 
 
+class TemplateOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    name: str
+    subject: str
+    body: str
+
+
+class TemplateCreate(BaseModel):
+    name: str
+    subject: str
+    body: str
+
+    @field_validator("name", "subject", "body")
+    @classmethod
+    def _required(cls, v: str) -> str:
+        v = (v or "").strip()
+        if not v:
+            raise ValueError("this field is required")
+        return v
+
+
 class LoginIn(BaseModel):
     email: str
     password: str

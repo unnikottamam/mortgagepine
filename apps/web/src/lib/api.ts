@@ -109,6 +109,13 @@ export type ContactDetail = ContactRow & {
   activities: Activity[];
 };
 
+export type EmailTemplate = {
+  id: string;
+  name: string;
+  subject: string;
+  body: string;
+};
+
 export type Document = {
   id: string;
   doc_type: string;
@@ -287,6 +294,9 @@ export const api = {
       subject,
       body,
     }),
+
+  getTemplates: (orgId: string) =>
+    apiGet<EmailTemplate[]>(`/v1/orgs/${orgId}/templates`, [], { auth: true }),
 
   updateContact: (
     orgId: string,
