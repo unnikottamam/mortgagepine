@@ -305,6 +305,38 @@ class MeetingUpdate(BaseModel):
 
 class CalendarFeed(BaseModel):
     url: str
+    timezone: str
+
+
+class BookingSlots(BaseModel):
+    timezone: str
+    slots: list[datetime] = []
+
+
+class BookingRequest(BaseModel):
+    name: str
+    email: str
+    phone: str | None = None
+    start_at: datetime
+    title: str | None = None
+
+    @field_validator("name")
+    @classmethod
+    def _name(cls, v: str) -> str:
+        v = (v or "").strip()
+        if not v:
+            raise ValueError("name is required")
+        return v
+
+    @field_validator("email")
+    @classmethod
+    def _email(cls, v: str) -> str:
+        return validate_email(v)
+
+
+class BookingOut(BaseModel):
+    meeting_id: str
+    start_at: datetime
 
 
 class EmailSend(BaseModel):

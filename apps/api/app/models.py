@@ -72,6 +72,7 @@ class Organization(Base):
     slug: Mapped[str] = mapped_column(String, unique=True, index=True)
     custom_domain: Mapped[str | None] = mapped_column(String, unique=True, nullable=True)
     ics_token: Mapped[str] = mapped_column(String, default=_id)  # for the calendar feed URL
+    timezone: Mapped[str] = mapped_column(String, default="America/Toronto")  # IANA tz
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     users: Mapped[list[User]] = relationship(back_populates="organization")
@@ -202,10 +203,13 @@ class Meeting(Base):
 
     id: Mapped[str] = mapped_column(String, primary_key=True, default=_id)
     title: Mapped[str] = mapped_column(String)
-    start_at: Mapped[datetime] = mapped_column(DateTime(timezone=False))
-    end_at: Mapped[datetime] = mapped_column(DateTime(timezone=False))
+    start_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))  # stored UTC
+    end_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     location: Mapped[str | None] = mapped_column(String, nullable=True)
     notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    reminder_sent_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     organization_id: Mapped[str] = mapped_column(

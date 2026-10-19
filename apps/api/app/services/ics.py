@@ -7,7 +7,7 @@ can import or subscribe to. Times are floating local (no TZ/Z suffix).
 from __future__ import annotations
 
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime
 
 
 @dataclass
@@ -21,6 +21,9 @@ class IcsEvent:
 
 
 def _fmt(dt: datetime) -> str:
+    # Aware datetimes export as UTC with a Z suffix (unambiguous for all apps).
+    if dt.tzinfo is not None:
+        return dt.astimezone(UTC).strftime("%Y%m%dT%H%M%SZ")
     return dt.strftime("%Y%m%dT%H%M%S")
 
 

@@ -247,6 +247,7 @@ export default async function ContactDetailPage({ params }: PageProps<"/app/cont
           <Meetings
             meetings={meetings}
             feedUrl={calendarFeed.url}
+            timezone={calendarFeed.timezone}
             schedule={scheduleMeeting}
             remove={removeMeeting}
           />

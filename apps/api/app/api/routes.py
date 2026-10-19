@@ -34,6 +34,9 @@ from app.models import (
 from app.schemas import (
     ActivityCreate,
     ActivityOut,
+    BookingOut,
+    BookingRequest,
+    BookingSlots,
     CalendarFeed,
     ContactDetail,
     ContactIncomeOut,
@@ -71,7 +74,7 @@ from app.schemas import (
     UserOut,
 )
 from app.services import email as email_service
-from app.services import ics, routing, storage, templating
+from app.services import ics, routing, scheduling, storage, templating
 from app.services import sequences as sequences_service
 from app.services.income import annual_income_from_documents
 from app.services.qualification import QualificationInput, qualify
@@ -1015,6 +1018,53 @@ def contact_income(
     return ContactIncomeOut(annual_income=income, source=source)
 
 
+def _assert_no_conflict(db, org_id, owner_id, start, end, exclude_id=None):
+    """Raise 409 if the owner already has an overlapping meeting."""
+    if owner_id is None:
+        return
+    stmt = select(Meeting).where(
+        Meeting.organization_id == org_id,
+        Meeting.owner_id == owner_id,
+        Meeting.start_at < end,
+        Meeting.end_at > start,
+    )
+    if exclude_id:
+        stmt = stmt.where(Meeting.id != exclude_id)
+    clash = db.execute(stmt).scalars().first()
+    if clash is not None:
+        raise HTTPException(
+            status_code=409,
+            detail=f"Conflicts with an existing appointment: {clash.title}",
+        )
+
+
+def _send_ics_invite(email_to: str, meeting: Meeting) -> None:
+    cal = ics.build_calendar(
+        [
+            ics.IcsEvent(
+                uid=f"{meeting.id}@lendbridge",
+                summary=meeting.title,
+                start=meeting.start_at,
+                end=meeting.end_at,
+                location=meeting.location,
+                description=meeting.notes,
+            )
+        ]
+    )
+    email_service.send_email(
+        email_to,
+        f"Meeting scheduled: {meeting.title}",
+        "<p>Your meeting is booked. The calendar invite is attached.</p>",
+        attachments=[
+            {
+                "filename": "invite.ics",
+                "content": base64.b64encode(cal.encode()).decode(),
+                "content_type": "text/calendar",
+            }
+        ],
+    )
+
+
 @router.post(
     "/orgs/{org_id}/contacts/{contact_id}/meetings",
     response_model=MeetingOut,
@@ -1032,12 +1082,15 @@ def create_meeting(
     if contact is None or contact.organization_id != org_id:
         raise HTTPException(status_code=404, detail="contact not found")
 
-    start = payload.start_at.replace(tzinfo=None)
+    org = db.get(Organization, org_id)
+    start = scheduling.to_utc(payload.start_at, org.timezone if org else "UTC")
     end = start + timedelta(minutes=max(15, payload.duration_minutes))
+    owner_id = contact.owner_id or user.id
+    _assert_no_conflict(db, org_id, owner_id, start, end)
     meeting = Meeting(
         organization_id=org_id,
         contact_id=contact_id,
-        owner_id=contact.owner_id or user.id,
+        owner_id=owner_id,
         title=payload.title,
         start_at=start,
         end_at=end,
@@ -1058,31 +1111,7 @@ def create_meeting(
 
     # Email a provider-agnostic .ics invite to the contact (best-effort).
     if contact.email:
-        cal = ics.build_calendar(
-            [
-                ics.IcsEvent(
-                    uid=f"{meeting.id}@lendbridge",
-                    summary=meeting.title,
-                    start=start,
-                    end=end,
-                    location=meeting.location,
-                    description=meeting.notes,
-                )
-            ]
-        )
-        email_service.send_email(
-            contact.email,
-            f"Meeting scheduled: {meeting.title}",
-            f"<p>Your meeting is booked for {start:%b %d, %Y at %H:%M}. "
-            f"The calendar invite is attached.</p>",
-            attachments=[
-                {
-                    "filename": "invite.ics",
-                    "content": base64.b64encode(cal.encode()).decode(),
-                    "content_type": "text/calendar",
-                }
-            ],
-        )
+        _send_ics_invite(contact.email, meeting)
     return meeting
 
 
@@ -1157,9 +1186,11 @@ def update_meeting(
     if payload.notes is not None:
         meeting.notes = payload.notes.strip() or None
     if payload.start_at is not None:
-        meeting.start_at = payload.start_at.replace(tzinfo=None)
+        org = db.get(Organization, org_id)
+        meeting.start_at = scheduling.to_utc(payload.start_at, org.timezone if org else "UTC")
     duration = payload.duration_minutes or old_len
     meeting.end_at = meeting.start_at + timedelta(minutes=max(15, duration))
+    _assert_no_conflict(db, org_id, meeting.owner_id, meeting.start_at, meeting.end_at, exclude_id=meeting.id)
     db.commit()
     db.refresh(meeting)
     return meeting
@@ -1191,7 +1222,103 @@ def calendar_feed_url(
     require_org(user, org_id)
     org = db.get(Organization, org_id)
     base = str(request.base_url).rstrip("/")
-    return CalendarFeed(url=f"{base}/v1/orgs/{org_id}/calendar.ics?token={org.ics_token}")
+    return CalendarFeed(
+        url=f"{base}/v1/orgs/{org_id}/calendar.ics?token={org.ics_token}",
+        timezone=org.timezone,
+    )
+
+
+@router.get("/orgs/{org_id}/booking/slots", response_model=BookingSlots)
+def booking_slots(
+    org_id: str,
+    days: int = 7,
+    db: Session = Depends(get_db),
+) -> BookingSlots:
+    """PUBLIC: free appointment slots for a broker's self-booking page."""
+    org = db.get(Organization, org_id)
+    if org is None:
+        raise HTTPException(status_code=404, detail="organization not found")
+    busy = [
+        (m.start_at, m.end_at)
+        for m in db.execute(
+            select(Meeting).where(Meeting.organization_id == org_id)
+        ).scalars().all()
+    ]
+    slots = scheduling.available_slots(org.timezone, busy, days=min(max(days, 1), 30))
+    return BookingSlots(timezone=org.timezone, slots=slots)
+
+
+@router.post("/orgs/{org_id}/booking", response_model=BookingOut, status_code=201)
+def book_appointment(
+    org_id: str,
+    payload: BookingRequest,
+    db: Session = Depends(get_db),
+) -> BookingOut:
+    """PUBLIC: a visitor books a slot — creates/reuses a contact, a routed lead,
+    and a meeting, and emails an .ics invite."""
+    org = db.get(Organization, org_id)
+    if org is None:
+        raise HTTPException(status_code=404, detail="organization not found")
+
+    start = scheduling.to_utc(payload.start_at, org.timezone)
+    end = start + timedelta(minutes=scheduling.SLOT_MINUTES)
+    if start <= datetime.now(UTC):
+        raise HTTPException(status_code=422, detail="slot is in the past")
+
+    # Slot must still be free (any owner).
+    clash = db.execute(
+        select(Meeting).where(
+            Meeting.organization_id == org_id,
+            Meeting.start_at < end,
+            Meeting.end_at > start,
+        )
+    ).scalars().first()
+    if clash is not None:
+        raise HTTPException(status_code=409, detail="that time was just taken")
+
+    agent_id = routing.pick_assignee(db, org_id)
+    # Find-or-create the contact by email.
+    first, _, last = payload.name.partition(" ")
+    contact = db.execute(
+        select(Contact).where(
+            Contact.organization_id == org_id, Contact.email == payload.email
+        )
+    ).scalars().first()
+    if contact is None:
+        contact = Contact(
+            organization_id=org_id,
+            first_name=first or payload.name,
+            last_name=last or None,
+            email=payload.email,
+            phone=payload.phone,
+            owner_id=agent_id,
+        )
+        db.add(contact)
+        db.flush()
+    db.add(
+        Lead(
+            organization_id=org_id,
+            name=payload.name,
+            email=payload.email,
+            phone=payload.phone,
+            source="booking",
+            contact_id=contact.id,
+            assignee_id=agent_id,
+        )
+    )
+    meeting = Meeting(
+        organization_id=org_id,
+        contact_id=contact.id,
+        owner_id=agent_id,
+        title=payload.title or f"Consultation with {payload.name}",
+        start_at=start,
+        end_at=end,
+    )
+    db.add(meeting)
+    db.commit()
+    db.refresh(meeting)
+    _send_ics_invite(payload.email, meeting)
+    return BookingOut(meeting_id=meeting.id, start_at=meeting.start_at)
 
 
 @router.get("/orgs/{org_id}/calendar.ics")

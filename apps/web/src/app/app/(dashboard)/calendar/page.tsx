@@ -16,10 +16,11 @@ export default async function CalendarPage({ searchParams }: PageProps<"/app/cal
   const user = await getCurrentUser();
   const orgId = user?.organizationId ?? "";
   const sp = await searchParams;
+  const view = typeof sp?.view === "string" && sp.view === "month" ? "month" : "agenda";
   const scope = typeof sp?.scope === "string" && sp.scope === "past" ? "past" : "upcoming";
 
   const [meetings, contacts, feed] = await Promise.all([
-    api.getOrgMeetings(orgId, scope),
+    api.getOrgMeetings(orgId, view === "month" ? "all" : scope),
     api.getContacts(orgId),
     api.getCalendarFeed(orgId),
   ]);
@@ -69,24 +70,28 @@ export default async function CalendarPage({ searchParams }: PageProps<"/app/cal
         <p className="text-muted-foreground text-sm">Your team&apos;s appointments.</p>
       </div>
 
-      <div className="bg-muted/50 flex w-fit gap-1 rounded-lg p-1">
-        {SCOPES.map((s) => (
-          <Link
-            key={s.key}
-            href={`/calendar?scope=${s.key}`}
-            className={cn(
-              "rounded-md px-3 py-1.5 text-sm font-medium transition-colors",
-              s.key === scope
-                ? "bg-background text-foreground shadow-sm"
-                : "text-muted-foreground hover:text-foreground",
-            )}
-          >
-            {s.label}
-          </Link>
-        ))}
-      </div>
+      {view === "agenda" && (
+        <div className="bg-muted/50 flex w-fit gap-1 rounded-lg p-1">
+          {SCOPES.map((s) => (
+            <Link
+              key={s.key}
+              href={`/calendar?scope=${s.key}`}
+              className={cn(
+                "rounded-md px-3 py-1.5 text-sm font-medium transition-colors",
+                s.key === scope
+                  ? "bg-background text-foreground shadow-sm"
+                  : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              {s.label}
+            </Link>
+          ))}
+        </div>
+      )}
 
       <CalendarView
+        view={view}
+        timezone={feed.timezone}
         meetings={meetings}
         contacts={contactOpts}
         feedUrl={feed.url}

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { CalendarPlus, Trash2, CalendarClock, CalendarDays } from "lucide-react";
 import type { Meeting } from "@/lib/api";
+import { fmtInTz } from "@/lib/datetime";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -22,26 +23,16 @@ const DURATIONS = [
   { v: "90", l: "90 min" },
 ];
 
-function fmt(iso: string) {
-  const d = new Date(iso);
-  return Number.isNaN(d.getTime())
-    ? iso
-    : d.toLocaleString(undefined, {
-        month: "short",
-        day: "numeric",
-        hour: "numeric",
-        minute: "2-digit",
-      });
-}
-
 export default function Meetings({
   meetings,
   feedUrl,
+  timezone,
   schedule,
   remove,
 }: {
   meetings: Meeting[];
   feedUrl: string;
+  timezone: string;
   schedule: (data: {
     title: string;
     start_at: string;
@@ -52,6 +43,8 @@ export default function Meetings({
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
+  const fmt = (iso: string) =>
+    fmtInTz(iso, timezone, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
   const [title, setTitle] = useState("");
   const [when, setWhen] = useState("");
   const [duration, setDuration] = useState("60");

@@ -52,6 +52,45 @@ def process_sequences(self) -> dict:
         db.close()
 
 
+@celery_app.task(name="meetings.remind", bind=True)
+def send_meeting_reminders(self) -> dict:
+    """Beat task: email a reminder for meetings starting within the next hour."""
+    from datetime import UTC, datetime, timedelta
+
+    from sqlalchemy import select
+
+    from app.db.base import SessionLocal
+    from app.models import Contact, Meeting
+    from app.services import email
+
+    now = datetime.now(UTC)
+    window = now + timedelta(hours=1)
+    db = SessionLocal()
+    try:
+        due = db.execute(
+            select(Meeting).where(
+                Meeting.reminder_sent_at.is_(None),
+                Meeting.start_at > now,
+                Meeting.start_at <= window,
+            )
+        ).scalars().all()
+        sent = 0
+        for m in due:
+            contact = db.get(Contact, m.contact_id)
+            if contact and contact.email:
+                email.send_email(
+                    contact.email,
+                    f"Reminder: {m.title}",
+                    f"<p>This is a reminder for your upcoming meeting: {m.title}.</p>",
+                )
+                sent += 1
+            m.reminder_sent_at = now
+        db.commit()
+        return {"status": "ok", "reminded": sent}
+    finally:
+        db.close()
+
+
 @celery_app.task(name="leads.notify", bind=True)
 def notify_new_lead(self, lead_id: str) -> dict:
     """Phase 2: instant auto-reply to the lead + notify the org's agents."""

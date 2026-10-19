@@ -387,10 +387,18 @@ privacy/mortgage compliance advisor **before** building the credit/lender path.
   calendar app (Google/Outlook/Apple/Fastmail) can subscribe to; an emailed
   `.ics` invite to the client on booking. No OAuth. (Optional one-click CalDAV /
   per-provider OAuth sync is a later enhancement.)
-- ✅ **In-app Calendar** (`/app/calendar`): org-wide appointment agenda grouped
-  by day, Upcoming/Past, new appointment (pick contact), reschedule + delete,
-  ICS subscribe link. Org meetings list + meeting update endpoints.
-- ⏭ Reporting (Phase 4) next.
+- ✅ **In-app Calendar** (`/app/calendar`): agenda (Upcoming/Past) **and month
+  grid**, new appointment, reschedule + delete, ICS subscribe link.
+- ✅ **Time zones**: org `timezone` (IANA); meeting times stored UTC, interpreted
+  and displayed in the org tz (`services/scheduling.py`, `lib/datetime.ts`).
+- ✅ **Conflict detection**: overlapping appointments for the same agent → 409.
+- ✅ **Meeting reminders**: Celery beat task emails the contact ~1h before
+  (reminder_sent_at guards against repeats).
+- ✅ **Public self-booking** on broker sites: free-slot picker (working hours −
+  booked, org tz) → books a meeting, creates a routed lead + contact, emails the
+  .ics invite. Public `booking/slots` + `booking` endpoints.
+- ⏭ Known gaps: two-way sync (CalDAV/OAuth), recurring meetings, multi-attendee/
+  RSVP, per-org working-hours config, drag-to-reschedule. Reporting (Phase 4) next.
 
 ### Phase 3 — Website & documents
 - Per-agent landing pages (editable), calculator/affordability widgets, SEO.

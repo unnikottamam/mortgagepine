@@ -25,5 +25,9 @@ celery_app.conf.update(
             "task": "sequences.process",
             "schedule": 60.0,  # every minute (requires `celery ... beat`)
         },
+        "meeting-reminders": {
+            "task": "meetings.remind",
+            "schedule": 300.0,  # every 5 minutes
+        },
     },
 )

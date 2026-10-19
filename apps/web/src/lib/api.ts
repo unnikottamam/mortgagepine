@@ -492,7 +492,22 @@ export const api = {
     apiDelete(`/v1/orgs/${orgId}/meetings/${meetingId}`),
 
   getCalendarFeed: (orgId: string) =>
-    apiGet<{ url: string }>(`/v1/orgs/${orgId}/calendar-feed`, { url: "" }, { auth: true }),
+    apiGet<{ url: string; timezone: string }>(
+      `/v1/orgs/${orgId}/calendar-feed`,
+      { url: "", timezone: "America/Toronto" },
+      { auth: true },
+    ),
+
+  getBookingSlots: (orgId: string, days = 7) =>
+    apiGet<{ timezone: string; slots: string[] }>(
+      `/v1/orgs/${orgId}/booking/slots?days=${days}`,
+      { timezone: "America/Toronto", slots: [] },
+    ),
+
+  book: (
+    orgId: string,
+    data: { name: string; email: string; phone?: string; start_at: string; title?: string },
+  ) => apiPost<{ meeting_id: string; start_at: string }>(`/v1/orgs/${orgId}/booking`, data),
 
   getContactIncome: (orgId: string, contactId: string) =>
     apiGet<{ annual_income: number | null; source: string | null }>(
