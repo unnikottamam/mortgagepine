@@ -6,9 +6,9 @@ export type { Tenant };
 
 /**
  * Resolve the tenant key from a request host.
- *  - "acme.mgeneral.app"  -> "acme"       (subdomain)
+ *  - "acme.mortgagepine.com"  -> "acme"       (subdomain)
  *  - "acmemortgage.com"   -> "acmemortgage.com" (custom domain)
- *  - "mgeneral.app"/"www"/"app.*" -> null (platform / app, not a tenant)
+ *  - "mortgagepine.com"/"www"/"app.*" -> null (platform / app, not a tenant)
  */
 export function tenantKeyFromHost(host: string | null): string | null {
   if (!host) return null;

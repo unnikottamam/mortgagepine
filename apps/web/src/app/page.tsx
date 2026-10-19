@@ -1,4 +1,4 @@
-import { ArrowRight, Inbox, Globe, Columns3, Workflow } from "lucide-react";
+import { ArrowRight, Inbox, Globe, Columns3, Workflow, TreePine } from "lucide-react";
 import { APP_HOST } from "@/lib/config";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -14,8 +14,8 @@ export default function Home() {
   return (
     <main className="mx-auto flex w-full max-w-4xl flex-1 flex-col justify-center gap-10 px-4 py-20">
       <div className="flex flex-col gap-5">
-        <span className="bg-primary/10 text-primary w-fit rounded-full px-3 py-1 text-xs font-semibold">
-          Lendbridge
+        <span className="bg-primary/10 text-primary flex w-fit items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold">
+          <TreePine className="h-3.5 w-3.5" /> MortgagePine
         </span>
         <h1 className="text-4xl font-bold tracking-tight sm:text-5xl">
           Everything a mortgage broker needs, in one place.

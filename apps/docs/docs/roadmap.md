@@ -55,7 +55,7 @@ roadmap. Status below reflects what's built in the codebase.
 
 - Consent-gated credit pull (Equifax/TransUnion Canada).
 - Lender submission to Canadian origination networks.
-- These make the final approval; Lendbridge orchestrates with a human in the
+- These make the final approval; MortgagePine orchestrates with a human in the
   loop at every money-affecting step.
 
 ## Deferred (need external credentials)

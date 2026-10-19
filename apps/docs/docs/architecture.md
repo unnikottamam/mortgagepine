@@ -5,7 +5,7 @@ sidebar_position: 2
 
 # Architecture
 
-Lendbridge is a **polyglot monorepo**: a Python/FastAPI backend that owns the
+MortgagePine is a **polyglot monorepo**: a Python/FastAPI backend that owns the
 database and domain logic, and a Next.js frontend that is a pure presentation /
 BFF layer. They communicate over a versioned REST API (`/v1`).
 

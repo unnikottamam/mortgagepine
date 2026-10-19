@@ -5,9 +5,9 @@ sidebar_label: Overview
 sidebar_position: 1
 ---
 
-# Lendbridge
+# MortgagePine
 
-**Lendbridge** (repo codename `mgeneral`) is an all-in-one platform for independent
+**MortgagePine** (repo codename `mgeneral`) is an all-in-one platform for independent
 mortgage agents and small brokerages. It covers the full lifecycle from first
 touch to funded loan and beyond:
 
@@ -36,7 +36,7 @@ touch to funded loan and beyond:
 
 ## Non-goals (for now)
 
-- Not a loan origination system (LOS) or underwriting engine — Lendbridge
+- Not a loan origination system (LOS) or underwriting engine — MortgagePine
   **integrates** with those rather than replacing them.
 - Credit pulls and direct lender submission are a regulated later phase, gated on
   bureau/lender agreements.

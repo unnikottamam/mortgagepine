@@ -1,6 +1,6 @@
 # DEPLOY.md — Deployment & Environments
 
-How to run, configure, and ship **Lendbridge (mgeneral)**.
+How to run, configure, and ship **MortgagePine (mgeneral)**.
 See `PLAN.md` for architecture and `CLAUDE.md` for orientation.
 
 > Target stack (revised 2026-10-16): **monorepo** — Next.js frontend (Vercel),
@@ -50,7 +50,7 @@ cd apps/web && cp .env.example .env.local && pnpm install && pnpm dev
 |-------------|------------|-------------------------------|---------------------|
 | Local       | any        | http://localhost:3000         | local Postgres/Neon |
 | Preview     | PRs        | auto (Vercel preview URL)     | branch/preview DB   |
-| Production  | `main`     | app.mgeneral.app              | production DB       |
+| Production  | `main`     | app.mortgagepine.com              | production DB       |
 
 > **Free-first:** start with just **Local + Production** on free tiers (Vercel
 > Hobby + Neon free). Add a dedicated paid **Staging** environment only when the
@@ -83,9 +83,9 @@ The frontend holds no DB or provider secrets; the backend owns them.
 
 **`apps/web` (Next.js frontend) — set in Vercel:**
 ```dotenv
-NEXT_PUBLIC_ROOT_DOMAIN=mgeneral.app
-API_URL=https://api.mgeneral.app          # FastAPI base (server-side)
-NEXT_PUBLIC_CMS_URL=https://cms.mgeneral.app
+NEXT_PUBLIC_ROOT_DOMAIN=mortgagepine.com
+API_URL=https://api.mortgagepine.com          # FastAPI base (server-side)
+NEXT_PUBLIC_CMS_URL=https://cms.mortgagepine.com
 APP_ENV=production
 ```
 
@@ -145,7 +145,7 @@ cd apps/api && uv run ruff check .          # backend lint
 2. Add the `apps/web` env vars (§3), incl. `API_URL` pointing at the deployed API.
 3. Build: `pnpm install && pnpm build` (Vercel detects Next.js).
 4. Map `main` → Production; PRs get preview URLs.
-5. Configure the root + wildcard (`*.mgeneral.app`) domains and custom domains.
+5. Configure the root + wildcard (`*.mortgagepine.com`) domains and custom domains.
 
 **Flow:** push → PR → Vercel preview → merge to `main` → auto-deploy.
 

@@ -1,4 +1,4 @@
-# Lendbridge (mgeneral)
+# MortgagePine (mgeneral)
 
 A platform for mortgage brokers: lead capture, a **per-broker website**
 (subdomain + custom domain), client/pipeline management, and an ML/data-pipeline
@@ -30,9 +30,9 @@ Resolved by hostname in `apps/web/src/proxy.ts`:
 
 | Host                                   | Serves                         |
 |----------------------------------------|--------------------------------|
-| `mgeneral.app`                         | Platform marketing             |
-| `app.mgeneral.app`                     | Agent dashboard / CRM          |
-| `<slug>.mgeneral.app` + custom domains | Each broker's public website   |
+| `mortgagepine.com`                         | Platform marketing             |
+| `app.mortgagepine.com`                     | Agent dashboard / CRM          |
+| `<slug>.mortgagepine.com` + custom domains | Each broker's public website   |
 
 Locally: `localhost:3000`, `app.localhost:3000`, `acme.localhost:3000`.
 

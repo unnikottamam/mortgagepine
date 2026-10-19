@@ -3,14 +3,14 @@ import type * as Preset from "@docusaurus/preset-classic";
 import { themes as prismThemes } from "prism-react-renderer";
 
 const config: Config = {
-  title: "Lendbridge Docs",
+  title: "MortgagePine Docs",
   tagline: "All-in-one platform for independent mortgage agents & brokerages",
   favicon: "img/favicon.svg",
 
-  url: "https://docs.lendbridge.app",
+  url: "https://docs.mortgagepine.com",
   baseUrl: "/",
 
-  organizationName: "lendbridge",
+  organizationName: "mortgagepine",
   projectName: "mgeneral",
 
   // Internal docs: surface broken links loudly rather than shipping them.
@@ -38,7 +38,7 @@ const config: Config = {
   themeConfig: {
     colorMode: { respectPrefersColorScheme: true },
     navbar: {
-      title: "Lendbridge",
+      title: "MortgagePine",
       items: [
         { type: "docSidebar", sidebarId: "docs", position: "left", label: "Docs" },
         { to: "/roadmap", label: "Roadmap", position: "left" },
@@ -48,7 +48,7 @@ const config: Config = {
     footer: {
       style: "dark",
       copyright:
-        "Lendbridge — internal engineering & product documentation. Built with Docusaurus.",
+        "MortgagePine — internal engineering & product documentation. Built with Docusaurus.",
     },
     prism: {
       theme: prismThemes.github,

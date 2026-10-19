@@ -5,7 +5,7 @@ sidebar_position: 13
 
 # Compliance & security
 
-Lendbridge handles PII and financial data, so compliance is a first-class
+MortgagePine handles PII and financial data, so compliance is a first-class
 concern, not an afterthought.
 
 ## Tenant isolation

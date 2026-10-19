@@ -17,7 +17,7 @@ claude --resume 95946e35-5e86-4328-82e4-78bf6328475f
 
 ## What this project is
 
-**Lendbridge (mgeneral)** — an all-in-one platform for independent
+**MortgagePine (mgeneral)** — an all-in-one platform for independent
 mortgage agents / brokers to:
 
 - Capture and manage **leads** (web forms, referrals, ad campaigns).

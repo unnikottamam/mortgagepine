@@ -1,6 +1,6 @@
 // Central runtime config. ROOT_DOMAIN drives multi-tenant hostname routing.
 // Dev default: "localhost:3000" (use acme.localhost:3000 to test a tenant site).
-// Prod: "mgeneral.app" (app lives at app.mgeneral.app; tenants at <slug>.mgeneral.app).
+// Prod: "mortgagepine.com" (app lives at app.mortgagepine.com; tenants at <slug>.mortgagepine.com).
 
 export const ROOT_DOMAIN =
   process.env.NEXT_PUBLIC_ROOT_DOMAIN ?? "localhost:3000";

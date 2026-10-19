@@ -14,7 +14,7 @@ From `apps/cms`:
 
 ```bash
 npm create sanity@latest -- --project-plan free --template clean \
-  --create-project "Lendbridge" --dataset production
+  --create-project "MortgagePine" --dataset production
 ```
 
 Then model content types, each carrying an `organization` string/reference so a

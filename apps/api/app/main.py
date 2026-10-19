@@ -9,7 +9,7 @@ from app.api.webhooks import router as webhooks_router
 from app.core.config import settings
 
 app = FastAPI(
-    title="Lendbridge API",
+    title="MortgagePine API",
     version="0.1.0",
     description="Core backend: CRM data, qualification engine, ML/data pipelines.",
 )

@@ -1311,7 +1311,7 @@ def _meeting_ics(meeting: Meeting) -> str:
     return ics.build_calendar(
         [
             ics.IcsEvent(
-                uid=f"{meeting.id}@lendbridge",
+                uid=f"{meeting.id}@mortgagepine",
                 summary=meeting.title,
                 start=meeting.start_at,
                 end=meeting.end_at,
@@ -1750,7 +1750,7 @@ def calendar_ics(
     ).scalars().all()
     events = [
         ics.IcsEvent(
-            uid=f"{m.id}@lendbridge",
+            uid=f"{m.id}@mortgagepine",
             summary=m.title,
             start=m.start_at,
             end=m.end_at,
@@ -1759,11 +1759,11 @@ def calendar_ics(
         )
         for m in meetings
     ]
-    body = ics.build_calendar(events, name=f"{org.name} — Lendbridge")
+    body = ics.build_calendar(events, name=f"{org.name} — MortgagePine")
     return Response(
         content=body,
         media_type="text/calendar",
-        headers={"Content-Disposition": 'inline; filename="lendbridge.ics"'},
+        headers={"Content-Disposition": 'inline; filename="mortgagepine.ics"'},
     )
 
 

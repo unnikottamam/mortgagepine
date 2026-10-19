@@ -28,7 +28,7 @@ PR → preview → merge.
 |---|---|---|---|
 | Local | any | `localhost:3000` | local Postgres / Neon |
 | Preview | PRs | auto (Vercel) | branch/preview DB |
-| Production | `main` | `app.mgeneral.app` | production DB |
+| Production | `main` | `app.mortgagepine.com` | production DB |
 
 ## Backend environment variables
 

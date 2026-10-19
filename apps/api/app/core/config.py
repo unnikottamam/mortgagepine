@@ -31,7 +31,7 @@ class Settings(BaseSettings):
 
     # Email (Resend — free tier; blank = log to console in dev).
     resend_api_key: str = ""
-    email_from: str = "Lendbridge <noreply@lendbridge.app>"
+    email_from: str = "MortgagePine <noreply@mortgagepine.com>"
 
     # Claude vision for document extraction (Phase 6).
     anthropic_api_key: str = ""

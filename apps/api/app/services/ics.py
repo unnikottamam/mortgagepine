@@ -57,11 +57,11 @@ def _event_lines(e: IcsEvent) -> list[str]:
     return lines
 
 
-def build_calendar(events: list[IcsEvent], name: str = "Lendbridge") -> str:
+def build_calendar(events: list[IcsEvent], name: str = "MortgagePine") -> str:
     lines = [
         "BEGIN:VCALENDAR",
         "VERSION:2.0",
-        "PRODID:-//Lendbridge//Calendar//EN",
+        "PRODID:-//MortgagePine//Calendar//EN",
         "CALSCALE:GREGORIAN",
         f"X-WR-CALNAME:{_escape(name)}",
     ]

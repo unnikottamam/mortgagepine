@@ -7,7 +7,7 @@ def test_build_calendar_has_event():
     cal = build_calendar(
         [
             IcsEvent(
-                uid="m1@lendbridge",
+                uid="m1@mortgagepine",
                 summary="Intro call; with Jordan",
                 start=datetime(2026, 10, 20, 14, 30),
                 end=datetime(2026, 10, 20, 15, 0),

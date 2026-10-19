@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
-import { LogOut } from "lucide-react";
+import { LogOut, TreePine } from "lucide-react";
 import { getCurrentUser } from "@/lib/session";
 import { SESSION_COOKIE } from "@/lib/api";
 import { SidebarNav } from "@/components/sidebar-nav";
@@ -39,10 +39,10 @@ export default async function DashboardLayout({ children }: LayoutProps<"/app">)
     <div className="flex min-h-full flex-1">
       <aside className="bg-sidebar border-sidebar-border hidden w-64 shrink-0 flex-col border-r p-4 md:flex">
         <div className="mb-6 flex items-center gap-2 px-2">
-          <div className="bg-primary text-primary-foreground flex h-8 w-8 items-center justify-center rounded-lg text-sm font-bold">
-            L
+          <div className="bg-primary text-primary-foreground flex h-8 w-8 items-center justify-center rounded-lg">
+            <TreePine className="h-5 w-5" />
           </div>
-          <span className="text-sidebar-foreground font-semibold">Lendbridge</span>
+          <span className="text-sidebar-foreground font-semibold">MortgagePine</span>
         </div>
         <SidebarNav />
         <div className="text-sidebar-foreground/50 mt-auto px-2 text-xs">

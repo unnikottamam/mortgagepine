@@ -1,4 +1,4 @@
-# Lendbridge — Analysis & Project Plan
+# MortgagePine — Analysis & Project Plan
 
 _Last updated: 2026-10-16_
 
@@ -172,7 +172,7 @@ enforced in the FastAPI data/service layer.
 
 ### 5.0 Why this stack (per-org websites decide it)
 Each broker/organization gets **their own public website** — a subdomain
-(`acme.mgeneral.app`) and optionally a **custom domain** (`acmemortgage.com`),
+(`acme.mortgagepine.com`) and optionally a **custom domain** (`acmemortgage.com`),
 all served from one deployment. This is the classic multi-tenant "platforms"
 pattern, and Next.js is purpose-built for it:
 - **Hostname-based routing in middleware** resolves the tenant from the request
@@ -184,9 +184,9 @@ pattern, and Next.js is purpose-built for it:
 
 Next.js serves three **frontend** surfaces (one deployment), all reading from
 the FastAPI backend:
-1. **Public tenant sites** — `*.mgeneral.app` + custom domains (marketing,
+1. **Public tenant sites** — `*.mortgagepine.com` + custom domains (marketing,
    landing pages, calculators, lead-capture).
-2. **Agent app** — `app.mgeneral.app` (dashboard, CRM, pipeline).
+2. **Agent app** — `app.mortgagepine.com` (dashboard, CRM, pipeline).
 3. **Platform marketing** — the root domain.
 
 ### 5.3 Architecture decision record — why split the backend out

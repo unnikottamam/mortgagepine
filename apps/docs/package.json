@@ -2,7 +2,7 @@
   "name": "@mgeneral/docs",
   "version": "0.1.0",
   "private": true,
-  "description": "Lendbridge engineering & product documentation (Docusaurus)",
+  "description": "MortgagePine engineering & product documentation (Docusaurus)",
   "scripts": {
     "docusaurus": "docusaurus",
     "start": "docusaurus start",

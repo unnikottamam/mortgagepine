@@ -89,7 +89,7 @@ export default async function TenantSite({ params }: PageProps<"/sites/[domain]"
       </Card>
 
       <footer className="text-muted-foreground text-center text-xs">
-        Powered by Lendbridge · {tenant.slug}
+        Powered by MortgagePine · {tenant.slug}
       </footer>
     </main>
   );

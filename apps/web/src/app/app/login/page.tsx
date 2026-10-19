@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { TreePine } from "lucide-react";
 
 export const dynamic = "force-dynamic";
 
@@ -35,10 +36,10 @@ export default async function LoginPage({ searchParams }: PageProps<"/app/login"
     <main className="flex flex-1 items-center justify-center p-4">
       <div className="w-full max-w-sm">
         <div className="mb-6 flex items-center justify-center gap-2">
-          <div className="bg-primary text-primary-foreground flex h-9 w-9 items-center justify-center rounded-lg text-base font-bold">
-            L
+          <div className="bg-primary text-primary-foreground flex h-9 w-9 items-center justify-center rounded-lg">
+            <TreePine className="h-5 w-5" />
           </div>
-          <span className="text-lg font-semibold">Lendbridge</span>
+          <span className="text-lg font-semibold">MortgagePine</span>
         </div>
         <Card>
           <CardHeader className="text-center">
