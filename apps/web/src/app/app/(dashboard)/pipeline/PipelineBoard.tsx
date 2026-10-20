@@ -6,6 +6,13 @@ import { Plus } from "lucide-react";
 import type { Deal, DealCreateInput } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { NewDealForm } from "@/components/new-deal-form";
 
 const STAGES: { key: string; label: string }[] = [
@@ -75,17 +82,19 @@ export default function PipelineBoard({
   return (
     <div className="flex flex-col gap-4">
       <div className="flex justify-end">
-        <Button size="sm" onClick={() => setCreating((c) => !c)}>
+        <Button size="sm" onClick={() => setCreating(true)}>
           <Plus className="h-4 w-4" /> New deal
         </Button>
       </div>
-      {creating && (
-        <NewDealForm
-          create={createDeal}
-          onDone={() => setCreating(false)}
-          contacts={contacts}
-        />
-      )}
+      <Dialog open={creating} onOpenChange={setCreating}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>New deal</DialogTitle>
+            <DialogDescription>Start a mortgage application for a contact.</DialogDescription>
+          </DialogHeader>
+          <NewDealForm create={createDeal} onDone={() => setCreating(false)} contacts={contacts} />
+        </DialogContent>
+      </Dialog>
       <div className="grid grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] gap-3">
       {STAGES.map((col) => {
         const cards = deals.filter((d) => d.stage === col.key);

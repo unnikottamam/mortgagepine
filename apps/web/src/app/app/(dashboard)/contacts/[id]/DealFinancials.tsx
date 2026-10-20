@@ -10,6 +10,14 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { FieldError } from "@/components/field-error";
 
 const money = new Intl.NumberFormat("en-CA", {
@@ -87,8 +95,8 @@ export default function DealFinancials({
     });
   }
 
-  if (!editing) {
-    return (
+  return (
+    <>
       <div className="flex items-start justify-between gap-2 rounded-lg border px-3 py-2.5 text-sm">
         <div className="flex min-w-0 flex-col gap-1">
           <div className="flex flex-wrap items-center gap-2">
@@ -123,16 +131,14 @@ export default function DealFinancials({
           <Pencil className="h-4 w-4" />
         </Button>
       </div>
-    );
-  }
 
-  return (
-    <div className="flex flex-col gap-3 rounded-lg border p-3">
-      <div className="flex items-center gap-2">
-        <Badge variant="secondary">{dealStageLabel(deal.stage)}</Badge>
-        <span className="text-muted-foreground text-xs">Edit deal details</span>
-      </div>
-      <div className="grid gap-3 sm:grid-cols-2">
+      <Dialog open={editing} onOpenChange={setEditing}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Edit deal</DialogTitle>
+            <DialogDescription>{dealStageLabel(deal.stage)} deal details.</DialogDescription>
+          </DialogHeader>
+          <div className="grid gap-3 sm:grid-cols-2">
         <div className="flex flex-col gap-1.5">
           <Label htmlFor={`${deal.id}-loan`}>Loan amount (CAD)</Label>
           <Input
@@ -214,16 +220,18 @@ export default function DealFinancials({
             aria-describedby={errors.commission_rate ? `${deal.id}-commission-err` : undefined}
           />
           <FieldError id={`${deal.id}-commission-err`} message={errors.commission_rate} />
-        </div>
-      </div>
-      <div className="flex gap-2">
-        <Button size="sm" onClick={onSave} disabled={pending}>
-          Save
-        </Button>
-        <Button size="sm" variant="ghost" onClick={() => setEditing(false)} disabled={pending}>
-          Cancel
-        </Button>
-      </div>
-    </div>
+          </div>
+          </div>
+          <DialogFooter>
+            <Button size="sm" variant="ghost" onClick={() => setEditing(false)} disabled={pending}>
+              Cancel
+            </Button>
+            <Button size="sm" onClick={onSave} disabled={pending}>
+              Save
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }

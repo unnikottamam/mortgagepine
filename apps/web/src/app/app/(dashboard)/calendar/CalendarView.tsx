@@ -10,7 +10,14 @@ import {
 import type { ContactRow, MeetingRow } from "@/lib/api";
 import { fmtInTz, toTzInputValue, dayKeyInTz } from "@/lib/datetime";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
+import { Card } from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { FieldError } from "@/components/field-error";
@@ -23,6 +30,10 @@ const DURATIONS = [
   { v: "60", l: "1 hour" },
   { v: "90", l: "90 min" },
 ];
+const SCOPES: { key: "upcoming" | "past"; label: string }[] = [
+  { key: "upcoming", label: "Upcoming" },
+  { key: "past", label: "Past" },
+];
 const MONTHS = ["January","February","March","April","May","June","July","August","September","October","November","December"];
 const WEEKDAYS = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
 
@@ -32,6 +43,7 @@ function pad(n: number) {
 
 export default function CalendarView({
   view,
+  scope,
   timezone,
   meetings,
   contacts,
@@ -41,6 +53,7 @@ export default function CalendarView({
   remove,
 }: {
   view: "agenda" | "month";
+  scope: "upcoming" | "past";
   timezone: string;
   meetings: MeetingRow[];
   contacts: Pick<ContactRow, "id" | "first_name" | "last_name">[];
@@ -141,8 +154,8 @@ export default function CalendarView({
   }, [meetings, timezone]);
 
   const scheduleForm = (
-    <Card>
-      <CardContent className="grid gap-3 sm:grid-cols-2">
+    <>
+      <div className="grid gap-3 sm:grid-cols-2">
         <div className="flex flex-col gap-1.5">
           <Label>Contact</Label>
           <Select
@@ -206,20 +219,20 @@ export default function CalendarView({
           <Label>Location / link (optional)</Label>
           <Input value={form.location} onChange={(e) => setForm({ ...form, location: e.target.value })} />
         </div>
-        <div className="flex gap-2 sm:col-span-2">
-          <Button size="sm" onClick={book} disabled={pending}>Schedule</Button>
-          <Button size="sm" variant="ghost" onClick={() => setCreating(false)} disabled={pending}>Cancel</Button>
-        </div>
-      </CardContent>
-    </Card>
+      </div>
+      <DialogFooter>
+        <Button size="sm" variant="ghost" onClick={() => setCreating(false)} disabled={pending}>Cancel</Button>
+        <Button size="sm" onClick={book} disabled={pending}>Schedule</Button>
+      </DialogFooter>
+    </>
   );
 
   return (
-    <div className="flex flex-col gap-5">
+    <div className="flex flex-col gap-4">
       <div className="flex items-center justify-between">
-        <div className="flex gap-1">
-          <Link href="/calendar?view=agenda" className={`rounded-md px-3 py-1.5 text-sm ${view === "agenda" ? "bg-muted font-medium" : "text-muted-foreground"}`}>Agenda</Link>
-          <Link href="/calendar?view=month" className={`rounded-md px-3 py-1.5 text-sm ${view === "month" ? "bg-muted font-medium" : "text-muted-foreground"}`}>Month</Link>
+        <div className="bg-muted/50 flex gap-1 rounded-lg p-1">
+          <Link href={`/calendar?view=agenda&scope=${scope}`} className={`rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${view === "agenda" ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}>Agenda</Link>
+          <Link href="/calendar?view=month" className={`rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${view === "month" ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"}`}>Month</Link>
         </div>
         <div className="flex items-center gap-2">
           {feedUrl && (
@@ -227,19 +240,41 @@ export default function CalendarView({
               <CalendarDays className="h-3.5 w-3.5" /> Subscribe
             </a>
           )}
-          <Button size="sm" onClick={() => setCreating((c) => !c)}>
+          <Button size="sm" onClick={() => setCreating(true)}>
             <CalendarPlus className="h-4 w-4" /> New appointment
           </Button>
         </div>
       </div>
 
-      {creating && scheduleForm}
+      {/* Sub-tabs sit beneath the main Agenda/Month tabs (agenda only). */}
+      {view === "agenda" && (
+        <div className="flex gap-4 border-b text-sm">
+          {SCOPES.map((s) => (
+            <Link
+              key={s.key}
+              href={`/calendar?view=agenda&scope=${s.key}`}
+              className={`-mb-px border-b-2 px-1 pb-2 font-medium transition-colors ${scope === s.key ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground"}`}
+            >
+              {s.label}
+            </Link>
+          ))}
+        </div>
+      )}
+
+      <Dialog open={creating} onOpenChange={setCreating}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>New appointment</DialogTitle>
+          </DialogHeader>
+          {scheduleForm}
+        </DialogContent>
+      </Dialog>
 
       {view === "month" ? (
         <MonthGrid ym={ym} setYm={setYm} byDay={byDay} timeFmt={timeFmt} onMove={onMove} />
       ) : meetings.length === 0 ? (
         <Card className="text-muted-foreground border-dashed p-10 text-center text-sm">
-          No appointments. Schedule one above.
+          No {scope} appointments. Use “New appointment” to schedule one.
         </Card>
       ) : (
         <div className="flex flex-col gap-5">
@@ -262,7 +297,7 @@ export default function CalendarView({
                       </div>
                       <div className="flex shrink-0 gap-1">
                         <Button variant="ghost" size="icon-sm" aria-label="Reschedule"
-                          onClick={() => { setEditing(editing === m.id ? null : m.id); setEdit({ when: toTzInputValue(m.start_at, timezone), duration: "60" }); }}>
+                          onClick={() => { setEditing(m.id); setEdit({ when: toTzInputValue(m.start_at, timezone), duration: "60" }); }}>
                           <Pencil className="h-4 w-4" />
                         </Button>
                         <Button variant="ghost" size="icon-sm" aria-label="Delete" onClick={() => del(m.id)} disabled={pending}>
@@ -270,16 +305,6 @@ export default function CalendarView({
                         </Button>
                       </div>
                     </div>
-                    {editing === m.id && (
-                      <div className="flex flex-wrap items-end gap-2 border-t pt-2">
-                        <Input type="datetime-local" className="w-56" value={edit.when} onChange={(e) => setEdit({ ...edit, when: e.target.value })} />
-                        <Select value={edit.duration} onValueChange={(v) => v && setEdit({ ...edit, duration: String(v) })}>
-                          <SelectTrigger size="sm" className="w-28"><SelectValue /></SelectTrigger>
-                          <SelectContent>{DURATIONS.map((d) => <SelectItem key={d.v} value={d.v}>{d.l}</SelectItem>)}</SelectContent>
-                        </Select>
-                        <Button size="sm" onClick={() => saveEdit(m.id)} disabled={pending}>Save</Button>
-                      </div>
-                    )}
                   </div>
                 ))}
               </Card>
@@ -287,6 +312,31 @@ export default function CalendarView({
           ))}
         </div>
       )}
+
+      <Dialog open={editing !== null} onOpenChange={(o) => !o && setEditing(null)}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle>Reschedule appointment</DialogTitle>
+          </DialogHeader>
+          <div className="flex flex-col gap-3">
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="resched-when">New date &amp; time ({timezone})</Label>
+              <Input id="resched-when" type="datetime-local" value={edit.when} onChange={(e) => setEdit({ ...edit, when: e.target.value })} />
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <Label>Duration</Label>
+              <Select value={edit.duration} onValueChange={(v) => v && setEdit({ ...edit, duration: String(v) })}>
+                <SelectTrigger><SelectValue /></SelectTrigger>
+                <SelectContent>{DURATIONS.map((d) => <SelectItem key={d.v} value={d.v}>{d.l}</SelectItem>)}</SelectContent>
+              </Select>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button size="sm" variant="ghost" onClick={() => setEditing(null)} disabled={pending}>Cancel</Button>
+            <Button size="sm" onClick={() => editing && saveEdit(editing)} disabled={pending}>Save</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

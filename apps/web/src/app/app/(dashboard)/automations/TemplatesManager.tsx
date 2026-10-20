@@ -6,7 +6,13 @@ import { toast } from "sonner";
 import { Plus, Pencil, Trash2 } from "lucide-react";
 import type { EmailTemplate } from "@/lib/api";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -69,37 +75,40 @@ export default function TemplatesManager({
             {"{{first_name}} {{last_name}} {{full_name}} {{email}} {{broker}} {{agent}}"}
           </code>
         </p>
-        <Button size="sm" onClick={openNew} disabled={editing !== null}>
+        <Button size="sm" onClick={openNew}>
           <Plus className="h-4 w-4" /> New template
         </Button>
       </div>
 
-      {editing !== null && (
-        <Card>
-          <CardContent className="flex flex-col gap-3">
+      <Dialog open={editing !== null} onOpenChange={(o) => !o && setEditing(null)}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{editing === "new" ? "New template" : "Edit template"}</DialogTitle>
+          </DialogHeader>
+          <div className="flex flex-col gap-3">
             <div className="flex flex-col gap-1.5">
-              <Label>Name</Label>
-              <Input value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
+              <Label htmlFor="tpl-name">Name</Label>
+              <Input id="tpl-name" value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
             </div>
             <div className="flex flex-col gap-1.5">
-              <Label>Subject</Label>
-              <Input value={draft.subject} onChange={(e) => setDraft({ ...draft, subject: e.target.value })} />
+              <Label htmlFor="tpl-subject">Subject</Label>
+              <Input id="tpl-subject" value={draft.subject} onChange={(e) => setDraft({ ...draft, subject: e.target.value })} />
             </div>
             <div className="flex flex-col gap-1.5">
-              <Label>Body</Label>
-              <Textarea rows={6} value={draft.body} onChange={(e) => setDraft({ ...draft, body: e.target.value })} />
+              <Label htmlFor="tpl-body">Body</Label>
+              <Textarea id="tpl-body" rows={6} value={draft.body} onChange={(e) => setDraft({ ...draft, body: e.target.value })} />
             </div>
-            <div className="flex gap-2">
-              <Button size="sm" onClick={onSave} disabled={pending}>Save</Button>
-              <Button size="sm" variant="ghost" onClick={() => setEditing(null)} disabled={pending}>
-                Cancel
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
-      )}
+          </div>
+          <DialogFooter>
+            <Button size="sm" variant="ghost" onClick={() => setEditing(null)} disabled={pending}>
+              Cancel
+            </Button>
+            <Button size="sm" onClick={onSave} disabled={pending}>Save</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
-      {templates.length === 0 && editing === null ? (
+      {templates.length === 0 ? (
         <p className="text-muted-foreground text-sm">No templates yet.</p>
       ) : (
         <ul className="flex flex-col gap-2">

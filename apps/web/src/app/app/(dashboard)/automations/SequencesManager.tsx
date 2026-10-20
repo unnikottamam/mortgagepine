@@ -8,7 +8,13 @@ import type { EmailTemplate, SequenceSavePayload, SequenceSummary } from "@/lib/
 import { dealStageLabel } from "@/lib/labels";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -127,11 +133,15 @@ export default function SequencesManager({
         </Button>
       </div>
 
-      {draft && (
-        <Card>
-          <CardContent className="flex flex-col gap-3">
-            <div className="flex flex-col gap-1.5">
-              <Label>Name</Label>
+      <Dialog open={draft !== null} onOpenChange={(o) => !o && setDraft(null)}>
+        {draft && (
+          <DialogContent className="max-w-xl">
+            <DialogHeader>
+              <DialogTitle>{draft.id ? "Edit sequence" : "New sequence"}</DialogTitle>
+            </DialogHeader>
+            <div className="flex flex-col gap-3">
+              <div className="flex flex-col gap-1.5">
+                <Label>Name</Label>
               <Input value={draft.name} onChange={(e) => patch({ name: e.target.value })} />
             </div>
             <div className="grid gap-3 sm:grid-cols-2">
@@ -210,15 +220,16 @@ export default function SequencesManager({
               )}
             </div>
 
-            <div className="flex gap-2">
-              <Button size="sm" onClick={onSave} disabled={pending}>Save</Button>
-              <Button size="sm" variant="ghost" onClick={() => setDraft(null)} disabled={pending}>Cancel</Button>
             </div>
-          </CardContent>
-        </Card>
-      )}
+            <DialogFooter>
+              <Button size="sm" variant="ghost" onClick={() => setDraft(null)} disabled={pending}>Cancel</Button>
+              <Button size="sm" onClick={onSave} disabled={pending}>Save</Button>
+            </DialogFooter>
+          </DialogContent>
+        )}
+      </Dialog>
 
-      {sequences.length === 0 && !draft ? (
+      {sequences.length === 0 ? (
         <p className="text-muted-foreground text-sm">No sequences yet.</p>
       ) : (
         <ul className="flex flex-col gap-2">
