@@ -533,7 +533,7 @@ def convert_lead(
     return LeadConvertOut(contact_id=contact.id, deal_id=deal_id)
 
 
-def _deal_out(deal: Deal, contact: Contact) -> DealOut:
+def _deal_out(deal: Deal, contact: Contact, applicant_names: list[str] | None = None) -> DealOut:
     name = " ".join(filter(None, [contact.first_name, contact.last_name]))
     return DealOut(
         id=deal.id,
@@ -543,6 +543,7 @@ def _deal_out(deal: Deal, contact: Contact) -> DealOut:
         lender=deal.lender,
         contact_id=deal.contact_id,
         contact_name=name,
+        applicant_names=applicant_names if applicant_names else [name],
     )
 
 
@@ -559,7 +560,19 @@ def list_deals(
         .where(Deal.organization_id == org_id)
         .order_by(Deal.created_at)
     ).all()
-    return [_deal_out(deal, contact) for deal, contact in rows]
+    # All applicants per deal (primary first), in one query.
+    app_rows = db.execute(
+        select(DealApplicant, Contact)
+        .join(Contact, DealApplicant.contact_id == Contact.id)
+        .where(DealApplicant.organization_id == org_id)
+        .order_by(DealApplicant.order, DealApplicant.created_at)
+    ).all()
+    by_deal: dict[str, list[str]] = {}
+    for a, c in app_rows:
+        by_deal.setdefault(a.deal_id, []).append(
+            " ".join(filter(None, [c.first_name, c.last_name]))
+        )
+    return [_deal_out(deal, contact, by_deal.get(deal.id)) for deal, contact in rows]
 
 
 @router.patch("/orgs/{org_id}/deals/{deal_id}", response_model=DealOut)
@@ -2235,6 +2248,9 @@ def book_appointment(
             source="booking",
             contact_id=contact.id,
             assignee_id=agent_id,
+            co_name=payload.co_name,
+            co_email=payload.co_email,
+            co_phone=payload.co_phone,
         )
     )
     meeting = Meeting(

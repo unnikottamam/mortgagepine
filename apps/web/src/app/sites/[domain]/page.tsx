@@ -88,6 +88,9 @@ export default async function TenantSite({ params }: PageProps<"/sites/[domain]"
     email: string;
     phone?: string;
     start_at: string;
+    co_name?: string;
+    co_email?: string;
+    co_phone?: string;
   }): Promise<boolean> {
     "use server";
     const res = await api.book(orgId, data);

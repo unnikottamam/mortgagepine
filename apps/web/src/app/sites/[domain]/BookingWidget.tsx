@@ -27,6 +27,9 @@ export default function BookingWidget({
     email: string;
     phone?: string;
     start_at: string;
+    co_name?: string;
+    co_email?: string;
+    co_phone?: string;
   }) => Promise<boolean>;
 }) {
   const [tz, setTz] = useState("America/Toronto");
@@ -36,6 +39,8 @@ export default function BookingWidget({
   const [day, setDay] = useState<string | null>(null);
   const [form, setForm] = useState({ name: "", email: "", phone: "" });
   const [errors, setErrors] = useState<{ name?: string; email?: string; phone?: string }>({});
+  const [withCo, setWithCo] = useState(false);
+  const [co, setCo] = useState({ name: "", email: "", phone: "" });
   const [sent, setSent] = useState(false);
   const [pending, start] = useTransition();
 
@@ -63,12 +68,16 @@ export default function BookingWidget({
       e.phone = "Enter a valid phone, or leave it blank.";
     setErrors(e);
     if (Object.keys(e).length > 0) return;
+    const coName = withCo ? co.name.trim() : "";
     start(async () => {
       const ok = await book({
         name: form.name.trim(),
         email: form.email.trim(),
         phone: form.phone.trim() || undefined,
         start_at: picked,
+        co_name: coName || undefined,
+        co_email: coName ? co.email.trim() || undefined : undefined,
+        co_phone: coName ? co.phone.trim() || undefined : undefined,
       });
       if (ok) setSent(true);
       else toast.error("That time was just taken — pick another.");
@@ -200,6 +209,22 @@ export default function BookingWidget({
                 <FieldError id="bk-phone-err" message={errors.phone} />
               </div>
             </div>
+            <label className="flex items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                className="accent-primary h-4 w-4"
+                checked={withCo}
+                onChange={(e) => setWithCo(e.target.checked)}
+              />
+              I&apos;m applying with someone (co-applicant)
+            </label>
+            {withCo && (
+              <div className="grid gap-2 sm:grid-cols-3">
+                <Input aria-label="Co-applicant name" placeholder="Co-applicant name" value={co.name} onChange={(e) => setCo({ ...co, name: e.target.value })} />
+                <Input aria-label="Co-applicant email" type="email" placeholder="Co-applicant email" value={co.email} onChange={(e) => setCo({ ...co, email: e.target.value })} />
+                <PhoneInput aria-label="Co-applicant phone" value={co.phone} onChange={(v) => setCo({ ...co, phone: v })} />
+              </div>
+            )}
             <Button type="button" className="w-fit" onClick={submit} disabled={pending}>
               Confirm booking
             </Button>

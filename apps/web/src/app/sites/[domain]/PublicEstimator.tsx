@@ -34,7 +34,15 @@ const money = new Intl.NumberFormat("en-CA", {
   maximumFractionDigits: 0,
 });
 
-type Lead = { name: string; email?: string; phone?: string; message?: string };
+type Lead = {
+  name: string;
+  email?: string;
+  phone?: string;
+  message?: string;
+  co_name?: string;
+  co_email?: string;
+  co_phone?: string;
+};
 
 const FIELDS: { key: keyof Form; label: string; suffix: string }[] = [
   { key: "income", label: "Annual household income", suffix: "$/yr" },
@@ -62,6 +70,8 @@ export default function PublicEstimator({
   const [result, setResult] = useState<QualificationResult | null>(null);
   const [lead, setLead] = useState({ name: "", email: "", phone: "" });
   const [leadErrors, setLeadErrors] = useState<{ name?: string; email?: string; phone?: string }>({});
+  const [withCo, setWithCo] = useState(false);
+  const [co, setCo] = useState({ name: "", email: "", phone: "" });
   const [sent, setSent] = useState(false);
 
   function setLeadField(k: "name" | "email" | "phone", v: string) {
@@ -114,12 +124,16 @@ export default function PublicEstimator({
         )} → up to ~${money.format(result.purchase_price ?? result.max_mortgage)} ` +
         `(${result.insured ? "insured" : "conventional"}). Requesting a personalized quote.`
       : "Requesting a personalized quote.";
+    const coName = withCo ? co.name.trim() : "";
     start(async () => {
       const ok = await capture({
         name: lead.name.trim(),
         email: lead.email.trim() || undefined,
         phone: lead.phone.trim() || undefined,
         message: summary,
+        co_name: coName || undefined,
+        co_email: coName ? co.email.trim() || undefined : undefined,
+        co_phone: coName ? co.phone.trim() || undefined : undefined,
       });
       if (ok) setSent(true);
       else toast.error("Could not send. Please try again.");
@@ -251,6 +265,22 @@ export default function PublicEstimator({
                     <FieldError id="est-phone-err" message={leadErrors.phone} />
                   </div>
                 </div>
+                <label className="flex items-center gap-2 text-sm">
+                  <input
+                    type="checkbox"
+                    className="accent-primary h-4 w-4"
+                    checked={withCo}
+                    onChange={(e) => setWithCo(e.target.checked)}
+                  />
+                  I&apos;m applying with someone (co-applicant)
+                </label>
+                {withCo && (
+                  <div className="grid gap-2 sm:grid-cols-3">
+                    <Input aria-label="Co-applicant name" placeholder="Co-applicant name" value={co.name} onChange={(e) => setCo({ ...co, name: e.target.value })} />
+                    <Input aria-label="Co-applicant email" type="email" placeholder="Co-applicant email" value={co.email} onChange={(e) => setCo({ ...co, email: e.target.value })} />
+                    <PhoneInput aria-label="Co-applicant phone" placeholder="Co-applicant phone" value={co.phone} onChange={(v) => setCo({ ...co, phone: v })} />
+                  </div>
+                )}
                 <Button onClick={submitLead} disabled={pending} className="w-full sm:w-fit">
                   Request my quote <ArrowRight className="h-4 w-4" />
                 </Button>

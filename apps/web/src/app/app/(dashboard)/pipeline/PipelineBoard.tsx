@@ -96,7 +96,9 @@ export default function PipelineBoard({
                     dragId === d.id && "opacity-50",
                   )}
                 >
-                  <p className="font-medium">{d.contact_name}</p>
+                  <p className="font-medium">
+                    {d.applicant_names.length > 0 ? d.applicant_names.join(" & ") : d.contact_name}
+                  </p>
                   {d.loan_amount != null && (
                     <p className="text-primary mt-0.5 font-semibold">{money.format(d.loan_amount)}</p>
                   )}

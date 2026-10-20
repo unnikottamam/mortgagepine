@@ -81,6 +81,7 @@ export type Deal = {
   lender: string | null;
   contact_id: string;
   contact_name: string;
+  applicant_names: string[];
 };
 
 export type Lead = {
@@ -814,7 +815,16 @@ export const api = {
 
   book: (
     orgId: string,
-    data: { name: string; email: string; phone?: string; start_at: string; title?: string },
+    data: {
+      name: string;
+      email: string;
+      phone?: string;
+      start_at: string;
+      title?: string;
+      co_name?: string;
+      co_email?: string;
+      co_phone?: string;
+    },
   ) => apiPost<{ meeting_id: string; start_at: string }>(`/v1/orgs/${orgId}/booking`, data),
 
   getDealIncome: (orgId: string, dealId: string) =>

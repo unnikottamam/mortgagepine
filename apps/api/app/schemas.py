@@ -211,7 +211,8 @@ class DealOut(BaseModel):
     product: str | None = None
     lender: str | None = None
     contact_id: str
-    contact_name: str
+    contact_name: str  # primary applicant (back-compat)
+    applicant_names: list[str] = []  # all applicants, primary first
 
 
 class DealStageUpdate(BaseModel):
@@ -541,6 +542,9 @@ class BookingRequest(BaseModel):
     phone: str | None = None
     start_at: datetime
     title: str | None = None
+    co_name: str | None = None
+    co_email: str | None = None
+    co_phone: str | None = None
 
     @field_validator("name")
     @classmethod
@@ -554,6 +558,23 @@ class BookingRequest(BaseModel):
     @classmethod
     def _email(cls, v: str) -> str:
         return validate_email(v)
+
+    @field_validator("co_name")
+    @classmethod
+    def _co_name(cls, v: str | None) -> str | None:
+        return (v or "").strip() or None
+
+    @field_validator("co_email")
+    @classmethod
+    def _co_email(cls, v: str | None) -> str | None:
+        if v is None or not v.strip():
+            return None
+        return v.strip().lower()
+
+    @field_validator("co_phone")
+    @classmethod
+    def _co_phone(cls, v: str | None) -> str | None:
+        return normalize_phone_lenient(v)
 
 
 class BookingOut(BaseModel):
