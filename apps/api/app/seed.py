@@ -63,17 +63,17 @@ def main() -> None:
                 contact_id="dev-contact",
                 stage=DealStage.PRE_APPROVAL,
                 loan_amount=420000,
-                product="30yr Fixed",
+                product="5yr Fixed · 25yr amortization",
             )
         )
 
         # A spread of contacts + deals so the pipeline board shows populated columns.
         extra = [
-            ("Morgan Lee", DealStage.INQUIRY, 540000, "5yr Variable"),
-            ("Priya Shah", DealStage.APPLICATION, 375000, "30yr Fixed"),
-            ("Chen Wu", DealStage.UNDERWRITING, 610000, "3yr Fixed"),
-            ("Alex Kim", DealStage.CLEAR_TO_CLOSE, 285000, "FHA"),
-            ("Dana Flores", DealStage.FUNDED, 499000, "30yr Fixed"),
+            ("Morgan Lee", DealStage.INQUIRY, 540000, "5yr Variable · 30yr amortization"),
+            ("Priya Shah", DealStage.APPLICATION, 375000, "3yr Fixed · 25yr amortization"),
+            ("Chen Wu", DealStage.UNDERWRITING, 610000, "5yr Fixed · 30yr amortization"),
+            ("Alex Kim", DealStage.CLEAR_TO_CLOSE, 285000, "5yr Fixed · high-ratio insured"),
+            ("Dana Flores", DealStage.FUNDED, 499000, "5yr Fixed · 25yr amortization"),
         ]
         for i, (full, stage, amount, product) in enumerate(extra):
             first, _, last = full.partition(" ")
