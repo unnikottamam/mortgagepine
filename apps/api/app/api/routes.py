@@ -2209,20 +2209,27 @@ def update_org_settings(
     return org
 
 
+def _block_out(b: AvailabilityBlock) -> AvailabilityBlockOut:
+    return AvailabilityBlockOut(
+        id=b.id, day=b.day, start_minute=b.start_minute,
+        end_minute=b.end_minute, note=b.note,
+    )
+
+
 @router.get("/orgs/{org_id}/availability/blocks", response_model=list[AvailabilityBlockOut])
 def list_availability_blocks(
     org_id: str,
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ) -> list[AvailabilityBlockOut]:
-    """Specific dates the org is unavailable for booking (days off)."""
+    """Unavailability blocks (whole-day or timeslot) over the coming weeks."""
     require_org(user, org_id)
     rows = db.execute(
         select(AvailabilityBlock)
         .where(AvailabilityBlock.organization_id == org_id)
-        .order_by(AvailabilityBlock.day)
+        .order_by(AvailabilityBlock.day, AvailabilityBlock.start_minute)
     ).scalars().all()
-    return [AvailabilityBlockOut(day=b.day, note=b.note) for b in rows]
+    return [_block_out(b) for b in rows]
 
 
 @router.post("/orgs/{org_id}/availability/blocks", response_model=AvailabilityBlockOut)
@@ -2233,49 +2240,56 @@ def add_availability_block(
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ) -> AvailabilityBlockOut:
-    """Mark a date unavailable. Idempotent — re-adding a date updates its note."""
+    """Block a whole day (start/end omitted) or a single timeslot on a date.
+    Blocking a whole day clears any timeslot blocks already on that date."""
     require_org(user, org_id)
-    existing = db.execute(
-        select(AvailabilityBlock).where(
-            AvailabilityBlock.organization_id == org_id,
-            AvailabilityBlock.day == payload.day,
-        )
-    ).scalar_one_or_none()
-    if existing is not None:
-        existing.note = payload.note
-    else:
-        db.add(AvailabilityBlock(organization_id=org_id, day=payload.day, note=payload.note))
+    whole_day = payload.start_minute is None or payload.end_minute is None
+    if whole_day:
+        # Supersede any existing blocks for the day with a single whole-day block.
+        for b in db.execute(
+            select(AvailabilityBlock).where(
+                AvailabilityBlock.organization_id == org_id,
+                AvailabilityBlock.day == payload.day,
+            )
+        ).scalars().all():
+            db.delete(b)
+    block = AvailabilityBlock(
+        organization_id=org_id,
+        day=payload.day,
+        start_minute=None if whole_day else payload.start_minute,
+        end_minute=None if whole_day else payload.end_minute,
+        note=payload.note,
+    )
+    db.add(block)
+    span = "the whole day" if whole_day else f"{payload.start_minute}–{payload.end_minute} min"
     audit.record(
         db, org_id=org_id, actor=user, request=request,
         action="availability.blocked", entity_type="organization", entity_id=org_id,
-        summary=f"Marked {payload.day.isoformat()} unavailable for booking",
+        summary=f"Blocked {span} on {payload.day.isoformat()} for booking",
     )
     db.commit()
-    return AvailabilityBlockOut(day=payload.day, note=payload.note)
+    db.refresh(block)
+    return _block_out(block)
 
 
-@router.delete("/orgs/{org_id}/availability/blocks/{day}", status_code=204)
+@router.delete("/orgs/{org_id}/availability/blocks/{block_id}", status_code=204)
 def remove_availability_block(
     org_id: str,
-    day: date,
+    block_id: str,
     request: Request,
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ) -> None:
-    """Free a previously blocked date back up for booking."""
+    """Free a previously blocked day/timeslot back up for booking."""
     require_org(user, org_id)
-    block = db.execute(
-        select(AvailabilityBlock).where(
-            AvailabilityBlock.organization_id == org_id,
-            AvailabilityBlock.day == day,
-        )
-    ).scalar_one_or_none()
-    if block is not None:
+    block = db.get(AvailabilityBlock, block_id)
+    if block is not None and block.organization_id == org_id:
+        day_iso = block.day.isoformat()
         db.delete(block)
         audit.record(
             db, org_id=org_id, actor=user, request=request,
             action="availability.unblocked", entity_type="organization", entity_id=org_id,
-            summary=f"Freed {day.isoformat()} back up for booking",
+            summary=f"Freed availability on {day_iso} back up for booking",
         )
         db.commit()
 
@@ -2417,13 +2431,25 @@ def get_site_logo(org_id: str, db: Session = Depends(get_db)) -> Response:
     )
 
 
+def _availability_block_map(
+    db: Session, org_id: str
+) -> dict[date, list[tuple[int | None, int | None]]]:
+    """Map each blocked date to its unavailability windows (whole-day => (None, None))."""
+    out: dict[date, list[tuple[int | None, int | None]]] = {}
+    for b in db.execute(
+        select(AvailabilityBlock).where(AvailabilityBlock.organization_id == org_id)
+    ).scalars().all():
+        out.setdefault(b.day, []).append((b.start_minute, b.end_minute))
+    return out
+
+
 @router.get("/orgs/{org_id}/booking/slots", response_model=BookingSlots)
 def booking_slots(
     org_id: str,
-    days: int = 7,
     db: Session = Depends(get_db),
 ) -> BookingSlots:
-    """PUBLIC: free appointment slots for a broker's self-booking page."""
+    """PUBLIC: free appointment slots for a broker's self-booking page, over the
+    next month (6am–9pm, minus blocked days/timeslots and existing meetings)."""
     org = db.get(Organization, org_id)
     if org is None:
         raise HTTPException(status_code=404, detail="organization not found")
@@ -2433,21 +2459,15 @@ def booking_slots(
             select(Meeting).where(Meeting.organization_id == org_id)
         ).scalars().all()
     ]
-    blocked = set(
-        db.execute(
-            select(AvailabilityBlock.day).where(AvailabilityBlock.organization_id == org_id)
-        ).scalars().all()
-    )
+    today_local = datetime.now(scheduling.tz(org.timezone)).date()
     slots = scheduling.available_slots(
         org.timezone,
         busy,
-        days=min(max(days, 1), 30),
+        days=scheduling.one_month_days(today_local),
         duration_minutes=org.slot_minutes,
-        work_start_hour=org.work_start_hour,
-        work_end_hour=org.work_end_hour,
         slot_minutes=org.slot_minutes,
         workdays=scheduling.parse_workdays(org.workdays),
-        blocked_dates=blocked,
+        blocks=_availability_block_map(db, org_id),
     )
     return BookingSlots(timezone=org.timezone, slots=slots)
 

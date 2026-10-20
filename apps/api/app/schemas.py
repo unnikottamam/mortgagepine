@@ -725,18 +725,30 @@ class OrgSettingsUpdate(BaseModel):
 
 
 class AvailabilityBlockOut(BaseModel):
+    id: str
     day: date
+    start_minute: int | None = None  # minutes from midnight; None/None => whole day
+    end_minute: int | None = None
     note: str | None = None
 
 
 class AvailabilityBlockCreate(BaseModel):
     day: date
+    start_minute: int | None = None
+    end_minute: int | None = None
     note: str | None = None
 
     @field_validator("note")
     @classmethod
     def _note(cls, v: str | None) -> str | None:
         return (v or "").strip() or None
+
+    @field_validator("start_minute", "end_minute")
+    @classmethod
+    def _minute(cls, v: int | None) -> int | None:
+        if v is not None and not (0 <= v <= 24 * 60):
+            raise ValueError("minute must be between 0 and 1440")
+        return v
 
 
 class RsvpOut(BaseModel):

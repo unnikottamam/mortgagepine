@@ -1,12 +1,16 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { CalendarOff, X } from "lucide-react";
+import { CalendarOff, Clock } from "lucide-react";
 import type { AvailabilityBlock } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
+import { cn } from "@/lib/utils";
+
+const BOOK_START_MIN = 6 * 60; // 6:00am
+const BOOK_END_MIN = 21 * 60; // 9:00pm
 
 // App workdays use Mon=0..Sun=6; JS Date.getDay() is Sun=0..Sat=6.
 const appDow = (d: Date) => (d.getDay() + 6) % 7;
@@ -17,116 +21,201 @@ const keyToDate = (k: string) => {
   return new Date(y, m - 1, d, 12);
 };
 const prettyDate = (k: string) =>
-  keyToDate(k).toLocaleDateString(undefined, {
-    weekday: "short",
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-  });
+  keyToDate(k).toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" });
+const minuteLabel = (m: number) => {
+  const h = Math.floor(m / 60);
+  const mm = m % 60;
+  const ampm = h < 12 ? "am" : "pm";
+  const h12 = h % 12 === 0 ? 12 : h % 12;
+  return `${h12}:${pad(mm)}${ampm}`;
+};
 
 export default function AvailabilityCalendar({
   workdays,
+  slotMinutes,
   initialBlocks,
-  block,
-  unblock,
+  addBlock,
+  removeBlock,
 }: {
-  workdays: string; // e.g. "0,1,2,3,4" (Mon=0)
+  workdays: string; // "0,1,2,3,4" (Mon=0)
+  slotMinutes: number;
   initialBlocks: AvailabilityBlock[];
-  block: (day: string) => Promise<boolean>;
-  unblock: (day: string) => Promise<boolean>;
+  addBlock: (data: {
+    day: string;
+    start_minute?: number;
+    end_minute?: number;
+  }) => Promise<AvailabilityBlock | null>;
+  removeBlock: (blockId: string) => Promise<boolean>;
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
-  const [blocked, setBlocked] = useState<Set<string>>(
-    new Set(initialBlocks.map((b) => b.day)),
+  const [blocks, setBlocks] = useState<AvailabilityBlock[]>(initialBlocks);
+  const [selected, setSelected] = useState<string | null>(null);
+
+  const workSet = useMemo(
+    () =>
+      new Set(
+        workdays
+          .split(",")
+          .map((d) => Number(d.trim()))
+          .filter((d) => !Number.isNaN(d)),
+      ),
+    [workdays],
   );
 
-  const workSet = new Set(
-    workdays
-      .split(",")
-      .map((d) => Number(d.trim()))
-      .filter((d) => !Number.isNaN(d)),
-  );
   const today = new Date();
   today.setHours(0, 0, 0, 0);
+  const monthAhead = new Date(today);
+  monthAhead.setMonth(monthAhead.getMonth() + 1);
 
-  function toggle(dayKey: string) {
-    const isBlocked = blocked.has(dayKey);
-    // Optimistic update; revert on failure.
-    setBlocked((prev) => {
-      const next = new Set(prev);
-      if (isBlocked) next.delete(dayKey);
-      else next.add(dayKey);
-      return next;
-    });
+  const step = Math.max(15, slotMinutes || 30);
+  const slotStarts = useMemo(() => {
+    const out: number[] = [];
+    for (let m = BOOK_START_MIN; m + step <= BOOK_END_MIN; m += step) out.push(m);
+    return out;
+  }, [step]);
+
+  const dayBlocks = (k: string) => blocks.filter((b) => b.day === k);
+  const wholeDayBlock = (k: string) =>
+    dayBlocks(k).find((b) => b.start_minute == null || b.end_minute == null);
+  const slotBlock = (k: string, m: number) =>
+    dayBlocks(k).find(
+      (b) => b.start_minute != null && b.end_minute != null && b.start_minute <= m && b.end_minute > m,
+    );
+
+  // Dates with any block, for calendar highlighting.
+  const blockedDates = useMemo(
+    () => [...new Set(blocks.map((b) => b.day))].map(keyToDate),
+    [blocks],
+  );
+
+  function run(action: () => Promise<boolean>, onOk: () => void) {
     start(async () => {
-      const ok = isBlocked ? await unblock(dayKey) : await block(dayKey);
-      if (!ok) {
-        setBlocked((prev) => {
-          const next = new Set(prev);
-          if (isBlocked) next.add(dayKey);
-          else next.delete(dayKey);
-          return next;
-        });
-        toast.error("Could not update availability.");
-      } else {
-        toast.success(isBlocked ? "Date freed up" : "Date marked unavailable");
+      const ok = await action();
+      if (ok) {
+        onOk();
         router.refresh();
-      }
+      } else toast.error("Could not update availability.");
     });
   }
 
-  const selected = [...blocked].map(keyToDate);
-  const sortedKeys = [...blocked].sort();
+  function toggleWholeDay(k: string) {
+    const wd = wholeDayBlock(k);
+    if (wd) {
+      run(() => removeBlock(wd.id), () => {
+        setBlocks((b) => b.filter((x) => x.id !== wd.id));
+        toast.success("Day reopened");
+      });
+    } else {
+      // Blocking the whole day supersedes any timeslot blocks on the server.
+      start(async () => {
+        const created = await addBlock({ day: k });
+        if (created) {
+          setBlocks((b) => [...b.filter((x) => x.day !== k), created]);
+          toast.success("Whole day blocked");
+          router.refresh();
+        } else toast.error("Could not update availability.");
+      });
+    }
+  }
+
+  function toggleSlot(k: string, m: number) {
+    const sb = slotBlock(k, m);
+    if (sb) {
+      run(() => removeBlock(sb.id), () => {
+        setBlocks((b) => b.filter((x) => x.id !== sb.id));
+      });
+    } else {
+      start(async () => {
+        const created = await addBlock({ day: k, start_minute: m, end_minute: m + step });
+        if (created) {
+          setBlocks((b) => [...b, created]);
+          router.refresh();
+        } else toast.error("Could not update availability.");
+      });
+    }
+  }
+
+  const selWholeDay = selected ? wholeDayBlock(selected) : undefined;
 
   return (
-    <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:gap-6">
+    <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:gap-6">
       <div className="flex flex-col gap-2">
         <Calendar
-          mode="multiple"
-          selected={selected}
-          onDayClick={(d) => toggle(key(d))}
-          disabled={[{ before: today }, (d: Date) => !workSet.has(appDow(d))]}
-          modifiersClassNames={{
-            selected: "bg-destructive/15 text-destructive line-through",
-          }}
+          mode="single"
+          selected={selected ? keyToDate(selected) : undefined}
+          onSelect={(d) => d && setSelected(key(d))}
+          disabled={[
+            { before: today },
+            { after: monthAhead },
+            (d: Date) => !workSet.has(appDow(d)),
+          ]}
+          modifiers={{ blocked: blockedDates }}
+          modifiersClassNames={{ blocked: "font-semibold text-destructive underline" }}
           className="rounded-lg border p-2"
         />
-        <p className="text-muted-foreground text-xs">
-          Click a working day to mark it unavailable. Non-working days (set above) and past
-          dates are already closed to booking.
+        <p className="text-muted-foreground max-w-xs text-xs">
+          Bookable 6:00am–9:00pm on working days, for the next month only. Underlined dates have
+          blocked times.
         </p>
       </div>
 
       <div className="min-w-0 flex-1">
-        <p className="mb-2 text-sm font-medium">Days off ({sortedKeys.length})</p>
-        {sortedKeys.length === 0 ? (
-          <p className="text-muted-foreground text-sm">
-            No days blocked. Your recurring weekly schedule applies.
-          </p>
+        {!selected ? (
+          <p className="text-muted-foreground text-sm">Pick a date to set its hours.</p>
         ) : (
-          <ul className="flex flex-col gap-1.5">
-            {sortedKeys.map((k) => (
-              <li
-                key={k}
-                className="flex items-center justify-between rounded-md border px-3 py-1.5 text-sm"
+          <div className="flex flex-col gap-3">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-sm font-medium">{prettyDate(selected)}</span>
+              <Button
+                variant={selWholeDay ? "default" : "outline"}
+                size="sm"
+                onClick={() => toggleWholeDay(selected)}
+                disabled={pending}
               >
-                <span className="flex items-center gap-2">
-                  <CalendarOff className="text-destructive h-4 w-4" />
-                  {prettyDate(k)}
-                </span>
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  aria-label={`Free up ${prettyDate(k)}`}
-                  onClick={() => toggle(k)}
-                  disabled={pending}
-                >
-                  <X className="h-4 w-4" />
-                </Button>
-              </li>
-            ))}
-          </ul>
+                <CalendarOff className="h-4 w-4" />
+                {selWholeDay ? "Day off — reopen" : "Block entire day"}
+              </Button>
+            </div>
+
+            {selWholeDay ? (
+              <p className="text-muted-foreground flex items-center gap-2 rounded-lg border border-dashed p-4 text-sm">
+                <CalendarOff className="h-4 w-4" /> This whole day is blocked — no booking times
+                offered.
+              </p>
+            ) : (
+              <>
+                <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                  <Clock className="h-3.5 w-3.5" /> Tap a time to block it ({step}-min slots)
+                </div>
+                <div className="grid grid-cols-3 gap-1.5 sm:grid-cols-4">
+                  {slotStarts.map((m) => {
+                    const blocked = !!slotBlock(selected, m);
+                    return (
+                      <button
+                        key={m}
+                        type="button"
+                        onClick={() => toggleSlot(selected, m)}
+                        disabled={pending}
+                        aria-pressed={!blocked}
+                        className={cn(
+                          "rounded-md border px-2 py-1.5 text-xs transition-colors",
+                          blocked
+                            ? "border-destructive/40 bg-destructive/10 text-destructive line-through"
+                            : "border-border hover:border-primary/50 hover:bg-primary/5",
+                        )}
+                      >
+                        {minuteLabel(m)}
+                      </button>
+                    );
+                  })}
+                </div>
+                <p className="text-muted-foreground text-xs">
+                  Struck-through times are blocked; all other times are open for booking.
+                </p>
+              </>
+            )}
+          </div>
         )}
       </div>
     </div>

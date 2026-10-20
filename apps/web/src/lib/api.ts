@@ -321,7 +321,13 @@ export type OrgSettings = {
   commission_rate: number; // org default finder's-fee rate, fraction (0.01 = 1%)
 };
 
-export type AvailabilityBlock = { day: string; note: string | null }; // day: YYYY-MM-DD
+export type AvailabilityBlock = {
+  id: string;
+  day: string; // YYYY-MM-DD
+  start_minute: number | null; // minutes from midnight; null/null => whole day
+  end_minute: number | null;
+  note: string | null;
+};
 
 export type Document = {
   id: string;
@@ -861,11 +867,13 @@ export const api = {
   getAvailabilityBlocks: (orgId: string) =>
     apiGet<AvailabilityBlock[]>(`/v1/orgs/${orgId}/availability/blocks`, [], { auth: true }),
 
-  addAvailabilityBlock: (orgId: string, day: string, note?: string) =>
-    apiPostAuth<AvailabilityBlock>(`/v1/orgs/${orgId}/availability/blocks`, { day, note }),
+  addAvailabilityBlock: (
+    orgId: string,
+    data: { day: string; start_minute?: number; end_minute?: number; note?: string },
+  ) => apiPostAuth<AvailabilityBlock>(`/v1/orgs/${orgId}/availability/blocks`, data),
 
-  removeAvailabilityBlock: (orgId: string, day: string) =>
-    apiDelete(`/v1/orgs/${orgId}/availability/blocks/${day}`),
+  removeAvailabilityBlock: (orgId: string, blockId: string) =>
+    apiDelete(`/v1/orgs/${orgId}/availability/blocks/${blockId}`),
 
   getCalendarFeed: (orgId: string) =>
     apiGet<{ url: string; timezone: string }>(

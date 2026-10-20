@@ -36,13 +36,6 @@ const LEADS = [
   { v: 120, l: "2 hours before" },
   { v: 240, l: "4 hours before" },
 ];
-const HOURS = Array.from({ length: 24 }, (_, h) => h);
-
-function hourLabel(h: number) {
-  const ampm = h < 12 ? "AM" : "PM";
-  const h12 = h % 12 === 0 ? 12 : h % 12;
-  return `${h12}:00 ${ampm}`;
-}
 
 export default function SettingsForm({
   settings,
@@ -54,8 +47,6 @@ export default function SettingsForm({
   const router = useRouter();
   const [pending, start] = useTransition();
   const [tz, setTz] = useState(settings.timezone);
-  const [startHour, setStartHour] = useState(String(settings.work_start_hour));
-  const [endHour, setEndHour] = useState(String(settings.work_end_hour));
   const [slot, setSlot] = useState(String(settings.slot_minutes));
   const [lead, setLead] = useState(String(settings.reminder_lead_minutes));
   const [days, setDays] = useState<Set<number>>(
@@ -77,10 +68,6 @@ export default function SettingsForm({
   }
 
   function submit() {
-    if (Number(endHour) <= Number(startHour)) {
-      toast.error("End hour must be after start hour.");
-      return;
-    }
     if (days.size === 0) {
       toast.error("Pick at least one working day.");
       return;
@@ -88,8 +75,6 @@ export default function SettingsForm({
     start(async () => {
       const ok = await save({
         timezone: tz,
-        work_start_hour: Number(startHour),
-        work_end_hour: Number(endHour),
         slot_minutes: Number(slot),
         reminder_lead_minutes: Number(lead),
         workdays: [...days].sort((a, b) => a - b).join(","),
@@ -110,24 +95,6 @@ export default function SettingsForm({
             <SelectTrigger><SelectValue /></SelectTrigger>
             <SelectContent>
               {TIMEZONES.map((z) => <SelectItem key={z} value={z}>{z}</SelectItem>)}
-            </SelectContent>
-          </Select>
-        </div>
-        <div className="flex flex-col gap-1.5">
-          <Label>Day starts</Label>
-          <Select value={startHour} onValueChange={(v) => v && setStartHour(String(v))}>
-            <SelectTrigger><SelectValue /></SelectTrigger>
-            <SelectContent>
-              {HOURS.map((h) => <SelectItem key={h} value={String(h)}>{hourLabel(h)}</SelectItem>)}
-            </SelectContent>
-          </Select>
-        </div>
-        <div className="flex flex-col gap-1.5">
-          <Label>Day ends</Label>
-          <Select value={endHour} onValueChange={(v) => v && setEndHour(String(v))}>
-            <SelectTrigger><SelectValue /></SelectTrigger>
-            <SelectContent>
-              {HOURS.map((h) => <SelectItem key={h} value={String(h)}>{hourLabel(h)}</SelectItem>)}
             </SelectContent>
           </Select>
         </div>
@@ -167,7 +134,8 @@ export default function SettingsForm({
           ))}
         </div>
         <p className="text-muted-foreground text-xs">
-          Public booking offers {slot}-min slots on these days, {hourLabel(Number(startHour))}–{hourLabel(Number(endHour))}.
+          Public booking offers {slot}-min slots on these days, 6:00 AM–9:00 PM. Block specific
+          dates or times in the availability calendar below.
         </p>
       </div>
 

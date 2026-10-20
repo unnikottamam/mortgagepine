@@ -104,23 +104,31 @@ class Organization(Base):
 
 
 class AvailabilityBlock(Base):
-    """A specific date the org is unavailable for booking (day off / holiday).
+    """A block of unavailability on a specific date (day off / busy window).
 
-    Layered on top of the recurring weekly schedule (workdays + hours): the
-    public booking page skips these dates entirely.
+    Layered on top of the recurring weekly schedule (workdays): the public
+    booking page drops these from its 6am–9pm slot grid. A whole-day block has
+    start_minute/end_minute NULL; a timeslot block sets both (minutes from
+    midnight, e.g. 360 = 6:00am). Multiple blocks per day are allowed.
     """
 
     __tablename__ = "availability_blocks"
-    __table_args__ = (UniqueConstraint("organization_id", "day", name="uq_org_block_day"),)
 
     id: Mapped[str] = mapped_column(String, primary_key=True, default=_id)
     day: Mapped[date] = mapped_column(Date, index=True)
+    # NULL/NULL => the whole day is blocked. Otherwise the [start, end) window.
+    start_minute: Mapped[int | None] = mapped_column(nullable=True)
+    end_minute: Mapped[int | None] = mapped_column(nullable=True)
     note: Mapped[str | None] = mapped_column(String, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     organization_id: Mapped[str] = mapped_column(
         ForeignKey("organizations.id", ondelete="CASCADE"), index=True
     )
+
+    @property
+    def is_full_day(self) -> bool:
+        return self.start_minute is None or self.end_minute is None
 
 
 class User(Base):

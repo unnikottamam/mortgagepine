@@ -59,21 +59,48 @@ def test_available_slots_honors_custom_hours_and_days():
         assert 10 <= local.hour < 12
 
 
-def test_available_slots_skips_blocked_dates():
+def test_available_slots_skips_whole_day_blocks():
     from zoneinfo import ZoneInfo
 
     tz = ZoneInfo("America/Toronto")
-    # Block every date that has slots in the window -> no slots remain.
     base = available_slots("America/Toronto", busy=[], days=14)
-    blocked = {s.astimezone(tz).date() for s in base}
-    after = available_slots("America/Toronto", busy=[], days=14, blocked_dates=blocked)
+    # Whole-day block every date that has slots -> none remain.
+    blocks = {s.astimezone(tz).date(): [(None, None)] for s in base}
+    after = available_slots("America/Toronto", busy=[], days=14, blocks=blocks)
     assert after == []
-    # Blocking just one date removes only that date's slots.
+    # Blocking one date removes only that date's slots.
     if base:
-        one = next(iter(blocked))
-        partial = available_slots("America/Toronto", busy=[], days=14, blocked_dates={one})
+        one = next(iter(blocks))
+        partial = available_slots("America/Toronto", busy=[], days=14, blocks={one: [(None, None)]})
         assert all(s.astimezone(tz).date() != one for s in partial)
         assert len(partial) < len(base)
+
+
+def test_available_slots_skips_timeslot_block():
+    from zoneinfo import ZoneInfo
+
+    tz = ZoneInfo("America/Toronto")
+    base = available_slots("America/Toronto", busy=[], days=14, slot_minutes=30)
+    assert base, "expected some slots in the 6am-9pm window"
+    first = base[0].astimezone(tz)
+    day = first.date()
+    start_min = first.hour * 60 + first.minute
+    # Block just that one 30-min slot on that day.
+    blocks = {day: [(start_min, start_min + 30)]}
+    after = available_slots("America/Toronto", busy=[], days=14, slot_minutes=30, blocks=blocks)
+    assert base[0] not in after
+    # Other slots on the same day survive.
+    assert any(s.astimezone(tz).date() == day for s in after)
+
+
+def test_booking_window_is_6am_to_9pm():
+    from zoneinfo import ZoneInfo
+
+    tz = ZoneInfo("America/Toronto")
+    slots = available_slots("America/Toronto", busy=[], days=14, slot_minutes=60)
+    for s in slots:
+        local = s.astimezone(tz)
+        assert 6 <= local.hour < 21
 
 
 def test_add_recurrence():

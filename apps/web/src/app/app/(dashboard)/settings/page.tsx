@@ -1,5 +1,5 @@
 import { revalidatePath } from "next/cache";
-import { api, type OrgSettings, type SiteContent } from "@/lib/api";
+import { api, type AvailabilityBlock, type OrgSettings, type SiteContent } from "@/lib/api";
 import { getCurrentUser } from "@/lib/session";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
@@ -57,20 +57,24 @@ export default async function SettingsPage() {
     return ok;
   }
 
-  async function blockDate(day: string): Promise<boolean> {
+  async function addBlock(data: {
+    day: string;
+    start_minute?: number;
+    end_minute?: number;
+  }): Promise<AvailabilityBlock | null> {
     "use server";
     const u = await getCurrentUser();
-    if (!u) return false;
-    const res = await api.addAvailabilityBlock(u.organizationId, day);
+    if (!u) return null;
+    const res = await api.addAvailabilityBlock(u.organizationId, data);
     revalidatePath("/settings");
-    return res !== null;
+    return res;
   }
 
-  async function unblockDate(day: string): Promise<boolean> {
+  async function removeBlock(blockId: string): Promise<boolean> {
     "use server";
     const u = await getCurrentUser();
     if (!u) return false;
-    const ok = await api.removeAvailabilityBlock(u.organizationId, day);
+    const ok = await api.removeAvailabilityBlock(u.organizationId, blockId);
     revalidatePath("/settings");
     return ok;
   }
@@ -111,15 +115,17 @@ export default async function SettingsPage() {
             <div>
               <h3 className="text-sm font-semibold">Availability calendar</h3>
               <p className="text-muted-foreground text-sm">
-                Block specific dates (holidays, vacation) on top of your weekly schedule.
-                Blocked dates are removed from your public booking page.
+                Booking is offered 6:00am–9:00pm on your working days for the next month. Pick a
+                date to block the whole day or individual timeslots — blocked times are removed
+                from your public booking page.
               </p>
             </div>
             <AvailabilityCalendar
               workdays={settings.workdays}
+              slotMinutes={settings.slot_minutes}
               initialBlocks={blocks}
-              block={blockDate}
-              unblock={unblockDate}
+              addBlock={addBlock}
+              removeBlock={removeBlock}
             />
           </div>
         </CardContent>
