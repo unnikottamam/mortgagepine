@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { PhoneInput } from "@/components/phone-input";
+import { FieldError } from "@/components/field-error";
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
@@ -83,6 +84,7 @@ function DealApplicants({
   const [role, setRole] = useState("CO_BORROWER");
   const [form, setForm] = useState({ first_name: "", last_name: "", email: "", phone: "" });
   const [existingId, setExistingId] = useState("");
+  const [errors, setErrors] = useState<{ first_name?: string; contact?: string }>({});
 
   const onDeal = new Set(deal.applicants.map((a) => a.contact_id));
   const pickable = contacts.filter((c) => !onDeal.has(c.id));
@@ -100,16 +102,18 @@ function DealApplicants({
   function addApplicant() {
     if (mode === "existing") {
       if (!existingId) {
-        toast.error("Pick a contact.");
+        setErrors({ contact: "Pick a contact." });
         return;
       }
+      setErrors({});
       run(() => add(deal.id, { contact_id: existingId, role }), "Applicant added");
       setExistingId("");
     } else {
       if (!form.first_name.trim()) {
-        toast.error("Enter at least a first name.");
+        setErrors({ first_name: "Enter at least a first name." });
         return;
       }
+      setErrors({});
       run(
         () =>
           add(deal.id, {
@@ -181,13 +185,13 @@ function DealApplicants({
 
       <div className="flex flex-col gap-2 border-t pt-3">
         <div className="flex gap-1">
-          <Button size="sm" variant={mode === "new" ? "default" : "outline"} onClick={() => setMode("new")}>
+          <Button size="sm" variant={mode === "new" ? "default" : "outline"} onClick={() => { setMode("new"); setErrors({}); }}>
             New person
           </Button>
           <Button
             size="sm"
             variant={mode === "existing" ? "default" : "outline"}
-            onClick={() => setMode("existing")}
+            onClick={() => { setMode("existing"); setErrors({}); }}
           >
             Existing contact
           </Button>
@@ -195,7 +199,15 @@ function DealApplicants({
 
         {mode === "new" ? (
           <div className="grid gap-2 sm:grid-cols-2">
-            <Input placeholder="First name" value={form.first_name} onChange={(e) => setForm({ ...form, first_name: e.target.value })} />
+            <div className="flex flex-col gap-1.5">
+              <Input
+                placeholder="First name"
+                value={form.first_name}
+                onChange={(e) => { setForm({ ...form, first_name: e.target.value }); setErrors((x) => ({ ...x, first_name: undefined })); }}
+                aria-invalid={!!errors.first_name}
+              />
+              <FieldError message={errors.first_name} />
+            </div>
             <Input placeholder="Last name" value={form.last_name} onChange={(e) => setForm({ ...form, last_name: e.target.value })} />
             <Input type="email" placeholder="Email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
             <PhoneInput value={form.phone} onChange={(v) => setForm({ ...form, phone: v })} />
@@ -203,8 +215,8 @@ function DealApplicants({
         ) : (
           <div className="flex flex-col gap-1.5">
             <Label>Contact</Label>
-            <Select value={existingId} onValueChange={(v) => v && setExistingId(String(v))}>
-              <SelectTrigger><SelectValue placeholder={pickable.length ? "Pick a contact" : "No other contacts"} /></SelectTrigger>
+            <Select value={existingId} onValueChange={(v) => { if (v) setExistingId(String(v)); setErrors((x) => ({ ...x, contact: undefined })); }}>
+              <SelectTrigger aria-invalid={!!errors.contact}><SelectValue placeholder={pickable.length ? "Pick a contact" : "No other contacts"} /></SelectTrigger>
               <SelectContent>
                 {pickable.map((c) => (
                   <SelectItem key={c.id} value={c.id}>
@@ -213,6 +225,7 @@ function DealApplicants({
                 ))}
               </SelectContent>
             </Select>
+            <FieldError message={errors.contact} />
           </div>
         )}
 
