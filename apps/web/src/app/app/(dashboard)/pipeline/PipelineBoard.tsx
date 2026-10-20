@@ -2,8 +2,11 @@
 
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
-import type { Deal } from "@/lib/api";
+import { Plus } from "lucide-react";
+import type { Deal, DealCreateInput } from "@/lib/api";
 import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
+import { NewDealForm } from "@/components/new-deal-form";
 
 const STAGES: { key: string; label: string }[] = [
   { key: "INQUIRY", label: "Inquiry" },
@@ -26,14 +29,27 @@ const money = new Intl.NumberFormat("en-CA", {
 export default function PipelineBoard({
   initialDeals,
   moveDeal,
+  createDeal,
+  contacts,
 }: {
   initialDeals: Deal[];
   moveDeal: (dealId: string, stage: string) => Promise<boolean>;
+  createDeal: (data: DealCreateInput) => Promise<boolean>;
+  contacts: { id: string; name: string }[];
 }) {
   const [deals, setDeals] = useState<Deal[]>(initialDeals);
   const [dragId, setDragId] = useState<string | null>(null);
   const [overStage, setOverStage] = useState<string | null>(null);
+  const [creating, setCreating] = useState(false);
   const [, startTransition] = useTransition();
+
+  // Reflect fresh server data (e.g. after creating a deal triggers a refresh)
+  // by adjusting state during render when the prop identity changes.
+  const [prevInitial, setPrevInitial] = useState(initialDeals);
+  if (initialDeals !== prevInitial) {
+    setPrevInitial(initialDeals);
+    setDeals(initialDeals);
+  }
 
   function onDrop(stage: string) {
     const id = dragId;
@@ -57,7 +73,20 @@ export default function PipelineBoard({
   }
 
   return (
-    <div className="grid grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] gap-3">
+    <div className="flex flex-col gap-4">
+      <div className="flex justify-end">
+        <Button size="sm" onClick={() => setCreating((c) => !c)}>
+          <Plus className="h-4 w-4" /> New deal
+        </Button>
+      </div>
+      {creating && (
+        <NewDealForm
+          create={createDeal}
+          onDone={() => setCreating(false)}
+          contacts={contacts}
+        />
+      )}
+      <div className="grid grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] gap-3">
       {STAGES.map((col) => {
         const cards = deals.filter((d) => d.stage === col.key);
         const total = cards.reduce((s, d) => s + (d.loan_amount ?? 0), 0);
@@ -125,6 +154,7 @@ export default function PipelineBoard({
           </div>
         );
       })}
+      </div>
     </div>
   );
 }

@@ -1,5 +1,5 @@
 import { revalidatePath } from "next/cache";
-import { api } from "@/lib/api";
+import { api, type DealCreateInput } from "@/lib/api";
 import { getCurrentUser } from "@/lib/session";
 import PipelineBoard from "./PipelineBoard";
 
@@ -8,7 +8,11 @@ export const dynamic = "force-dynamic";
 export default async function PipelinePage() {
   const user = await getCurrentUser();
   const orgId = user?.organizationId ?? "";
-  const deals = await api.getDeals(orgId);
+  const [deals, contacts] = await Promise.all([api.getDeals(orgId), api.getContacts(orgId)]);
+  const contactOpts = contacts.map((c) => ({
+    id: c.id,
+    name: [c.first_name, c.last_name].filter(Boolean).join(" "),
+  }));
 
   async function moveDeal(dealId: string, stage: string): Promise<boolean> {
     "use server";
@@ -17,6 +21,15 @@ export default async function PipelinePage() {
     const updated = await api.updateDealStage(u.organizationId, dealId, stage);
     revalidatePath("/pipeline");
     return updated !== null;
+  }
+
+  async function createDeal(data: DealCreateInput): Promise<boolean> {
+    "use server";
+    const u = await getCurrentUser();
+    if (!u) return false;
+    const created = await api.createDeal(u.organizationId, data);
+    revalidatePath("/pipeline");
+    return created !== null;
   }
 
   return (
@@ -28,7 +41,12 @@ export default async function PipelinePage() {
           {deals.length === 1 ? "" : "s"}.
         </p>
       </div>
-      <PipelineBoard initialDeals={deals} moveDeal={moveDeal} />
+      <PipelineBoard
+        initialDeals={deals}
+        moveDeal={moveDeal}
+        createDeal={createDeal}
+        contacts={contactOpts}
+      />
     </div>
   );
 }

@@ -98,6 +98,17 @@ export type DealDetailsUpdate = {
   commission_rate?: number | null;
 };
 
+export type DealCreateInput = {
+  contact_id: string;
+  stage?: string;
+  product?: string | null;
+  loan_amount?: number | null;
+  interest_rate?: number | null;
+  lender?: string | null;
+  closing_date?: string | null;
+  commission_rate?: number | null;
+};
+
 export type Lead = {
   id: string;
   name: string | null;
@@ -449,6 +460,9 @@ export const api = {
 
   updateDealDetails: (orgId: string, dealId: string, data: DealDetailsUpdate) =>
     apiPatch<Deal>(`/v1/orgs/${orgId}/deals/${dealId}/details`, data),
+
+  createDeal: (orgId: string, data: DealCreateInput) =>
+    apiPostAuth<Deal>(`/v1/orgs/${orgId}/deals`, data),
 
   getLeads: (orgId: string, status?: string) =>
     apiGet<Lead[]>(

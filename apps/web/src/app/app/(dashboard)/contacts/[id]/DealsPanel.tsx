@@ -1,0 +1,48 @@
+"use client";
+
+import { useState } from "react";
+import { Plus } from "lucide-react";
+import type { Deal, DealCreateInput, DealDetailsUpdate } from "@/lib/api";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { NewDealForm } from "@/components/new-deal-form";
+import DealFinancials from "./DealFinancials";
+
+export default function DealsPanel({
+  deals,
+  contactId,
+  create,
+  save,
+}: {
+  deals: Deal[];
+  contactId: string;
+  create: (data: DealCreateInput) => Promise<boolean>;
+  save: (dealId: string, data: DealDetailsUpdate) => Promise<boolean>;
+}) {
+  const [creating, setCreating] = useState(false);
+
+  return (
+    <Card>
+      <CardHeader className="flex flex-row items-center justify-between">
+        <CardTitle className="text-base">Deals</CardTitle>
+        <Button variant="outline" size="sm" onClick={() => setCreating((c) => !c)}>
+          <Plus className="h-4 w-4" /> New deal
+        </Button>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-3">
+        {creating && (
+          <NewDealForm create={create} onDone={() => setCreating(false)} contactId={contactId} />
+        )}
+        {deals.length === 0 ? (
+          !creating && (
+            <p className="text-muted-foreground text-sm">
+              No deals yet. Start one with “New deal”.
+            </p>
+          )
+        ) : (
+          deals.map((d) => <DealFinancials key={d.id} deal={d} save={save} />)
+        )}
+      </CardContent>
+    </Card>
+  );
+}

@@ -280,7 +280,25 @@ class DealCreate(BaseModel):
     contact_id: str
     product: str | None = None
     loan_amount: float | None = None
+    interest_rate: float | None = None
+    lender: str | None = None
+    closing_date: datetime | None = None
+    commission_rate: float | None = None
     stage: str = "INQUIRY"
+
+    @field_validator("loan_amount")
+    @classmethod
+    def _amount(cls, v: float | None) -> float | None:
+        if v is not None and v < 0:
+            raise ValueError("loan amount can't be negative")
+        return v
+
+    @field_validator("interest_rate", "commission_rate")
+    @classmethod
+    def _rate(cls, v: float | None) -> float | None:
+        if v is not None and not (0 <= v <= 1):
+            raise ValueError("rate must be a fraction between 0 and 1")
+        return v
 
 
 class ContactRow(BaseModel):

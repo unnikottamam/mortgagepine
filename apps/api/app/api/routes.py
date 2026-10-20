@@ -724,8 +724,12 @@ def create_deal(
         organization_id=org_id,
         contact_id=payload.contact_id,
         stage=stage,
-        product=payload.product,
+        product=(payload.product or "").strip() or None,
         loan_amount=payload.loan_amount,
+        interest_rate=payload.interest_rate,
+        lender=(payload.lender or "").strip() or None,
+        closing_date=payload.closing_date,
+        commission_rate=payload.commission_rate,
     )
     db.add(deal)
     db.flush()

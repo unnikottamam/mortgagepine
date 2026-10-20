@@ -342,7 +342,14 @@ privacy/mortgage compliance advisor **before** building the credit/lender path.
   and Auth.js assumes Next owns auth.)_
 - ✅ **Pipeline board**: `/app/pipeline` — deals grouped by stage, drag between
   columns (optimistic UI) → `PATCH /v1/orgs/{org}/deals/{id}`; list + create
-  deal endpoints; per-column totals. Seed spreads deals across stages.
+  deal endpoints; per-column totals (value + expected commission). Seed spreads
+  deals across stages.
+- ✅ **Deal creation + editing UI**: "New deal" on the pipeline (contact picker)
+  and on the contact page (fixed contact) → `POST …/deals` with stage, product,
+  loan amount, rate, lender, closing date, and optional commission override; a
+  per-deal financials editor (`DealFinancials`) on the contact page edits the
+  same via `PATCH …/deals/{id}/details`. Previously deals only arose from lead
+  conversion and were read-only.
 - ✅ **Leads inbox**: `/app/leads` — list with status filter tabs, inline status
   change (NEW→CONTACTED→QUALIFIED→CONVERTED/LOST), and **convert → Contact**;
   backend list/filter/patch/convert endpoints. Public lead intake already feeds it.

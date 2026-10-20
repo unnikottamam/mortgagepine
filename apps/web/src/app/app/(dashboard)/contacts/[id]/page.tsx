@@ -9,9 +9,14 @@ import { getCurrentUser } from "@/lib/session";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import type { DealDetailsUpdate, QualificationInput, QualificationResult } from "@/lib/api";
+import type {
+  DealCreateInput,
+  DealDetailsUpdate,
+  QualificationInput,
+  QualificationResult,
+} from "@/lib/api";
 import AddActivity from "./AddActivity";
-import DealFinancials from "./DealFinancials";
+import DealsPanel from "./DealsPanel";
 import ContactInfo from "./ContactInfo";
 import Documents from "./Documents";
 import ContactAffordability from "./ContactAffordability";
@@ -125,6 +130,15 @@ export default async function ContactDetailPage({ params }: PageProps<"/app/cont
     const u = await getCurrentUser();
     if (!u) return false;
     const res = await api.updateDealDetails(u.organizationId, dealId, data);
+    revalidatePath(`/contacts/${id}`);
+    return res !== null;
+  }
+
+  async function createDeal(data: DealCreateInput): Promise<boolean> {
+    "use server";
+    const u = await getCurrentUser();
+    if (!u) return false;
+    const res = await api.createDeal(u.organizationId, data);
     revalidatePath(`/contacts/${id}`);
     return res !== null;
   }
@@ -303,22 +317,12 @@ export default async function ContactDetailPage({ params }: PageProps<"/app/cont
         </CardContent>
       </Card>
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Deals</CardTitle>
-        </CardHeader>
-        <CardContent>
-          {contact.deals.length === 0 ? (
-            <p className="text-muted-foreground text-sm">No deals yet.</p>
-          ) : (
-            <div className="flex flex-col gap-3">
-              {contact.deals.map((d) => (
-                <DealFinancials key={d.id} deal={d} save={saveDealDetails} />
-              ))}
-            </div>
-          )}
-        </CardContent>
-      </Card>
+      <DealsPanel
+        deals={contact.deals}
+        contactId={contact.id}
+        create={createDeal}
+        save={saveDealDetails}
+      />
 
       <Card>
         <CardHeader>
