@@ -61,6 +61,7 @@ export default function PipelineBoard({
       {STAGES.map((col) => {
         const cards = deals.filter((d) => d.stage === col.key);
         const total = cards.reduce((s, d) => s + (d.loan_amount ?? 0), 0);
+        const commissionTotal = cards.reduce((s, d) => s + (d.expected_commission ?? 0), 0);
         return (
           <div
             key={col.key}
@@ -82,7 +83,10 @@ export default function PipelineBoard({
               </span>
             </div>
             {total > 0 && (
-              <span className="text-muted-foreground px-2 pb-2 text-xs">{money.format(total)}</span>
+              <span className="text-muted-foreground px-2 pb-2 text-xs">
+                {money.format(total)}
+                {commissionTotal > 0 && ` · ~${money.format(commissionTotal)} comm.`}
+              </span>
             )}
             <div className="flex min-h-16 flex-col gap-2">
               {cards.map((d) => (
@@ -101,6 +105,11 @@ export default function PipelineBoard({
                   </p>
                   {d.loan_amount != null && (
                     <p className="text-primary mt-0.5 font-semibold">{money.format(d.loan_amount)}</p>
+                  )}
+                  {d.expected_commission != null && (
+                    <p className="text-muted-foreground mt-0.5 text-xs">
+                      ~{money.format(d.expected_commission)} commission
+                    </p>
                   )}
                   {d.product && (
                     <p className="text-muted-foreground mt-1 text-xs">{d.product}</p>

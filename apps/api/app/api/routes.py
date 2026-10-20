@@ -4,6 +4,7 @@ import base64
 import csv
 import io
 from datetime import UTC, datetime, timedelta
+from decimal import Decimal
 from uuid import uuid4
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
@@ -64,6 +65,7 @@ from app.schemas import (
     DealIncomeRow,
     DealOut,
     DealStageUpdate,
+    DealUpdate,
     DocumentConfirm,
     DocumentOut,
     EmailSend,
@@ -158,11 +160,6 @@ def dashboard(
     )
 
 
-# A deal's gross commission is roughly this share of the funded loan amount.
-# Finder's fees vary by lender/product; this is a labelled estimate, not a payout.
-COMMISSION_RATE = 0.01
-
-
 @router.get("/orgs/{org_id}/reports", response_model=ReportsOut)
 def reports(
     org_id: str,
@@ -170,11 +167,31 @@ def reports(
     user: User = Depends(get_current_user),
 ) -> ReportsOut:
     """Phase 4 analytics: pipeline value by stage, lead→deal conversion by source,
-    funded volume (incl. last 6 months) and an estimated commission."""
+    funded volume (incl. last 6 months), and commission — both the expected
+    commission across the open pipeline and the earned commission on funded
+    deals, using each deal's effective rate (override or org default).
+
+    A deal's gross commission is a share of the loan amount (a labelled estimate
+    of a finder's fee, not a payout — fees vary by lender/product)."""
     require_org(user, org_id)
+    org_rate = _org_commission_rate(db, org_id)
 
     def amt(x) -> float:
         return float(x) if x is not None else 0.0
+
+    def commission_sum(stages: list[DealStage]) -> float:
+        """Sum loan_amount × effective rate over deals in the given stages."""
+        rows = db.execute(
+            select(Deal.loan_amount, Deal.commission_rate).where(
+                Deal.organization_id == org_id,
+                Deal.stage.in_(stages),
+                Deal.loan_amount.isnot(None),
+            )
+        ).all()
+        total = Decimal(0)
+        for loan, rate in rows:
+            total += loan * (rate if rate is not None else org_rate)
+        return round(float(total), 2)
 
     # Pipeline value by stage (active stages only — exclude LOST and FUNDED).
     active = [s for s in DealStage if s not in (DealStage.LOST, DealStage.FUNDED)]
@@ -242,8 +259,9 @@ def reports(
         lead_count=lead_count,
         converted_count=converted_count,
         conversion_rate=(converted_count / lead_count) if lead_count else 0.0,
-        commission_rate=COMMISSION_RATE,
-        estimated_commission=funded_volume * COMMISSION_RATE,
+        commission_rate=float(org_rate),
+        estimated_commission=commission_sum([DealStage.FUNDED]),
+        pipeline_commission=commission_sum(active),
         pipeline=pipeline,
         sources=sources,
         funded_by_month=funded_by_month,
@@ -533,14 +551,38 @@ def convert_lead(
     return LeadConvertOut(contact_id=contact.id, deal_id=deal_id)
 
 
-def _deal_out(deal: Deal, contact: Contact, applicant_names: list[str] | None = None) -> DealOut:
+def _org_commission_rate(db: Session, org_id: str) -> Decimal:
+    org = db.get(Organization, org_id)
+    return org.commission_rate if org is not None else Decimal("0.01")
+
+
+def _effective_commission_rate(deal: Deal, org_rate: Decimal) -> Decimal:
+    """A deal's commission rate: its own override, else the org default."""
+    return deal.commission_rate if deal.commission_rate is not None else org_rate
+
+
+def _deal_out(
+    deal: Deal,
+    contact: Contact,
+    org_rate: Decimal,
+    applicant_names: list[str] | None = None,
+) -> DealOut:
     name = " ".join(filter(None, [contact.first_name, contact.last_name]))
+    loan = float(deal.loan_amount) if deal.loan_amount is not None else None
+    rate = _effective_commission_rate(deal, org_rate)
     return DealOut(
         id=deal.id,
         stage=deal.stage.value,
-        loan_amount=float(deal.loan_amount) if deal.loan_amount is not None else None,
+        loan_amount=loan,
+        interest_rate=float(deal.interest_rate) if deal.interest_rate is not None else None,
         product=deal.product,
         lender=deal.lender,
+        closing_date=deal.closing_date,
+        commission_rate=float(rate),
+        commission_rate_override=(
+            float(deal.commission_rate) if deal.commission_rate is not None else None
+        ),
+        expected_commission=round(loan * float(rate), 2) if loan is not None else None,
         contact_id=deal.contact_id,
         contact_name=name,
         applicant_names=applicant_names if applicant_names else [name],
@@ -572,7 +614,8 @@ def list_deals(
         by_deal.setdefault(a.deal_id, []).append(
             " ".join(filter(None, [c.first_name, c.last_name]))
         )
-    return [_deal_out(deal, contact, by_deal.get(deal.id)) for deal, contact in rows]
+    org_rate = _org_commission_rate(db, org_id)
+    return [_deal_out(deal, contact, org_rate, by_deal.get(deal.id)) for deal, contact in rows]
 
 
 @router.patch("/orgs/{org_id}/deals/{deal_id}", response_model=DealOut)
@@ -620,7 +663,44 @@ def update_deal_stage(
             db.commit()
 
     contact = db.get(Contact, deal.contact_id)
-    return _deal_out(deal, contact)
+    return _deal_out(deal, contact, _org_commission_rate(db, org_id))
+
+
+@router.patch("/orgs/{org_id}/deals/{deal_id}/details", response_model=DealOut)
+def update_deal_details(
+    org_id: str,
+    deal_id: str,
+    payload: DealUpdate,
+    request: Request,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> DealOut:
+    """Edit a deal's financials (loan amount, rate, product, lender, closing
+    date, commission rate). Commission rate may be sent as null to clear a
+    per-deal override and fall back to the org default."""
+    require_org(user, org_id)
+    deal = db.get(Deal, deal_id)
+    if deal is None or deal.organization_id != org_id:
+        raise HTTPException(status_code=404, detail="deal not found")
+
+    data = payload.model_dump(exclude_unset=True)
+    for field in ("loan_amount", "interest_rate", "product", "lender", "closing_date",
+                  "commission_rate"):
+        if field in data:
+            value = data[field]
+            if field in ("product", "lender") and isinstance(value, str):
+                value = value.strip() or None
+            setattr(deal, field, value)
+    if data:
+        audit.record(
+            db, org_id=org_id, actor=user, request=request,
+            action="deal.updated", entity_type="deal", entity_id=deal.id,
+            summary=f"Updated deal details ({', '.join(sorted(data))})",
+        )
+    db.commit()
+    db.refresh(deal)
+    contact = db.get(Contact, deal.contact_id)
+    return _deal_out(deal, contact, _org_commission_rate(db, org_id))
 
 
 @router.post("/orgs/{org_id}/deals", response_model=DealOut, status_code=201)
@@ -667,7 +747,7 @@ def create_deal(
     )
     db.commit()
     db.refresh(deal)
-    return _deal_out(deal, contact)
+    return _deal_out(deal, contact, _org_commission_rate(db, org_id))
 
 
 def _checklist_out(db: Session, item: ChecklistItem) -> ChecklistItemOut:
@@ -1019,6 +1099,7 @@ def get_contact(
     deals = db.execute(
         select(Deal).where(Deal.contact_id == contact_id).order_by(Deal.created_at)
     ).scalars().all()
+    org_rate = _org_commission_rate(db, org_id)
     activities = db.execute(
         select(Activity)
         .where(Activity.contact_id == contact_id)
@@ -1033,7 +1114,7 @@ def get_contact(
         phone=contact.phone,
         address=contact.address,
         created_at=contact.created_at,
-        deals=[_deal_out(d, contact) for d in deals],
+        deals=[_deal_out(d, contact, org_rate) for d in deals],
         activities=[ActivityOut.model_validate(a) for a in activities],
     )
 
@@ -2003,6 +2084,8 @@ def update_org_settings(
     for field in ("work_start_hour", "work_end_hour", "slot_minutes", "reminder_lead_minutes"):
         if field in data and data[field] is not None:
             setattr(org, field, data[field])
+    if data.get("commission_rate") is not None:
+        org.commission_rate = Decimal(str(data["commission_rate"]))
     if "workdays" in data and data["workdays"] is not None:
         # normalize via the parser so bad input can't persist
         days = sorted(scheduling.parse_workdays(data["workdays"]))

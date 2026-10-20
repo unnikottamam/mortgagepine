@@ -124,8 +124,9 @@ class ReportsOut(BaseModel):
     lead_count: int
     converted_count: int
     conversion_rate: float
-    commission_rate: float  # the assumed rate used for the estimate
-    estimated_commission: float
+    commission_rate: float  # the org default rate used for the estimate
+    estimated_commission: float  # on funded volume (per-deal effective rates)
+    pipeline_commission: float  # expected commission across the open pipeline
     pipeline: list[ReportStageRow]
     sources: list[ReportSourceRow]
     funded_by_month: list[ReportMonthRow]
@@ -208,11 +209,42 @@ class DealOut(BaseModel):
     id: str
     stage: str
     loan_amount: float | None = None
+    interest_rate: float | None = None
     product: str | None = None
     lender: str | None = None
+    closing_date: datetime | None = None
+    commission_rate: float  # effective rate (deal override or org default), fraction
+    commission_rate_override: float | None = None  # per-deal override, if set
+    expected_commission: float | None = None  # loan_amount * effective rate
     contact_id: str
     contact_name: str  # primary applicant (back-compat)
     applicant_names: list[str] = []  # all applicants, primary first
+
+
+class DealUpdate(BaseModel):
+    """Editing a deal's financials. All fields optional; commission_rate may be
+    set to null to clear a per-deal override and fall back to the org default."""
+
+    loan_amount: float | None = None
+    interest_rate: float | None = None
+    product: str | None = None
+    lender: str | None = None
+    closing_date: datetime | None = None
+    commission_rate: float | None = None
+
+    @field_validator("loan_amount")
+    @classmethod
+    def _amount(cls, v: float | None) -> float | None:
+        if v is not None and v < 0:
+            raise ValueError("loan amount can't be negative")
+        return v
+
+    @field_validator("interest_rate", "commission_rate")
+    @classmethod
+    def _rate(cls, v: float | None) -> float | None:
+        if v is not None and not (0 <= v <= 1):
+            raise ValueError("rate must be a fraction between 0 and 1")
+        return v
 
 
 class DealStageUpdate(BaseModel):
@@ -591,6 +623,7 @@ class OrgSettings(BaseModel):
     slot_minutes: int
     workdays: str
     reminder_lead_minutes: int
+    commission_rate: float  # org default finder's-fee rate, fraction (0.01 = 1%)
 
 
 class OrgSettingsUpdate(BaseModel):
@@ -600,6 +633,14 @@ class OrgSettingsUpdate(BaseModel):
     slot_minutes: int | None = None
     workdays: str | None = None
     reminder_lead_minutes: int | None = None
+    commission_rate: float | None = None
+
+    @field_validator("commission_rate")
+    @classmethod
+    def _commission(cls, v: float | None) -> float | None:
+        if v is not None and not (0 <= v <= 1):
+            raise ValueError("commission rate must be a fraction between 0 and 1")
+        return v
 
     @field_validator("work_start_hour", "work_end_hour")
     @classmethod

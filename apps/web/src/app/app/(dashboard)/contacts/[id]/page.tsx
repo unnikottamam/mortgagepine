@@ -3,14 +3,15 @@ import { notFound } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { ArrowLeft } from "lucide-react";
 import { api } from "@/lib/api";
-import { dealStageLabel, activityTypeLabel } from "@/lib/labels";
+import { activityTypeLabel } from "@/lib/labels";
 import { APP_HOST, IS_PROD } from "@/lib/config";
 import { getCurrentUser } from "@/lib/session";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import type { QualificationInput, QualificationResult } from "@/lib/api";
+import type { DealDetailsUpdate, QualificationInput, QualificationResult } from "@/lib/api";
 import AddActivity from "./AddActivity";
+import DealFinancials from "./DealFinancials";
 import ContactInfo from "./ContactInfo";
 import Documents from "./Documents";
 import ContactAffordability from "./ContactAffordability";
@@ -21,12 +22,6 @@ import ClientPortal from "./ClientPortal";
 import ApplicantsManager from "./ApplicantsManager";
 
 export const dynamic = "force-dynamic";
-
-const money = new Intl.NumberFormat("en-CA", {
-  style: "currency",
-  currency: "CAD",
-  maximumFractionDigits: 0,
-});
 
 function when(iso: string) {
   const d = new Date(iso);
@@ -118,6 +113,18 @@ export default async function ContactDetailPage({ params }: PageProps<"/app/cont
     const u = await getCurrentUser();
     if (!u) return false;
     const res = await api.updateContact(u.organizationId, id, data);
+    revalidatePath(`/contacts/${id}`);
+    return res !== null;
+  }
+
+  async function saveDealDetails(
+    dealId: string,
+    data: DealDetailsUpdate,
+  ): Promise<boolean> {
+    "use server";
+    const u = await getCurrentUser();
+    if (!u) return false;
+    const res = await api.updateDealDetails(u.organizationId, dealId, data);
     revalidatePath(`/contacts/${id}`);
     return res !== null;
   }
@@ -304,22 +311,11 @@ export default async function ContactDetailPage({ params }: PageProps<"/app/cont
           {contact.deals.length === 0 ? (
             <p className="text-muted-foreground text-sm">No deals yet.</p>
           ) : (
-            <ul className="flex flex-col gap-2">
+            <div className="flex flex-col gap-3">
               {contact.deals.map((d) => (
-                <li
-                  key={d.id}
-                  className="flex items-center justify-between rounded-lg border px-3 py-2 text-sm"
-                >
-                  <span className="flex items-center gap-2">
-                    <Badge variant="secondary">{dealStageLabel(d.stage)}</Badge>
-                    <span className="text-muted-foreground">{d.product ?? "—"}</span>
-                  </span>
-                  <span className="font-medium">
-                    {d.loan_amount != null ? money.format(d.loan_amount) : ""}
-                  </span>
-                </li>
+                <DealFinancials key={d.id} deal={d} save={saveDealDetails} />
               ))}
-            </ul>
+            </div>
           )}
         </CardContent>
       </Card>

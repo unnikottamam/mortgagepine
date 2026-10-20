@@ -81,6 +81,11 @@ class Organization(Base):
     slot_minutes: Mapped[int] = mapped_column(default=30)
     workdays: Mapped[str] = mapped_column(String, default="0,1,2,3,4")  # 0=Mon
     reminder_lead_minutes: Mapped[int] = mapped_column(default=60)
+    # Default finder's-fee / commission rate as a fraction of the funded loan
+    # amount (0.0100 = 1%). Per-deal overrides live on Deal.commission_rate.
+    commission_rate: Mapped[Decimal] = mapped_column(
+        Numeric(6, 4), default=Decimal("0.01"), server_default="0.01"
+    )
     # Editable public-site (landing page) content; None => sensible defaults.
     site_headline: Mapped[str | None] = mapped_column(String, nullable=True)
     site_subheadline: Mapped[str | None] = mapped_column(Text, nullable=True)
@@ -165,6 +170,8 @@ class Deal(Base):
     stage: Mapped[DealStage] = mapped_column(SAEnum(DealStage), default=DealStage.INQUIRY)
     loan_amount: Mapped[Decimal | None] = mapped_column(Numeric(14, 2), nullable=True)
     interest_rate: Mapped[Decimal | None] = mapped_column(Numeric(6, 4), nullable=True)
+    # Per-deal commission rate override (fraction). None => use the org default.
+    commission_rate: Mapped[Decimal | None] = mapped_column(Numeric(6, 4), nullable=True)
     product: Mapped[str | None] = mapped_column(String, nullable=True)
     lender: Mapped[str | None] = mapped_column(String, nullable=True)
     closing_date: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

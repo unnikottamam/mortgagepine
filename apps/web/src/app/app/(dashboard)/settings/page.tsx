@@ -5,6 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import SettingsForm from "./SettingsForm";
 import SiteForm from "./SiteForm";
+import CommissionForm from "./CommissionForm";
 import { SecretField } from "@/components/secret-field";
 
 export const dynamic = "force-dynamic";
@@ -86,6 +87,15 @@ export default async function SettingsPage() {
         </CardHeader>
         <CardContent>
           <SettingsForm settings={settings} save={save} />
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Commission</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <CommissionForm rate={settings.commission_rate} save={save} />
         </CardContent>
       </Card>
 

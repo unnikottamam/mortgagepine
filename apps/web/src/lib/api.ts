@@ -77,11 +77,25 @@ export type Deal = {
   id: string;
   stage: string;
   loan_amount: number | null;
+  interest_rate: number | null;
   product: string | null;
   lender: string | null;
+  closing_date: string | null;
+  commission_rate: number; // effective rate (deal override or org default), fraction
+  commission_rate_override: number | null; // per-deal override, if set
+  expected_commission: number | null;
   contact_id: string;
   contact_name: string;
   applicant_names: string[];
+};
+
+export type DealDetailsUpdate = {
+  loan_amount?: number | null;
+  interest_rate?: number | null;
+  product?: string | null;
+  lender?: string | null;
+  closing_date?: string | null;
+  commission_rate?: number | null;
 };
 
 export type Lead = {
@@ -252,6 +266,7 @@ export type Reports = {
   conversion_rate: number;
   commission_rate: number;
   estimated_commission: number;
+  pipeline_commission: number;
   pipeline: { stage: string; count: number; value: number }[];
   sources: { source: string; leads: number; converted: number; conversion_rate: number }[];
   funded_by_month: { month: string; count: number; volume: number }[];
@@ -281,6 +296,7 @@ export type OrgSettings = {
   slot_minutes: number;
   workdays: string;
   reminder_lead_minutes: number;
+  commission_rate: number; // org default finder's-fee rate, fraction (0.01 = 1%)
 };
 
 export type Document = {
@@ -430,6 +446,9 @@ export const api = {
 
   updateDealStage: (orgId: string, dealId: string, stage: string) =>
     apiPatch<Deal>(`/v1/orgs/${orgId}/deals/${dealId}`, { stage }),
+
+  updateDealDetails: (orgId: string, dealId: string, data: DealDetailsUpdate) =>
+    apiPatch<Deal>(`/v1/orgs/${orgId}/deals/${dealId}/details`, data),
 
   getLeads: (orgId: string, status?: string) =>
     apiGet<Lead[]>(
@@ -744,6 +763,7 @@ export const api = {
         conversion_rate: 0,
         commission_rate: 0.01,
         estimated_commission: 0,
+        pipeline_commission: 0,
         pipeline: [],
         sources: [],
         funded_by_month: [],
@@ -793,6 +813,7 @@ export const api = {
         slot_minutes: 30,
         workdays: "0,1,2,3,4",
         reminder_lead_minutes: 60,
+        commission_rate: 0.01,
       },
       { auth: true },
     ),
