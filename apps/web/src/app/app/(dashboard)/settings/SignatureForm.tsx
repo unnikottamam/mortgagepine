@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import type { OrgSettings } from "@/lib/api";
@@ -17,13 +17,29 @@ const MERGE_FIELDS = [
 export default function SignatureForm({
   signature,
   save,
+  preview,
 }: {
   signature: string | null;
   save: (data: Partial<OrgSettings>) => Promise<boolean>;
+  preview: (data: { subject: string; body: string }) => Promise<{ subject: string; html: string } | null>;
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [value, setValue] = useState(signature ?? DEFAULT_SIGNATURE);
+  const [, startPreview] = useTransition();
+  const [html, setHtml] = useState<string | null>(null);
+
+  // Live preview: render the signature inside the real email layout (logo +
+  // social icons) via the same endpoint a send uses. Debounced on edits.
+  useEffect(() => {
+    const t = setTimeout(() => {
+      startPreview(async () => {
+        const r = await preview({ subject: "", body: value || " " });
+        setHtml(r?.html ?? null);
+      });
+    }, 400);
+    return () => clearTimeout(t);
+  }, [value, preview]);
 
   function submit() {
     start(async () => {
@@ -59,13 +75,18 @@ export default function SignatureForm({
           ))}
         </div>
       </div>
-      <div className="rounded-lg border bg-muted/30 p-3">
-        <p className="text-muted-foreground mb-1 text-xs font-medium">Preview</p>
-        <pre className="text-foreground font-sans text-sm whitespace-pre-wrap">
-          {value
-            .replaceAll("{{agent}}", "Dana Agent")
-            .replaceAll("{{broker}}", "Acme Mortgage") || "—"}
-        </pre>
+      <div className="flex flex-col gap-1.5">
+        <p className="text-muted-foreground text-xs font-medium">
+          Preview — how it looks in a sent email (logo &amp; social icons included)
+        </p>
+        <div className="overflow-hidden rounded-lg border">
+          <iframe
+            title="Signature preview"
+            className="h-80 w-full bg-white"
+            sandbox=""
+            srcDoc={html ?? ""}
+          />
+        </div>
       </div>
       <Button type="button" className="w-fit" onClick={submit} disabled={pending}>
         Save signature

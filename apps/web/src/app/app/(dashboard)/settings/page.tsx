@@ -45,6 +45,15 @@ export default async function SettingsPage({ searchParams }: PageProps<"/app/set
     return res !== null;
   }
 
+  async function previewEmail(
+    data: { subject: string; body: string },
+  ): Promise<{ subject: string; html: string } | null> {
+    "use server";
+    const u = await getCurrentUser();
+    if (!u) return null;
+    return api.previewEmail(u.organizationId, data);
+  }
+
   async function saveSite(data: Partial<SiteContent>): Promise<boolean> {
     "use server";
     const u = await getCurrentUser();
@@ -168,7 +177,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/app/set
           )}
 
           {active.key === "signature" && (
-            <SignatureForm signature={settings.email_signature} save={save} />
+            <SignatureForm signature={settings.email_signature} save={save} preview={previewEmail} />
           )}
 
           {active.key === "social" && <SocialForm settings={settings} save={save} />}
