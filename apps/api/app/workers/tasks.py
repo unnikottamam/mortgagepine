@@ -163,3 +163,34 @@ def notify_new_lead(self, lead_id: str) -> dict:
         }
     finally:
         db.close()
+
+
+@celery_app.task(name="documents.purge", bind=True)
+def purge_deleted_documents(self) -> dict:
+    """Beat task: permanently delete documents soft-deleted (superseded/removed)
+    more than 10 days ago — both the stored file and the row."""
+    from datetime import UTC, datetime, timedelta
+
+    from sqlalchemy import select
+
+    from app.db.base import SessionLocal
+    from app.models import Document
+    from app.services import storage
+
+    cutoff = datetime.now(UTC) - timedelta(days=10)
+    db = SessionLocal()
+    try:
+        due = db.execute(
+            select(Document).where(
+                Document.deleted_at.is_not(None), Document.deleted_at < cutoff
+            )
+        ).scalars().all()
+        purged = 0
+        for doc in due:
+            storage.delete_file(doc.storage_key)
+            db.delete(doc)
+            purged += 1
+        db.commit()
+        return {"status": "ok", "purged": purged}
+    finally:
+        db.close()

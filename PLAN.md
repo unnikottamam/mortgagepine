@@ -428,6 +428,17 @@ privacy/mortgage compliance advisor **before** building the credit/lender path.
   `POST …/checklist/{item}/upload`. Uploads flow into the same extraction/review
   pipeline (audited `document.uploaded` + `portal.link_requested`, system actor).
   Agent shares the link from the contact page (masked secret field).
+- ✅ **Document privacy + versioning**: the client never sees document contents
+  or filenames — only that a document is on file and a **Replace** action.
+  Replacing uploads a new version and **soft-deletes** the previous one
+  (`Document.deleted_at`); the agent still sees the older version until a Celery
+  beat task (`documents.purge`, 6-hourly) permanently removes file + row **10
+  days** later. Clients see only the latest.
+- ✅ **Multiple applicants**: checklist items carry an optional `applicant`
+  (co-borrowers — e.g. spouses or more). Agents add/seed items per applicant;
+  both the dashboard and portal group the checklist by person. Starter checklist
+  is ID-aware (FINTRAC government-photo-ID method). "Other" docs require a name
+  (suggestions offered; defaults to "Supporting document").
 - ⏭ Per-agent landing pages (editable), calculator/affordability widgets, SEO.
 
 ### Phase 4 — Reporting, integrations, scale 🔄

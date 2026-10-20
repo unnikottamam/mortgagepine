@@ -153,8 +153,16 @@ function DocRow({
     });
   }
 
+  const superseded = !!doc.deleted_at;
+  const purgeOn = superseded
+    ? new Date(new Date(doc.deleted_at!).getTime() + 10 * 86400000).toLocaleDateString(undefined, {
+        month: "short",
+        day: "numeric",
+      })
+    : "";
+
   return (
-    <li className="rounded-lg border">
+    <li className={`rounded-lg border ${superseded ? "opacity-60" : ""}`}>
       <div className="flex items-center justify-between gap-2 px-3 py-2">
         <div className="flex min-w-0 items-center gap-2">
           <FileText className="text-muted-foreground h-4 w-4 shrink-0" />
@@ -164,7 +172,13 @@ function DocRow({
           </Badge>
         </div>
         <div className="flex shrink-0 items-center gap-2">
-          <Badge variant={STATUS_VARIANT[doc.status] ?? "secondary"}>{humanize(doc.status)}</Badge>
+          {superseded ? (
+            <Badge variant="secondary" className="text-[10px]">
+              Replaced · purges {purgeOn}
+            </Badge>
+          ) : (
+            <Badge variant={STATUS_VARIANT[doc.status] ?? "secondary"}>{humanize(doc.status)}</Badge>
+          )}
           <Button
             variant="ghost"
             size="icon-sm"
@@ -174,9 +188,11 @@ function DocRow({
           >
             <Download className="h-4 w-4" />
           </Button>
-          <Button variant="ghost" size="sm" onClick={() => setOpen((o) => !o)}>
-            {doc.status === "CONFIRMED" ? "View" : "Review"}
-          </Button>
+          {!superseded && (
+            <Button variant="ghost" size="sm" onClick={() => setOpen((o) => !o)}>
+              {doc.status === "CONFIRMED" ? "View" : "Review"}
+            </Button>
+          )}
         </div>
       </div>
       {open && (

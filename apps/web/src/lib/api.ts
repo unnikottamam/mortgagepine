@@ -213,6 +213,7 @@ export type ChecklistItem = {
   status: string; // MISSING | UPLOADED | CONFIRMED
   document_id: string | null;
   filename: string | null;
+  applicant: string | null;
 };
 
 export type PortalDeal = {
@@ -276,6 +277,7 @@ export type Document = {
   extracted: Record<string, unknown> | null;
   contact_id: string;
   created_at: string;
+  deleted_at: string | null;
 };
 
 export type Task = {
@@ -554,11 +556,14 @@ export const api = {
   addChecklistItem: (
     orgId: string,
     dealId: string,
-    data: { label: string; doc_type: string; required: boolean },
+    data: { label: string; doc_type: string; required: boolean; applicant?: string | null },
   ) => apiPostAuth<ChecklistItem>(`/v1/orgs/${orgId}/deals/${dealId}/checklist`, data),
 
-  seedChecklist: (orgId: string, dealId: string) =>
-    apiPostAuth<ChecklistItem[]>(`/v1/orgs/${orgId}/deals/${dealId}/checklist/seed`, {}),
+  seedChecklist: (orgId: string, dealId: string, applicant?: string) =>
+    apiPostAuth<ChecklistItem[]>(
+      `/v1/orgs/${orgId}/deals/${dealId}/checklist/seed${applicant ? `?applicant=${encodeURIComponent(applicant)}` : ""}`,
+      {},
+    ),
 
   deleteChecklistItem: (orgId: string, dealId: string, itemId: string) =>
     apiDelete(`/v1/orgs/${orgId}/deals/${dealId}/checklist/${itemId}`),

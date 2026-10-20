@@ -333,6 +333,12 @@ class Document(Base):
     extracted: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     confirmed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # Soft delete: set when a document is superseded (replaced) or removed. The
+    # file + row are purged permanently ~10 days later; meanwhile the agent can
+    # still see the older version.
+    deleted_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True, index=True
+    )
 
     organization_id: Mapped[str] = mapped_column(
         ForeignKey("organizations.id", ondelete="CASCADE"), index=True
@@ -357,6 +363,8 @@ class ChecklistItem(Base):
         SAEnum(DocumentType), default=DocumentType.OTHER
     )
     required: Mapped[bool] = mapped_column(Boolean, default=True)
+    # Which applicant this document is for (co-borrowers: e.g. "Jane Doe").
+    applicant: Mapped[str | None] = mapped_column(String, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     organization_id: Mapped[str] = mapped_column(

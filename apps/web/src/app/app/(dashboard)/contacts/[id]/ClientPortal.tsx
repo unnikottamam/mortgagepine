@@ -21,6 +21,21 @@ const STATUS: Record<string, { label: string; cls: string; Icon: typeof Clock }>
   CONFIRMED: { label: "Verified", cls: "text-emerald-600 dark:text-emerald-400", Icon: CheckCircle2 },
 };
 
+const NAME_SUGGESTIONS = [
+  "Government-issued photo ID (driver's licence or passport)",
+  "Proof of current address",
+  "Most recent pay stub",
+  "T4 slip",
+  "Notice of Assessment (NOA)",
+  "90-day bank statement",
+  "Letter of employment",
+  "Gift letter",
+  "Void cheque",
+  "Purchase agreement",
+  "Supporting document",
+];
+
+type AddData = { label: string; doc_type: string; required: boolean; applicant?: string | null };
 type Deal = { id: string; stage: string; product: string | null; items: ChecklistItem[] };
 
 export default function ClientPortal({
@@ -32,8 +47,8 @@ export default function ClientPortal({
 }: {
   portalUrl: string;
   deals: Deal[];
-  add: (dealId: string, data: { label: string; doc_type: string; required: boolean }) => Promise<boolean>;
-  seed: (dealId: string) => Promise<boolean>;
+  add: (dealId: string, data: AddData) => Promise<boolean>;
+  seed: (dealId: string, applicant?: string) => Promise<boolean>;
   remove: (dealId: string, itemId: string) => Promise<boolean>;
 }) {
   return (
@@ -64,14 +79,15 @@ function DealChecklist({
   remove,
 }: {
   deal: Deal;
-  add: (dealId: string, data: { label: string; doc_type: string; required: boolean }) => Promise<boolean>;
-  seed: (dealId: string) => Promise<boolean>;
+  add: (dealId: string, data: AddData) => Promise<boolean>;
+  seed: (dealId: string, applicant?: string) => Promise<boolean>;
   remove: (dealId: string, itemId: string) => Promise<boolean>;
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [label, setLabel] = useState("");
   const [docType, setDocType] = useState("OTHER");
+  const [applicant, setApplicant] = useState("");
 
   function run(fn: () => Promise<boolean>, okMsg: string) {
     start(async () => {
@@ -84,13 +100,19 @@ function DealChecklist({
   }
 
   function addItem() {
-    const value = label.trim();
-    if (!value) {
-      toast.error("Name the document to request.");
-      return;
-    }
+    const who = applicant.trim() || undefined;
+    run(
+      () => add(deal.id, { label: label.trim(), doc_type: docType, required: true, applicant: who }),
+      "Document added",
+    );
     setLabel("");
-    run(() => add(deal.id, { label: value, doc_type: docType, required: true }), "Document added");
+  }
+
+  // Group items by applicant (null → shared).
+  const groups = new Map<string, ChecklistItem[]>();
+  for (const it of deal.items) {
+    const key = it.applicant ?? "";
+    (groups.get(key) ?? groups.set(key, []).get(key)!).push(it);
   }
 
   return (
@@ -99,52 +121,73 @@ function DealChecklist({
         <span className="text-sm font-medium">
           {deal.product ?? "Deal"} · <span className="text-muted-foreground">{dealStageLabel(deal.stage)}</span>
         </span>
-        {deal.items.length === 0 && (
-          <Button size="sm" variant="outline" disabled={pending} onClick={() => run(() => seed(deal.id), "Starter checklist added")}>
-            <ListChecks className="h-4 w-4" /> Add starter checklist
-          </Button>
-        )}
+        <Button
+          size="sm"
+          variant="outline"
+          disabled={pending}
+          title={applicant.trim() ? `Seed the default checklist for ${applicant.trim()}` : "Seed the default checklist"}
+          onClick={() => run(() => seed(deal.id, applicant.trim() || undefined), "Starter checklist added")}
+        >
+          <ListChecks className="h-4 w-4" />
+          {applicant.trim() ? `Starter checklist for ${applicant.trim()}` : "Add starter checklist"}
+        </Button>
       </div>
 
-      {deal.items.length > 0 && (
-        <ul className="flex flex-col gap-1.5">
-          {deal.items.map((item) => {
-            const s = STATUS[item.status] ?? STATUS.MISSING;
-            return (
-              <li key={item.id} className="flex items-center justify-between gap-2 text-sm">
-                <span className="flex min-w-0 items-center gap-2">
-                  <span className="truncate">{item.label}</span>
-                  <span className={`flex shrink-0 items-center gap-1 text-xs ${s.cls}`}>
-                    <s.Icon className="h-3.5 w-3.5" aria-hidden="true" /> {s.label}
+      {[...groups.entries()].map(([who, items]) => (
+        <div key={who || "shared"} className="flex flex-col gap-1.5">
+          {who && <p className="text-muted-foreground text-xs font-semibold">{who}</p>}
+          <ul className="flex flex-col gap-1.5">
+            {items.map((item) => {
+              const s = STATUS[item.status] ?? STATUS.MISSING;
+              return (
+                <li key={item.id} className="flex items-center justify-between gap-2 text-sm">
+                  <span className="flex min-w-0 items-center gap-2">
+                    <span className="truncate">{item.label}</span>
+                    <span className={`flex shrink-0 items-center gap-1 text-xs ${s.cls}`}>
+                      <s.Icon className="h-3.5 w-3.5" aria-hidden="true" /> {s.label}
+                    </span>
                   </span>
-                </span>
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  aria-label={`Remove ${item.label}`}
-                  disabled={pending}
-                  onClick={() => run(() => remove(deal.id, item.id), "Removed")}
-                >
-                  <Trash2 className="h-4 w-4" />
-                </Button>
-              </li>
-            );
-          })}
-        </ul>
-      )}
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    aria-label={`Remove ${item.label}`}
+                    disabled={pending}
+                    onClick={() => run(() => remove(deal.id, item.id), "Removed")}
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </Button>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      ))}
 
       <div className="flex flex-wrap items-end gap-2 border-t pt-3">
         <div className="flex min-w-40 flex-1 flex-col gap-1.5">
           <Label htmlFor={`add-${deal.id}`}>Request a document</Label>
           <Input
             id={`add-${deal.id}`}
-            placeholder="e.g. 2024 T4"
+            list={`doc-names-${deal.id}`}
+            placeholder="Choose or type a name"
             value={label}
             onChange={(e) => setLabel(e.target.value)}
           />
+          <datalist id={`doc-names-${deal.id}`}>
+            {NAME_SUGGESTIONS.map((n) => <option key={n} value={n} />)}
+          </datalist>
+        </div>
+        <div className="flex w-36 flex-col gap-1.5">
+          <Label htmlFor={`who-${deal.id}`}>Applicant</Label>
+          <Input
+            id={`who-${deal.id}`}
+            placeholder="e.g. Jane (optional)"
+            value={applicant}
+            onChange={(e) => setApplicant(e.target.value)}
+          />
         </div>
         <Select value={docType} onValueChange={(v) => v && setDocType(String(v))}>
-          <SelectTrigger className="w-40"><SelectValue /></SelectTrigger>
+          <SelectTrigger className="w-36"><SelectValue /></SelectTrigger>
           <SelectContent>
             {DOC_TYPES.map((t) => <SelectItem key={t} value={t}>{docTypeLabel(t)}</SelectItem>)}
           </SelectContent>

@@ -29,5 +29,9 @@ celery_app.conf.update(
             "task": "meetings.remind",
             "schedule": 300.0,  # every 5 minutes
         },
+        "purge-deleted-documents": {
+            "task": "documents.purge",
+            "schedule": 6 * 60 * 60.0,  # every 6 hours
+        },
     },
 )

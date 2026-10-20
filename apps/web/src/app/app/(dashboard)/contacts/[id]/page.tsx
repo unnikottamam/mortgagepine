@@ -169,7 +169,7 @@ export default async function ContactDetailPage({ params }: PageProps<"/app/cont
 
   async function addChecklistItem(
     dealId: string,
-    data: { label: string; doc_type: string; required: boolean },
+    data: { label: string; doc_type: string; required: boolean; applicant?: string | null },
   ): Promise<boolean> {
     "use server";
     const u = await getCurrentUser();
@@ -179,11 +179,11 @@ export default async function ContactDetailPage({ params }: PageProps<"/app/cont
     return res !== null;
   }
 
-  async function seedChecklist(dealId: string): Promise<boolean> {
+  async function seedChecklist(dealId: string, applicant?: string): Promise<boolean> {
     "use server";
     const u = await getCurrentUser();
     if (!u) return false;
-    const res = await api.seedChecklist(u.organizationId, dealId);
+    const res = await api.seedChecklist(u.organizationId, dealId, applicant);
     revalidatePath(`/contacts/${id}`);
     return res !== null;
   }

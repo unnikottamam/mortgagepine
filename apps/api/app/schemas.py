@@ -318,6 +318,7 @@ class DocumentOut(BaseModel):
     extracted: dict | None = None
     contact_id: str
     created_at: datetime
+    deleted_at: datetime | None = None  # set when superseded/removed (purges ~10d later)
 
 
 class DocumentConfirm(BaseModel):
@@ -325,17 +326,12 @@ class DocumentConfirm(BaseModel):
 
 
 class ChecklistItemCreate(BaseModel):
-    label: str
+    # Label optional — the server fills a sensible default from the type if blank
+    # (e.g. "Supporting document" for OTHER).
+    label: str = ""
     doc_type: str = "OTHER"
     required: bool = True
-
-    @field_validator("label")
-    @classmethod
-    def _label(cls, v: str) -> str:
-        v = (v or "").strip()
-        if not v:
-            raise ValueError("label is required")
-        return v
+    applicant: str | None = None
 
 
 class ChecklistItemOut(BaseModel):
@@ -345,7 +341,8 @@ class ChecklistItemOut(BaseModel):
     required: bool
     status: str  # MISSING | UPLOADED | CONFIRMED
     document_id: str | None = None
-    filename: str | None = None
+    filename: str | None = None  # agent-only; nulled for the client portal
+    applicant: str | None = None
 
 
 class PortalDeal(BaseModel):

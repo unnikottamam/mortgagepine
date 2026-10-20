@@ -652,12 +652,14 @@ def add_checklist_item(
         dtype = DocumentType(payload.doc_type)
     except ValueError as err:
         raise HTTPException(status_code=422, detail="invalid document type") from err
+    label = (payload.label or "").strip() or checklist.default_label(payload.doc_type)
     item = ChecklistItem(
         organization_id=org_id,
         deal_id=deal_id,
-        label=payload.label,
+        label=label,
         doc_type=dtype,
         required=payload.required,
+        applicant=(payload.applicant or "").strip() or None,
     )
     db.add(item)
     db.commit()
@@ -669,14 +671,17 @@ def add_checklist_item(
 def seed_checklist(
     org_id: str,
     deal_id: str,
+    applicant: str | None = None,
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ) -> list[ChecklistItemOut]:
-    """Add the default Canadian starter checklist, skipping labels already present."""
+    """Add the default Canadian starter checklist (optionally for one applicant),
+    skipping (label, applicant) pairs already present."""
     require_org(user, org_id)
     _get_deal(db, org_id, deal_id)
+    who = (applicant or "").strip() or None
     existing = {
-        i.label
+        (i.label, i.applicant)
         for i in db.execute(
             select(ChecklistItem).where(
                 ChecklistItem.organization_id == org_id, ChecklistItem.deal_id == deal_id
@@ -684,13 +689,14 @@ def seed_checklist(
         ).scalars().all()
     }
     for label, dtype in checklist.DEFAULT_ITEMS:
-        if label not in existing:
+        if (label, who) not in existing:
             db.add(
                 ChecklistItem(
                     organization_id=org_id,
                     deal_id=deal_id,
                     label=label,
                     doc_type=DocumentType(dtype),
+                    applicant=who,
                 )
             )
     db.commit()

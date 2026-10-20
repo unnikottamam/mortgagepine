@@ -20,12 +20,25 @@ export default function PortalChecklist({
   items: ChecklistItem[];
   upload: (itemId: string, formData: FormData) => Promise<boolean>;
 }) {
+  // Group by applicant (co-borrowers) so each person sees their own list.
+  const groups = new Map<string, ChecklistItem[]>();
+  for (const it of items) {
+    const key = it.applicant ?? "";
+    (groups.get(key) ?? groups.set(key, []).get(key)!).push(it);
+  }
   return (
-    <ul className="flex flex-col gap-2">
-      {items.map((item) => (
-        <Row key={item.id} item={item} upload={upload} />
+    <div className="flex flex-col gap-4">
+      {[...groups.entries()].map(([who, groupItems]) => (
+        <div key={who || "shared"} className="flex flex-col gap-2">
+          {who && <p className="text-muted-foreground text-xs font-semibold">For {who}</p>}
+          <ul className="flex flex-col gap-2">
+            {groupItems.map((item) => (
+              <Row key={item.id} item={item} upload={upload} />
+            ))}
+          </ul>
+        </div>
       ))}
-    </ul>
+    </div>
   );
 }
 
@@ -75,7 +88,6 @@ function Row({
         <span className={`flex items-center gap-1 text-xs ${s.cls}`}>
           <s.Icon className="h-3.5 w-3.5" aria-hidden="true" />
           {s.label}
-          {item.filename ? ` · ${item.filename}` : ""}
         </span>
       </div>
       <input

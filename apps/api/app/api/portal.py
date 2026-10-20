@@ -15,6 +15,8 @@ Flow:
 
 from __future__ import annotations
 
+from datetime import UTC, datetime
+
 from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import select
@@ -76,8 +78,10 @@ def get_portal_contact(
 
 
 def _item_out(db: Session, item: ChecklistItem) -> ChecklistItemOut:
+    # client_safe: never expose the filename/content to the client — only that a
+    # document is on file.
     doc = db.get(Document, item.document_id) if item.document_id else None
-    return ChecklistItemOut(**checklist.item_view(item, doc))
+    return ChecklistItemOut(**checklist.item_view(item, doc, client_safe=True))
 
 
 def _view_for(db: Session, contact: Contact) -> PortalView:
@@ -192,6 +196,15 @@ async def portal_upload(
     if len(data) > MAX_DOC_BYTES:
         raise HTTPException(status_code=413, detail="file too large (max 15 MB)")
 
+    # Replace = new version: supersede the current document (soft delete; the
+    # agent can still see it until it's purged ~10 days later).
+    replaced = False
+    if item.document_id:
+        old = db.get(Document, item.document_id)
+        if old is not None and old.deleted_at is None:
+            old.deleted_at = datetime.now(UTC)
+            replaced = True
+
     key = storage.save_file(contact.organization_id, file.filename or "document", data)
     doc = Document(
         organization_id=contact.organization_id,
@@ -208,7 +221,10 @@ async def portal_upload(
     audit.record(
         db, org_id=contact.organization_id, actor=None, request=request,
         action="document.uploaded", entity_type="document", entity_id=doc.id,
-        summary=f"Client uploaded {item.doc_type.value} document “{doc.filename}” via portal",
+        summary=(
+            f"Client {'replaced' if replaced else 'uploaded'} {item.doc_type.value} "
+            f"document for “{item.label}” via portal"
+        ),
     )
     db.commit()
     db.refresh(item)
