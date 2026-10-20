@@ -19,10 +19,12 @@ const FILTERS: { key: string; label: string }[] = [
 export default async function LeadsPage({ searchParams }: PageProps<"/app/leads">) {
   const user = await getCurrentUser();
   const orgId = user?.organizationId ?? "";
+  const isAdmin = user?.role === "OWNER" || user?.role === "ADMIN";
   const sp = await searchParams;
   const status = typeof sp?.status === "string" ? sp.status : "";
+  const unassigned = isAdmin && sp?.unassigned === "1";
   const [leads, users] = await Promise.all([
-    api.getLeads(orgId, status || undefined),
+    api.getLeads(orgId, status || undefined, unassigned),
     api.getUsers(orgId),
   ]);
 
@@ -58,33 +60,51 @@ export default async function LeadsPage({ searchParams }: PageProps<"/app/leads"
       <div>
         <h1 className="text-2xl font-bold tracking-tight">Leads</h1>
         <p className="text-muted-foreground text-sm">
-          Work incoming inquiries from your websites.
+          {isAdmin
+            ? "All incoming inquiries across your team."
+            : "Your assigned inquiries from your websites."}
         </p>
       </div>
 
-      <div className="bg-muted/50 flex w-fit flex-wrap gap-1 rounded-lg p-1">
-        {FILTERS.map((f) => {
-          const active = f.key === status;
-          return (
-            <Link
-              key={f.key || "all"}
-              href={f.key ? `/leads?status=${f.key}` : "/leads"}
-              className={cn(
-                "rounded-md px-3 py-1.5 text-sm font-medium transition-colors",
-                active
-                  ? "bg-background text-foreground shadow-sm"
-                  : "text-muted-foreground hover:text-foreground",
-              )}
-            >
-              {f.label}
-            </Link>
-          );
-        })}
+      <div className="flex flex-wrap items-center gap-2">
+        <div className="bg-muted/50 flex w-fit flex-wrap gap-1 rounded-lg p-1">
+          {FILTERS.map((f) => {
+            const active = f.key === status && !unassigned;
+            return (
+              <Link
+                key={f.key || "all"}
+                href={f.key ? `/leads?status=${f.key}` : "/leads"}
+                className={cn(
+                  "rounded-md px-3 py-1.5 text-sm font-medium transition-colors",
+                  active
+                    ? "bg-background text-foreground shadow-sm"
+                    : "text-muted-foreground hover:text-foreground",
+                )}
+              >
+                {f.label}
+              </Link>
+            );
+          })}
+        </div>
+        {isAdmin && (
+          <Link
+            href="/leads?unassigned=1"
+            className={cn(
+              "rounded-md border px-3 py-1.5 text-sm font-medium transition-colors",
+              unassigned
+                ? "border-amber-500 bg-amber-500/10 text-amber-700 dark:text-amber-400"
+                : "text-muted-foreground hover:text-foreground",
+            )}
+          >
+            Unassigned
+          </Link>
+        )}
       </div>
 
       <LeadsInbox
         leads={leads}
         users={users}
+        isAdmin={isAdmin}
         setStatus={setStatus}
         convert={convert}
         assign={assign}

@@ -8,6 +8,7 @@ import { ArrowUpRight, UserPlus } from "lucide-react";
 import type { Lead, OrgUser } from "@/lib/api";
 import { formatPhoneCA } from "@/lib/format";
 import { leadStatusLabel } from "@/lib/labels";
+import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -49,12 +50,14 @@ const UNASSIGNED = "__unassigned__";
 export default function LeadsInbox({
   leads,
   users,
+  isAdmin,
   setStatus,
   convert,
   assign,
 }: {
   leads: Lead[];
   users: OrgUser[];
+  isAdmin: boolean;
   setStatus: (leadId: string, status: string) => Promise<boolean>;
   convert: (leadId: string) => Promise<boolean>;
   assign: (leadId: string, assigneeId: string | null) => Promise<boolean>;
@@ -132,29 +135,38 @@ export default function LeadsInbox({
                   {lead.source ?? "—"}
                 </TableCell>
                 <TableCell>
-                  <Select
-                    value={lead.assignee_id ?? UNASSIGNED}
-                    disabled={busy}
-                    onValueChange={(v) =>
-                      act(
-                        lead.id,
-                        () => assign(lead.id, v === UNASSIGNED ? null : String(v)),
-                        "Lead reassigned",
-                      )
-                    }
-                  >
-                    <SelectTrigger size="sm" className="w-36">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value={UNASSIGNED}>Unassigned</SelectItem>
-                      {users.map((u) => (
-                        <SelectItem key={u.id} value={u.id}>
-                          {u.name ?? u.email}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                  {isAdmin ? (
+                    <Select
+                      value={lead.assignee_id ?? UNASSIGNED}
+                      disabled={busy}
+                      onValueChange={(v) =>
+                        act(
+                          lead.id,
+                          () => assign(lead.id, v === UNASSIGNED ? null : String(v)),
+                          "Lead reassigned",
+                        )
+                      }
+                    >
+                      <SelectTrigger
+                        size="sm"
+                        className={cn("w-36", !lead.assignee_id && "border-amber-500 text-amber-700 dark:text-amber-400")}
+                      >
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value={UNASSIGNED}>Unassigned</SelectItem>
+                        {users.map((u) => (
+                          <SelectItem key={u.id} value={u.id}>
+                            {u.name ?? u.email}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  ) : (
+                    <span className="text-muted-foreground text-sm">
+                      {lead.assignee_name ?? "—"}
+                    </span>
+                  )}
                 </TableCell>
                 <TableCell className="text-muted-foreground">{when(lead.created_at)}</TableCell>
                 <TableCell>

@@ -12,7 +12,7 @@ from fastapi.responses import RedirectResponse, Response
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_current_user, require_admin, require_org
+from app.api.deps import get_current_user, is_admin, require_admin, require_org
 from app.db.base import get_db
 from app.models import (
     Activity,
@@ -140,12 +140,17 @@ def dashboard(
     def count(stmt) -> int:
         return db.execute(stmt).scalar_one()
 
+    # New-lead count respects lead visibility: agents only count their own.
+    new_leads = (
+        select(func.count())
+        .select_from(Lead)
+        .where(Lead.organization_id == org_id, Lead.status == LeadStatus.NEW)
+    )
+    if not is_admin(user):
+        new_leads = new_leads.where(Lead.assignee_id == user.id)
+
     return DashboardStats(
-        leads=count(
-            select(func.count())
-            .select_from(Lead)
-            .where(Lead.organization_id == org_id, Lead.status == LeadStatus.NEW)
-        ),
+        leads=count(new_leads),
         contacts=count(
             select(func.count()).select_from(Contact).where(Contact.organization_id == org_id)
         ),
@@ -428,131 +433,46 @@ def _lead_co_names(db: Session, lead: Lead) -> list[str]:
     return [lead.co_name] if lead.co_name else []
 
 
-def _lead_row(db: Session, lead: Lead) -> LeadRow:
-    assignee = db.get(User, lead.assignee_id) if lead.assignee_id else None
-    return LeadRow(
-        id=lead.id,
-        name=lead.name,
-        email=lead.email,
-        phone=lead.phone,
-        source=lead.source,
-        message=lead.message,
-        status=lead.status.value,
-        contact_id=lead.contact_id,
-        assignee_id=lead.assignee_id,
-        assignee_name=(assignee.name or assignee.email) if assignee else None,
-        co_names=_lead_co_names(db, lead),
-        created_at=lead.created_at,
-    )
+def _assert_can_touch_lead(user: User, lead: Lead) -> None:
+    """Agents may only act on their own (or still-unowned) leads; admins on any."""
+    if is_admin(user):
+        return
+    if lead.assignee_id not in (None, user.id):
+        raise HTTPException(status_code=403, detail="not your lead")
 
 
-@router.get("/orgs/{org_id}/leads", response_model=list[LeadRow])
-def list_leads(
-    org_id: str,
-    status: str | None = None,
-    db: Session = Depends(get_db),
-    user: User = Depends(get_current_user),
-) -> list[LeadRow]:
-    require_org(user, org_id)
-    stmt = select(Lead).where(Lead.organization_id == org_id)
-    if status:
-        try:
-            stmt = stmt.where(Lead.status == LeadStatus(status))
-        except ValueError as err:
-            raise HTTPException(status_code=422, detail="invalid status") from err
-    stmt = stmt.order_by(Lead.created_at.desc())
-    return [_lead_row(db, lead) for lead in db.execute(stmt).scalars().all()]
-
-
-@router.patch("/orgs/{org_id}/leads/{lead_id}", response_model=LeadRow)
-def update_lead_status(
-    org_id: str,
-    lead_id: str,
-    payload: LeadStatusUpdate,
-    request: Request,
-    db: Session = Depends(get_db),
-    user: User = Depends(get_current_user),
-) -> LeadRow:
-    require_org(user, org_id)
-    try:
-        new_status = LeadStatus(payload.status)
-    except ValueError as err:
-        raise HTTPException(status_code=422, detail="invalid status") from err
-
-    lead = db.get(Lead, lead_id)
-    if lead is None or lead.organization_id != org_id:
-        raise HTTPException(status_code=404, detail="lead not found")
-    old = lead.status.value
-    lead.status = new_status
-    audit.record(
-        db, org_id=org_id, actor=user, request=request,
-        action="lead.status_changed", entity_type="lead", entity_id=lead.id,
-        summary=f"Lead “{lead.name or lead.email or lead.id}” {old} → {new_status.value}",
-    )
-    db.commit()
-    db.refresh(lead)
-    return _lead_row(db, lead)
-
-
-@router.patch("/orgs/{org_id}/leads/{lead_id}/assign", response_model=LeadRow)
-def assign_lead(
-    org_id: str,
-    lead_id: str,
-    payload: LeadAssign,
-    request: Request,
-    db: Session = Depends(get_db),
-    user: User = Depends(get_current_user),
-) -> LeadRow:
-    require_org(user, org_id)
-    lead = db.get(Lead, lead_id)
-    if lead is None or lead.organization_id != org_id:
-        raise HTTPException(status_code=404, detail="lead not found")
-    agent = None
-    if payload.assignee_id:
-        agent = db.get(User, payload.assignee_id)
-        if agent is None or agent.organization_id != org_id:
-            raise HTTPException(status_code=422, detail="invalid assignee")
-    lead.assignee_id = payload.assignee_id
-    target = (agent.name or agent.email) if agent else "unassigned"
+def _ensure_owner(
+    db: Session, lead: Lead, user: User, request: Request, org_id: str
+) -> None:
+    """A lead must have an owner before its status can progress. Default to the
+    acting user, or the org's sole user if there's exactly one. Audited when set."""
+    if lead.assignee_id is not None:
+        return
+    org_users = db.execute(
+        select(User).where(User.organization_id == org_id)
+    ).scalars().all()
+    owner_id = org_users[0].id if len(org_users) == 1 else user.id
+    lead.assignee_id = owner_id
+    owner = db.get(User, owner_id)
     audit.record(
         db, org_id=org_id, actor=user, request=request,
         action="lead.assigned", entity_type="lead", entity_id=lead.id,
-        summary=f"Lead “{lead.name or lead.email or lead.id}” assigned to {target}",
-    )
-    db.commit()
-    db.refresh(lead)
-    return _lead_row(db, lead)
-
-
-@router.get("/orgs/{org_id}/users", response_model=list[UserOut])
-def list_users(
-    org_id: str,
-    db: Session = Depends(get_db),
-    user: User = Depends(get_current_user),
-) -> list[User]:
-    require_org(user, org_id)
-    return list(
-        db.execute(
-            select(User).where(User.organization_id == org_id).order_by(User.name)
-        ).scalars().all()
+        summary=(
+            f"Lead “{lead.name or lead.email or lead.id}” auto-assigned to "
+            f"{(owner.name or owner.email) if owner else owner_id}"
+        ),
     )
 
 
-@router.post("/orgs/{org_id}/leads/{lead_id}/convert", response_model=LeadConvertOut)
-def convert_lead(
-    org_id: str,
-    lead_id: str,
-    request: Request,
-    db: Session = Depends(get_db),
-    user: User = Depends(get_current_user),
-) -> LeadConvertOut:
-    """Turn a lead into a Contact, link them, and mark the lead CONVERTED."""
-    require_org(user, org_id)
-    lead = db.get(Lead, lead_id)
-    if lead is None or lead.organization_id != org_id:
-        raise HTTPException(status_code=404, detail="lead not found")
+def _run_conversion(
+    db: Session, lead: Lead, user: User, request: Request, org_id: str
+) -> str | None:
+    """Create the contact(s) + a grouped Deal from a lead. Idempotent: a lead
+    that already has a contact is left alone. Returns the new deal id, if any.
+
+    Shared by the explicit convert endpoint and the status→CONVERTED path."""
     if lead.contact_id is not None:
-        return LeadConvertOut(contact_id=lead.contact_id)
+        return None
 
     first, _, last = (lead.name or "Unknown").partition(" ")
     contact = Contact(
@@ -561,7 +481,7 @@ def convert_lead(
         email=lead.email,
         phone=lead.phone,
         organization_id=org_id,
-        owner_id=lead.assignee_id or user.id,  # carry the routed agent onto the contact
+        owner_id=lead.assignee_id or user.id,  # carry the lead owner onto the contact
     )
     db.add(contact)
     db.flush()
@@ -616,9 +536,160 @@ def convert_lead(
             action="deal.created", entity_type="deal", entity_id=deal.id,
             summary=f"Application started from lead with co-applicant(s): {names}",
         )
+    return deal_id
 
+
+def _lead_row(db: Session, lead: Lead) -> LeadRow:
+    assignee = db.get(User, lead.assignee_id) if lead.assignee_id else None
+    return LeadRow(
+        id=lead.id,
+        name=lead.name,
+        email=lead.email,
+        phone=lead.phone,
+        source=lead.source,
+        message=lead.message,
+        status=lead.status.value,
+        contact_id=lead.contact_id,
+        assignee_id=lead.assignee_id,
+        assignee_name=(assignee.name or assignee.email) if assignee else None,
+        co_names=_lead_co_names(db, lead),
+        created_at=lead.created_at,
+    )
+
+
+@router.get("/orgs/{org_id}/leads", response_model=list[LeadRow])
+def list_leads(
+    org_id: str,
+    status: str | None = None,
+    unassigned: bool = False,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> list[LeadRow]:
+    require_org(user, org_id)
+    stmt = select(Lead).where(Lead.organization_id == org_id)
+    # Visibility: super admins see everything (incl. unowned leads); agents see
+    # only their own. Unowned leads are therefore surfaced to admins only.
+    if not is_admin(user):
+        stmt = stmt.where(Lead.assignee_id == user.id)
+    elif unassigned:
+        stmt = stmt.where(Lead.assignee_id.is_(None))
+    if status:
+        try:
+            stmt = stmt.where(Lead.status == LeadStatus(status))
+        except ValueError as err:
+            raise HTTPException(status_code=422, detail="invalid status") from err
+    stmt = stmt.order_by(Lead.created_at.desc())
+    return [_lead_row(db, lead) for lead in db.execute(stmt).scalars().all()]
+
+
+@router.patch("/orgs/{org_id}/leads/{lead_id}", response_model=LeadRow)
+def update_lead_status(
+    org_id: str,
+    lead_id: str,
+    payload: LeadStatusUpdate,
+    request: Request,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> LeadRow:
+    require_org(user, org_id)
+    try:
+        new_status = LeadStatus(payload.status)
+    except ValueError as err:
+        raise HTTPException(status_code=422, detail="invalid status") from err
+
+    lead = db.get(Lead, lead_id)
+    if lead is None or lead.organization_id != org_id:
+        raise HTTPException(status_code=404, detail="lead not found")
+    _assert_can_touch_lead(user, lead)
+
+    # Progressing past NEW requires an owner — assign one first (assign-then-proceed).
+    if new_status != LeadStatus.NEW:
+        _ensure_owner(db, lead, user, request, org_id)
+
+    old = lead.status.value
+    lead.status = new_status
+    audit.record(
+        db, org_id=org_id, actor=user, request=request,
+        action="lead.status_changed", entity_type="lead", entity_id=lead.id,
+        summary=f"Lead “{lead.name or lead.email or lead.id}” {old} → {new_status.value}",
+    )
+    # CONVERTED auto-creates the contact(s) + grouped deal (idempotent). QUALIFIED
+    # deliberately does NOT convert — it only requires an owner (least surprising).
+    if new_status == LeadStatus.CONVERTED:
+        _run_conversion(db, lead, user, request, org_id)
     db.commit()
-    return LeadConvertOut(contact_id=contact.id, deal_id=deal_id)
+    db.refresh(lead)
+    return _lead_row(db, lead)
+
+
+@router.patch("/orgs/{org_id}/leads/{lead_id}/assign", response_model=LeadRow)
+def assign_lead(
+    org_id: str,
+    lead_id: str,
+    payload: LeadAssign,
+    request: Request,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> LeadRow:
+    require_org(user, org_id)
+    lead = db.get(Lead, lead_id)
+    if lead is None or lead.organization_id != org_id:
+        raise HTTPException(status_code=404, detail="lead not found")
+    _assert_can_touch_lead(user, lead)
+    # Only admins reassign freely; an agent may only claim a lead for themselves.
+    if not is_admin(user) and payload.assignee_id not in (None, user.id):
+        raise HTTPException(status_code=403, detail="agents can only claim leads for themselves")
+    agent = None
+    if payload.assignee_id:
+        agent = db.get(User, payload.assignee_id)
+        if agent is None or agent.organization_id != org_id:
+            raise HTTPException(status_code=422, detail="invalid assignee")
+    lead.assignee_id = payload.assignee_id
+    target = (agent.name or agent.email) if agent else "unassigned"
+    audit.record(
+        db, org_id=org_id, actor=user, request=request,
+        action="lead.assigned", entity_type="lead", entity_id=lead.id,
+        summary=f"Lead “{lead.name or lead.email or lead.id}” assigned to {target}",
+    )
+    db.commit()
+    db.refresh(lead)
+    return _lead_row(db, lead)
+
+
+@router.get("/orgs/{org_id}/users", response_model=list[UserOut])
+def list_users(
+    org_id: str,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> list[User]:
+    require_org(user, org_id)
+    return list(
+        db.execute(
+            select(User).where(User.organization_id == org_id).order_by(User.name)
+        ).scalars().all()
+    )
+
+
+@router.post("/orgs/{org_id}/leads/{lead_id}/convert", response_model=LeadConvertOut)
+def convert_lead(
+    org_id: str,
+    lead_id: str,
+    request: Request,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> LeadConvertOut:
+    """Turn a lead into a Contact + grouped Deal, link them, mark it CONVERTED."""
+    require_org(user, org_id)
+    lead = db.get(Lead, lead_id)
+    if lead is None or lead.organization_id != org_id:
+        raise HTTPException(status_code=404, detail="lead not found")
+    _assert_can_touch_lead(user, lead)
+    if lead.contact_id is not None:
+        return LeadConvertOut(contact_id=lead.contact_id)
+    _ensure_owner(db, lead, user, request, org_id)
+    deal_id = _run_conversion(db, lead, user, request, org_id)
+    db.commit()
+    return LeadConvertOut(contact_id=lead.contact_id, deal_id=deal_id)
 
 
 def _org_commission_rate(db: Session, org_id: str) -> Decimal:
