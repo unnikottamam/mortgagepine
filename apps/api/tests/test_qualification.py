@@ -106,7 +106,7 @@ def test_ltt_ontario_first_time_rebate_caps_at_4000():
 def test_ltt_toronto_doubles_and_bc_fthb_exempt():
     _g, _r, net_tor = compute_ltt(500_000, "ON", first_time=False, toronto=True)
     assert net_tor == 6475.0 * 2  # provincial + matching municipal
-    # BC first-time buyer, under $835k -> fully exempt
+    # BC first-time home buyer, under $835k -> fully exempt
     _g2, reb2, net_bc = compute_ltt(700_000, "BC", first_time=True, toronto=False)
     assert net_bc == 0.0 and reb2 > 0
 

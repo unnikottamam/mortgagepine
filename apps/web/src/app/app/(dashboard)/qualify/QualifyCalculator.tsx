@@ -153,7 +153,7 @@ export default function QualifyCalculator({
             </div>
             <label className="flex items-center gap-2 text-sm">
               <Checkbox checked={firstTime} onCheckedChange={(c) => setFirstTime(c === true)} />
-              First-time buyer
+              First-time home buyer
             </label>
             {province === "ON" && (
               <label className="flex items-center gap-2 text-sm">
@@ -244,7 +244,7 @@ export default function QualifyCalculator({
                     />
                     {result.ltt_rebate != null && result.ltt_rebate > 0 && (
                       <Row
-                        label="First-time buyer rebate"
+                        label="First-time home buyer rebate"
                         value={`− ${money.format(result.ltt_rebate)}`}
                       />
                     )}

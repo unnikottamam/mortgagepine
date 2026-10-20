@@ -169,7 +169,7 @@ export default function PublicEstimator({
           </div>
           <label className="flex items-center gap-2 text-sm">
             <Checkbox checked={firstTime} onCheckedChange={(c) => setFirstTime(c === true)} />
-            First-time buyer
+            First-time home buyer
           </label>
           {province === "ON" && (
             <label className="flex items-center gap-2 text-sm">

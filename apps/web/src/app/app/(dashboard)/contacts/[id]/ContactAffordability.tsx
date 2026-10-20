@@ -111,7 +111,7 @@ export default function ContactAffordability({
         <label className="flex items-center gap-2 text-sm">
           <Checkbox checked={form.first_time_buyer}
             onCheckedChange={(c) => setForm((s) => ({ ...s, first_time_buyer: c === true }))} />
-          First-time buyer
+          First-time home buyer
         </label>
         {form.province === "ON" && (
           <label className="flex items-center gap-2 text-sm">
