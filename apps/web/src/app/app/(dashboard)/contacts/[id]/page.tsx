@@ -18,6 +18,7 @@ import SendEmail from "./SendEmail";
 import Sequences from "./Sequences";
 import Meetings from "./Meetings";
 import ClientPortal from "./ClientPortal";
+import ApplicantsManager from "./ApplicantsManager";
 
 export const dynamic = "force-dynamic";
 
@@ -55,13 +56,28 @@ export default async function ContactDetailPage({ params }: PageProps<"/app/cont
     api.getCalendarFeed(orgId),
     api.getPortalLink(orgId, id),
   ]);
-  // Each deal's document checklist (for the client-portal card).
-  const checklists = await Promise.all(contact.deals.map((d) => api.getChecklist(orgId, d.id)));
+  // Each deal's document checklist (for the client-portal card) + applicants.
+  const [checklists, applicantSets, allContacts] = await Promise.all([
+    Promise.all(contact.deals.map((d) => api.getChecklist(orgId, d.id))),
+    Promise.all(contact.deals.map((d) => api.getApplicants(orgId, d.id))),
+    api.getContacts(orgId),
+  ]);
   const portalDeals = contact.deals.map((d, i) => ({
     id: d.id,
     stage: d.stage,
     product: d.product ?? null,
     items: checklists[i],
+  }));
+  const applicantDeals = contact.deals.map((d, i) => ({
+    id: d.id,
+    stage: d.stage,
+    product: d.product ?? null,
+    applicants: applicantSets[i],
+  }));
+  const contactOpts = allContacts.map((c) => ({
+    id: c.id,
+    first_name: c.first_name,
+    last_name: c.last_name,
   }));
   const portalUrl = portalLink.token
     ? `${IS_PROD ? "https" : "http"}://${APP_HOST}/portal/${portalLink.token}`
@@ -167,6 +183,47 @@ export default async function ContactDetailPage({ params }: PageProps<"/app/cont
     return ok;
   }
 
+  async function addApplicant(
+    dealId: string,
+    data: {
+      contact_id?: string;
+      first_name?: string;
+      last_name?: string;
+      email?: string;
+      phone?: string;
+      role: string;
+    },
+  ): Promise<boolean> {
+    "use server";
+    const u = await getCurrentUser();
+    if (!u) return false;
+    const res = await api.addApplicant(u.organizationId, dealId, data);
+    revalidatePath(`/contacts/${id}`);
+    return res !== null;
+  }
+
+  async function updateApplicant(
+    dealId: string,
+    applicantId: string,
+    data: { role?: string; make_primary?: boolean },
+  ): Promise<boolean> {
+    "use server";
+    const u = await getCurrentUser();
+    if (!u) return false;
+    const res = await api.updateApplicant(u.organizationId, dealId, applicantId, data);
+    revalidatePath(`/contacts/${id}`);
+    return res !== null;
+  }
+
+  async function removeApplicant(dealId: string, applicantId: string): Promise<boolean> {
+    "use server";
+    const u = await getCurrentUser();
+    if (!u) return false;
+    const ok = await api.removeApplicant(u.organizationId, dealId, applicantId);
+    revalidatePath(`/contacts/${id}`);
+    return ok;
+  }
+
   async function addChecklistItem(
     dealId: string,
     data: { label: string; doc_type: string; required: boolean; applicant?: string | null },
@@ -262,6 +319,21 @@ export default async function ContactDetailPage({ params }: PageProps<"/app/cont
         </CardHeader>
         <CardContent>
           <Documents documents={documents} uploadDoc={uploadDoc} confirmDoc={confirmDoc} />
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Applicants</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <ApplicantsManager
+            deals={applicantDeals}
+            contacts={contactOpts}
+            add={addApplicant}
+            update={updateApplicant}
+            remove={removeApplicant}
+          />
         </CardContent>
       </Card>
 

@@ -205,6 +205,16 @@ export type MeetingRow = {
   series_id: string | null;
 };
 
+export type Applicant = {
+  id: string;
+  contact_id: string;
+  name: string;
+  email: string | null;
+  role: string; // PRIMARY | CO_BORROWER | GUARANTOR
+  is_primary: boolean;
+  order: number;
+};
+
 export type ChecklistItem = {
   id: string;
   label: string;
@@ -548,6 +558,33 @@ export const api = {
       return null;
     }
   },
+
+  // --- applicants on a deal (agent) ---
+  getApplicants: (orgId: string, dealId: string) =>
+    apiGet<Applicant[]>(`/v1/orgs/${orgId}/deals/${dealId}/applicants`, [], { auth: true }),
+
+  addApplicant: (
+    orgId: string,
+    dealId: string,
+    data: {
+      contact_id?: string;
+      first_name?: string;
+      last_name?: string;
+      email?: string;
+      phone?: string;
+      role: string;
+    },
+  ) => apiPostAuth<Applicant>(`/v1/orgs/${orgId}/deals/${dealId}/applicants`, data),
+
+  updateApplicant: (
+    orgId: string,
+    dealId: string,
+    applicantId: string,
+    data: { role?: string; make_primary?: boolean },
+  ) => apiPatch<Applicant>(`/v1/orgs/${orgId}/deals/${dealId}/applicants/${applicantId}`, data),
+
+  removeApplicant: (orgId: string, dealId: string, applicantId: string) =>
+    apiDelete(`/v1/orgs/${orgId}/deals/${dealId}/applicants/${applicantId}`),
 
   // --- document checklist (agent) ---
   getChecklist: (orgId: string, dealId: string) =>
