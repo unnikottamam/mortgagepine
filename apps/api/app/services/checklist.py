@@ -40,17 +40,25 @@ def status_for(document: Document | None) -> str:
     return "UPLOADED"
 
 
-def item_view(item: ChecklistItem, document: Document | None, *, client_safe: bool = False) -> dict:
+def item_view(
+    item: ChecklistItem,
+    document: Document | None,
+    *,
+    applicant_name: str | None = None,
+    client_safe: bool = False,
+) -> dict:
     """Shape a ChecklistItem (+ its document) for API output.
 
-    `client_safe=True` omits the filename so the client portal only reveals that
-    a document is on file, never its contents."""
+    `applicant_name` is the resolved name for `applicant_contact_id` (falls back
+    to the legacy free-text `applicant`). `client_safe=True` omits the filename
+    so the client portal only reveals that a document is on file, not contents."""
     return {
         "id": item.id,
         "label": item.label,
         "doc_type": item.doc_type.value,
         "required": item.required,
-        "applicant": item.applicant,
+        "applicant_contact_id": item.applicant_contact_id,
+        "applicant_name": applicant_name or item.applicant,
         "status": status_for(document),
         "document_id": document.id if document else None,
         "filename": None if client_safe else (document.filename if document else None),

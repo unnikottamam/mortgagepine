@@ -356,7 +356,7 @@ class ChecklistItemCreate(BaseModel):
     label: str = ""
     doc_type: str = "OTHER"
     required: bool = True
-    applicant: str | None = None
+    applicant_contact_id: str | None = None  # which applicant this doc is for
 
 
 class ChecklistItemOut(BaseModel):
@@ -367,7 +367,8 @@ class ChecklistItemOut(BaseModel):
     status: str  # MISSING | UPLOADED | CONFIRMED
     document_id: str | None = None
     filename: str | None = None  # agent-only; nulled for the client portal
-    applicant: str | None = None
+    applicant_contact_id: str | None = None
+    applicant_name: str | None = None  # resolved display name of the applicant
 
 
 class PortalDeal(BaseModel):

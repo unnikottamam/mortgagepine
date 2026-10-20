@@ -25,7 +25,16 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.core.security import create_portal_token, decode_portal_token
 from app.db.base import get_db
-from app.models import ChecklistItem, Contact, Deal, Document, DocumentStatus, Organization
+from app.models import (
+    ApplicantRole,
+    ChecklistItem,
+    Contact,
+    Deal,
+    DealApplicant,
+    Document,
+    DocumentStatus,
+    Organization,
+)
 from app.schemas import (
     ChecklistItemOut,
     PortalDeal,
@@ -84,20 +93,49 @@ def _item_out(db: Session, item: ChecklistItem) -> ChecklistItemOut:
     return ChecklistItemOut(**checklist.item_view(item, doc, client_safe=True))
 
 
+def _is_primary(db: Session, deal_id: str, contact_id: str) -> bool:
+    primary = db.execute(
+        select(DealApplicant).where(
+            DealApplicant.deal_id == deal_id, DealApplicant.role == ApplicantRole.PRIMARY
+        )
+    ).scalars().first()
+    return primary is not None and primary.contact_id == contact_id
+
+
+def _items_for(db: Session, deal_id: str, contact_id: str) -> list[ChecklistItem]:
+    """Items this applicant is responsible for: assigned to them, plus any
+    unassigned (deal-level) items if they are the primary applicant."""
+    items = db.execute(
+        select(ChecklistItem)
+        .where(ChecklistItem.deal_id == deal_id)
+        .order_by(ChecklistItem.created_at)
+    ).scalars().all()
+    primary = _is_primary(db, deal_id, contact_id)
+    return [
+        i
+        for i in items
+        if i.applicant_contact_id == contact_id or (i.applicant_contact_id is None and primary)
+    ]
+
+
 def _view_for(db: Session, contact: Contact) -> PortalView:
     org = db.get(Organization, contact.organization_id)
-    deals = db.execute(
-        select(Deal)
-        .where(Deal.organization_id == contact.organization_id, Deal.contact_id == contact.id)
-        .order_by(Deal.created_at)
-    ).scalars().all()
+    # Deals this person is an applicant on (primary, co-borrower, or guarantor).
+    deal_ids = [
+        a.deal_id
+        for a in db.execute(
+            select(DealApplicant).where(DealApplicant.contact_id == contact.id)
+        ).scalars().all()
+    ]
+    deals = (
+        db.execute(select(Deal).where(Deal.id.in_(deal_ids)).order_by(Deal.created_at))
+        .scalars().all()
+        if deal_ids
+        else []
+    )
     out: list[PortalDeal] = []
     for deal in deals:
-        items = db.execute(
-            select(ChecklistItem)
-            .where(ChecklistItem.deal_id == deal.id)
-            .order_by(ChecklistItem.created_at)
-        ).scalars().all()
+        items = _items_for(db, deal.id, contact.id)
         out.append(
             PortalDeal(
                 deal_id=deal.id,
@@ -186,8 +224,17 @@ async def portal_upload(
     item = db.get(ChecklistItem, item_id)
     if item is None or item.organization_id != contact.organization_id:
         raise HTTPException(status_code=404, detail="checklist item not found")
-    deal = db.get(Deal, item.deal_id)
-    if deal is None or deal.contact_id != contact.id:
+    # The item must be one this applicant is responsible for (assigned to them,
+    # or an unassigned deal-level item when they're the primary).
+    on_deal = db.execute(
+        select(DealApplicant).where(
+            DealApplicant.deal_id == item.deal_id, DealApplicant.contact_id == contact.id
+        )
+    ).scalars().first()
+    mine = item.applicant_contact_id == contact.id or (
+        item.applicant_contact_id is None and _is_primary(db, item.deal_id, contact.id)
+    )
+    if on_deal is None or not mine:
         raise HTTPException(status_code=404, detail="checklist item not found")
 
     data = await file.read()

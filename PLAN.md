@@ -459,9 +459,11 @@ A real mortgage application has **one or more borrowers**. We model an applicati
   client portal (per applicant), affordability (combined household GDS/TDS across
   applicants; guarantor income supports but isn't a borrower), calendar/tasks/
   automations/audit, reports.
-- **Build order:** (1) model + backfill existing deals' contact as PRIMARY;
-  (2) agent UI to manage applicants on a deal; (3) checklist + portal per real
-  applicant; (4) qualification aggregation; (5) lead-form co-applicant capture.
+- **Build order:** (1) ✅ model + backfill; (2) ✅ agent UI to manage applicants
+  on a deal; (3) ✅ checklist + portal per real applicant (items reference a
+  `applicant_contact_id`; each applicant's portal shows only their assigned items,
+  with unassigned deal-level items going to the primary); (4) ⏭ qualification
+  aggregation; (5) ⏭ lead-form co-applicant capture.
 
 ### Phase 4 — Reporting, integrations, scale 🔄
 - ✅ **Reports / analytics** (`/app/reports`, `GET /v1/orgs/{org}/reports`):

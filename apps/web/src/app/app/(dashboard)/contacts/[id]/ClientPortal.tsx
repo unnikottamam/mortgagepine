@@ -4,7 +4,7 @@ import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Plus, Trash2, ListChecks, Clock, FileCheck, CheckCircle2 } from "lucide-react";
-import type { ChecklistItem } from "@/lib/api";
+import type { ChecklistItem, Applicant } from "@/lib/api";
 import { docTypeLabel, dealStageLabel } from "@/lib/labels";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -35,8 +35,15 @@ const NAME_SUGGESTIONS = [
   "Supporting document",
 ];
 
-type AddData = { label: string; doc_type: string; required: boolean; applicant?: string | null };
-type Deal = { id: string; stage: string; product: string | null; items: ChecklistItem[] };
+type AddData = { label: string; doc_type: string; required: boolean; applicant_contact_id?: string | null };
+type Deal = {
+  id: string;
+  stage: string;
+  product: string | null;
+  items: ChecklistItem[];
+  applicants: Applicant[];
+};
+const EVERYONE = "__all__";
 
 export default function ClientPortal({
   portalUrl,
@@ -48,7 +55,7 @@ export default function ClientPortal({
   portalUrl: string;
   deals: Deal[];
   add: (dealId: string, data: AddData) => Promise<boolean>;
-  seed: (dealId: string, applicant?: string) => Promise<boolean>;
+  seed: (dealId: string, applicantContactId?: string) => Promise<boolean>;
   remove: (dealId: string, itemId: string) => Promise<boolean>;
 }) {
   return (
@@ -80,14 +87,16 @@ function DealChecklist({
 }: {
   deal: Deal;
   add: (dealId: string, data: AddData) => Promise<boolean>;
-  seed: (dealId: string, applicant?: string) => Promise<boolean>;
+  seed: (dealId: string, applicantContactId?: string) => Promise<boolean>;
   remove: (dealId: string, itemId: string) => Promise<boolean>;
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [label, setLabel] = useState("");
   const [docType, setDocType] = useState("OTHER");
-  const [applicant, setApplicant] = useState("");
+  const [who, setWho] = useState(EVERYONE); // applicant contact id, or EVERYONE
+
+  const nameFor = (id: string) => deal.applicants.find((a) => a.contact_id === id)?.name ?? "";
 
   function run(fn: () => Promise<boolean>, okMsg: string) {
     start(async () => {
@@ -100,20 +109,22 @@ function DealChecklist({
   }
 
   function addItem() {
-    const who = applicant.trim() || undefined;
+    const applicantId = who === EVERYONE ? undefined : who;
     run(
-      () => add(deal.id, { label: label.trim(), doc_type: docType, required: true, applicant: who }),
+      () => add(deal.id, { label: label.trim(), doc_type: docType, required: true, applicant_contact_id: applicantId }),
       "Document added",
     );
     setLabel("");
   }
 
-  // Group items by applicant (null → shared).
+  // Group items by applicant name (unassigned → "Whole application").
   const groups = new Map<string, ChecklistItem[]>();
   for (const it of deal.items) {
-    const key = it.applicant ?? "";
+    const key = it.applicant_name ?? "";
     (groups.get(key) ?? groups.set(key, []).get(key)!).push(it);
   }
+
+  const seedLabel = who === EVERYONE ? "Add starter checklist" : `Starter checklist for ${nameFor(who)}`;
 
   return (
     <div className="flex flex-col gap-3 rounded-lg border p-3">
@@ -125,17 +136,15 @@ function DealChecklist({
           size="sm"
           variant="outline"
           disabled={pending}
-          title={applicant.trim() ? `Seed the default checklist for ${applicant.trim()}` : "Seed the default checklist"}
-          onClick={() => run(() => seed(deal.id, applicant.trim() || undefined), "Starter checklist added")}
+          onClick={() => run(() => seed(deal.id, who === EVERYONE ? undefined : who), "Starter checklist added")}
         >
-          <ListChecks className="h-4 w-4" />
-          {applicant.trim() ? `Starter checklist for ${applicant.trim()}` : "Add starter checklist"}
+          <ListChecks className="h-4 w-4" /> {seedLabel}
         </Button>
       </div>
 
-      {[...groups.entries()].map(([who, items]) => (
-        <div key={who || "shared"} className="flex flex-col gap-1.5">
-          {who && <p className="text-muted-foreground text-xs font-semibold">{who}</p>}
+      {[...groups.entries()].map(([name, items]) => (
+        <div key={name || "shared"} className="flex flex-col gap-1.5">
+          <p className="text-muted-foreground text-xs font-semibold">{name || "Whole application"}</p>
           <ul className="flex flex-col gap-1.5">
             {items.map((item) => {
               const s = STATUS[item.status] ?? STATUS.MISSING;
@@ -177,14 +186,17 @@ function DealChecklist({
             {NAME_SUGGESTIONS.map((n) => <option key={n} value={n} />)}
           </datalist>
         </div>
-        <div className="flex w-36 flex-col gap-1.5">
-          <Label htmlFor={`who-${deal.id}`}>Applicant</Label>
-          <Input
-            id={`who-${deal.id}`}
-            placeholder="e.g. Jane (optional)"
-            value={applicant}
-            onChange={(e) => setApplicant(e.target.value)}
-          />
+        <div className="flex w-40 flex-col gap-1.5">
+          <Label>For</Label>
+          <Select value={who} onValueChange={(v) => v && setWho(String(v))}>
+            <SelectTrigger><SelectValue /></SelectTrigger>
+            <SelectContent>
+              <SelectItem value={EVERYONE}>Whole application</SelectItem>
+              {deal.applicants.map((a) => (
+                <SelectItem key={a.contact_id} value={a.contact_id}>{a.name}</SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
         <Select value={docType} onValueChange={(v) => v && setDocType(String(v))}>
           <SelectTrigger className="w-36"><SelectValue /></SelectTrigger>

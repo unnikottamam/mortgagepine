@@ -396,8 +396,12 @@ class ChecklistItem(Base):
         SAEnum(DocumentType), default=DocumentType.OTHER
     )
     required: Mapped[bool] = mapped_column(Boolean, default=True)
-    # Which applicant this document is for (co-borrowers: e.g. "Jane Doe").
+    # Which applicant this document is for. Legacy free-text `applicant` kept for
+    # back-compat; new items reference the real person via `applicant_contact_id`.
     applicant: Mapped[str | None] = mapped_column(String, nullable=True)
+    applicant_contact_id: Mapped[str | None] = mapped_column(
+        ForeignKey("contacts.id", ondelete="SET NULL"), nullable=True
+    )
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     organization_id: Mapped[str] = mapped_column(

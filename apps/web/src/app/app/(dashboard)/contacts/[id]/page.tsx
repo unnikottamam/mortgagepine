@@ -67,6 +67,7 @@ export default async function ContactDetailPage({ params }: PageProps<"/app/cont
     stage: d.stage,
     product: d.product ?? null,
     items: checklists[i],
+    applicants: applicantSets[i],
   }));
   const applicantDeals = contact.deals.map((d, i) => ({
     id: d.id,
@@ -226,7 +227,7 @@ export default async function ContactDetailPage({ params }: PageProps<"/app/cont
 
   async function addChecklistItem(
     dealId: string,
-    data: { label: string; doc_type: string; required: boolean; applicant?: string | null },
+    data: { label: string; doc_type: string; required: boolean; applicant_contact_id?: string | null },
   ): Promise<boolean> {
     "use server";
     const u = await getCurrentUser();
@@ -236,11 +237,11 @@ export default async function ContactDetailPage({ params }: PageProps<"/app/cont
     return res !== null;
   }
 
-  async function seedChecklist(dealId: string, applicant?: string): Promise<boolean> {
+  async function seedChecklist(dealId: string, applicantContactId?: string): Promise<boolean> {
     "use server";
     const u = await getCurrentUser();
     if (!u) return false;
-    const res = await api.seedChecklist(u.organizationId, dealId, applicant);
+    const res = await api.seedChecklist(u.organizationId, dealId, applicantContactId);
     revalidatePath(`/contacts/${id}`);
     return res !== null;
   }

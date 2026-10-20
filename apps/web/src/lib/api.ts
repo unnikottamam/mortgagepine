@@ -223,7 +223,8 @@ export type ChecklistItem = {
   status: string; // MISSING | UPLOADED | CONFIRMED
   document_id: string | null;
   filename: string | null;
-  applicant: string | null;
+  applicant_contact_id: string | null;
+  applicant_name: string | null;
 };
 
 export type PortalDeal = {
@@ -593,12 +594,12 @@ export const api = {
   addChecklistItem: (
     orgId: string,
     dealId: string,
-    data: { label: string; doc_type: string; required: boolean; applicant?: string | null },
+    data: { label: string; doc_type: string; required: boolean; applicant_contact_id?: string | null },
   ) => apiPostAuth<ChecklistItem>(`/v1/orgs/${orgId}/deals/${dealId}/checklist`, data),
 
-  seedChecklist: (orgId: string, dealId: string, applicant?: string) =>
+  seedChecklist: (orgId: string, dealId: string, applicantContactId?: string) =>
     apiPostAuth<ChecklistItem[]>(
-      `/v1/orgs/${orgId}/deals/${dealId}/checklist/seed${applicant ? `?applicant=${encodeURIComponent(applicant)}` : ""}`,
+      `/v1/orgs/${orgId}/deals/${dealId}/checklist/seed${applicantContactId ? `?applicant_contact_id=${encodeURIComponent(applicantContactId)}` : ""}`,
       {},
     ),
 

@@ -626,7 +626,12 @@ def create_deal(
 
 def _checklist_out(db: Session, item: ChecklistItem) -> ChecklistItemOut:
     doc = db.get(Document, item.document_id) if item.document_id else None
-    return ChecklistItemOut(**checklist.item_view(item, doc))
+    name = None
+    if item.applicant_contact_id:
+        c = db.get(Contact, item.applicant_contact_id)
+        if c is not None:
+            name = " ".join(filter(None, [c.first_name, c.last_name]))
+    return ChecklistItemOut(**checklist.item_view(item, doc, applicant_name=name))
 
 
 def _get_deal(db: Session, org_id: str, deal_id: str) -> Deal:
@@ -835,13 +840,22 @@ def add_checklist_item(
     except ValueError as err:
         raise HTTPException(status_code=422, detail="invalid document type") from err
     label = (payload.label or "").strip() or checklist.default_label(payload.doc_type)
+    who = (payload.applicant_contact_id or "").strip() or None
+    if who is not None:
+        on_deal = db.execute(
+            select(DealApplicant).where(
+                DealApplicant.deal_id == deal_id, DealApplicant.contact_id == who
+            )
+        ).scalars().first()
+        if on_deal is None:
+            raise HTTPException(status_code=422, detail="applicant is not on this deal")
     item = ChecklistItem(
         organization_id=org_id,
         deal_id=deal_id,
         label=label,
         doc_type=dtype,
         required=payload.required,
-        applicant=(payload.applicant or "").strip() or None,
+        applicant_contact_id=who,
     )
     db.add(item)
     db.commit()
@@ -853,7 +867,7 @@ def add_checklist_item(
 def seed_checklist(
     org_id: str,
     deal_id: str,
-    applicant: str | None = None,
+    applicant_contact_id: str | None = None,
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ) -> list[ChecklistItemOut]:
@@ -861,9 +875,17 @@ def seed_checklist(
     skipping (label, applicant) pairs already present."""
     require_org(user, org_id)
     _get_deal(db, org_id, deal_id)
-    who = (applicant or "").strip() or None
+    who = (applicant_contact_id or "").strip() or None
+    if who is not None:
+        on_deal = db.execute(
+            select(DealApplicant).where(
+                DealApplicant.deal_id == deal_id, DealApplicant.contact_id == who
+            )
+        ).scalars().first()
+        if on_deal is None:
+            raise HTTPException(status_code=422, detail="applicant is not on this deal")
     existing = {
-        (i.label, i.applicant)
+        (i.label, i.applicant_contact_id)
         for i in db.execute(
             select(ChecklistItem).where(
                 ChecklistItem.organization_id == org_id, ChecklistItem.deal_id == deal_id
@@ -878,7 +900,7 @@ def seed_checklist(
                     deal_id=deal_id,
                     label=label,
                     doc_type=DocumentType(dtype),
-                    applicant=who,
+                    applicant_contact_id=who,
                 )
             )
     db.commit()
