@@ -16,8 +16,10 @@ type Errors = { name?: string; email?: string; phone?: string };
 
 export default function ContactRequestForm({
   submit,
+  ctaLabel,
 }: {
   submit: (lead: Lead) => Promise<boolean>;
+  ctaLabel?: string;
 }) {
   const [form, setForm] = useState({ name: "", email: "", phone: "", message: "" });
   const [errors, setErrors] = useState<Errors>({});
@@ -118,7 +120,7 @@ export default function ContactRequestForm({
         />
       </div>
       <Button type="button" size="lg" onClick={onSubmit} disabled={pending}>
-        Request a call back
+        {ctaLabel || "Request a call back"}
       </Button>
     </div>
   );

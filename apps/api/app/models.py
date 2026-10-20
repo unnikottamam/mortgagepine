@@ -80,6 +80,11 @@ class Organization(Base):
     slot_minutes: Mapped[int] = mapped_column(default=30)
     workdays: Mapped[str] = mapped_column(String, default="0,1,2,3,4")  # 0=Mon
     reminder_lead_minutes: Mapped[int] = mapped_column(default=60)
+    # Editable public-site (landing page) content; None => sensible defaults.
+    site_headline: Mapped[str | None] = mapped_column(String, nullable=True)
+    site_subheadline: Mapped[str | None] = mapped_column(Text, nullable=True)
+    site_about: Mapped[str | None] = mapped_column(Text, nullable=True)
+    site_cta: Mapped[str | None] = mapped_column(String, nullable=True)  # button label
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     users: Mapped[list[User]] = relationship(back_populates="organization")

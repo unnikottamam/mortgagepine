@@ -1,9 +1,10 @@
 import { revalidatePath } from "next/cache";
-import { api, type OrgSettings } from "@/lib/api";
+import { api, type OrgSettings, type SiteContent } from "@/lib/api";
 import { getCurrentUser } from "@/lib/session";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import SettingsForm from "./SettingsForm";
+import SiteForm from "./SiteForm";
 import { SecretField } from "@/components/secret-field";
 
 export const dynamic = "force-dynamic";
@@ -11,9 +12,10 @@ export const dynamic = "force-dynamic";
 export default async function SettingsPage() {
   const user = await getCurrentUser();
   const orgId = user?.organizationId ?? "";
-  const [settings, webhook] = await Promise.all([
+  const [settings, webhook, site] = await Promise.all([
     api.getOrgSettings(orgId),
     api.getWebhookInfo(orgId),
+    api.getSite(orgId),
   ]);
 
   async function save(data: Partial<OrgSettings>): Promise<boolean> {
@@ -21,6 +23,15 @@ export default async function SettingsPage() {
     const u = await getCurrentUser();
     if (!u) return false;
     const res = await api.updateOrgSettings(u.organizationId, data);
+    revalidatePath("/settings");
+    return res !== null;
+  }
+
+  async function saveSite(data: SiteContent): Promise<boolean> {
+    "use server";
+    const u = await getCurrentUser();
+    if (!u) return false;
+    const res = await api.updateSite(u.organizationId, data);
     revalidatePath("/settings");
     return res !== null;
   }
@@ -35,6 +46,15 @@ export default async function SettingsPage() {
           Availability and scheduling preferences for your organization.
         </p>
       </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Public website</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <SiteForm site={site} save={saveSite} />
+        </CardContent>
+      </Card>
 
       <Card>
         <CardHeader>

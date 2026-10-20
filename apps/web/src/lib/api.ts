@@ -43,7 +43,14 @@ async function apiPost<T>(path: string, body: unknown): Promise<T | null> {
 
 // --- Types mirror the FastAPI Pydantic schemas (apps/api/app/schemas.py). ---
 
-export type Tenant = {
+export type SiteContent = {
+  site_headline: string | null;
+  site_subheadline: string | null;
+  site_about: string | null;
+  site_cta: string | null;
+};
+
+export type Tenant = SiteContent & {
   id: string;
   name: string;
   slug: string;
@@ -673,6 +680,16 @@ export const api = {
       { url: "", token: "" },
       { auth: true },
     ),
+
+  getSite: (orgId: string) =>
+    apiGet<SiteContent>(
+      `/v1/orgs/${orgId}/site`,
+      { site_headline: null, site_subheadline: null, site_about: null, site_cta: null },
+      { auth: true },
+    ),
+
+  updateSite: (orgId: string, data: Partial<SiteContent>) =>
+    apiPatch<SiteContent>(`/v1/orgs/${orgId}/site`, data),
 
   getOrgSettings: (orgId: string) =>
     apiGet<OrgSettings>(

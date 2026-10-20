@@ -84,6 +84,8 @@ from app.schemas import (
     SequenceOut,
     SequenceSave,
     SequenceStepOut,
+    SiteContent,
+    SiteContentUpdate,
     TaskCreate,
     TaskRow,
     TaskUpdate,
@@ -1753,6 +1755,41 @@ def webhook_info(
         url=f"{base}/v1/webhooks/leads/{org_id}",
         token=org.webhook_token,
     )
+
+
+@router.get("/orgs/{org_id}/site", response_model=SiteContent)
+def get_site_content(
+    org_id: str,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> Organization:
+    require_org(user, org_id)
+    org = db.get(Organization, org_id)
+    if org is None:
+        raise HTTPException(status_code=404, detail="organization not found")
+    return org
+
+
+@router.patch("/orgs/{org_id}/site", response_model=SiteContent)
+def update_site_content(
+    org_id: str,
+    payload: SiteContentUpdate,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> Organization:
+    """Edit the broker's public landing-page content."""
+    require_org(user, org_id)
+    org = db.get(Organization, org_id)
+    if org is None:
+        raise HTTPException(status_code=404, detail="organization not found")
+    data = payload.model_dump(exclude_unset=True)
+    for field in ("site_headline", "site_subheadline", "site_about", "site_cta"):
+        if field in data:
+            value = data[field]
+            setattr(org, field, value.strip() if isinstance(value, str) and value.strip() else None)
+    db.commit()
+    db.refresh(org)
+    return org
 
 
 @router.get("/orgs/{org_id}/booking/slots", response_model=BookingSlots)

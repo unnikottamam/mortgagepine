@@ -48,6 +48,26 @@ class TenantOut(BaseModel):
     name: str
     slug: str
     custom_domain: str | None = None
+    site_headline: str | None = None
+    site_subheadline: str | None = None
+    site_about: str | None = None
+    site_cta: str | None = None
+
+
+class SiteContent(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    site_headline: str | None = None
+    site_subheadline: str | None = None
+    site_about: str | None = None
+    site_cta: str | None = None
+
+
+class SiteContentUpdate(BaseModel):
+    site_headline: str | None = None
+    site_subheadline: str | None = None
+    site_about: str | None = None
+    site_cta: str | None = None
 
 
 class DashboardStats(BaseModel):

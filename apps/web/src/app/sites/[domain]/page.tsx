@@ -65,10 +65,16 @@ export default async function TenantSite({ params }: PageProps<"/sites/[domain]"
         <span className="bg-primary/10 text-primary w-fit rounded-full px-3 py-1 text-xs font-semibold">
           {tenant.name}
         </span>
-        <h1 className="text-4xl font-bold tracking-tight">Your mortgage, handled with care.</h1>
+        <h1 className="text-4xl font-bold tracking-tight">
+          {tenant.site_headline || "Your mortgage, handled with care."}
+        </h1>
         <p className="text-muted-foreground text-lg">
-          See what you can afford in seconds, then get a personalized quote from {tenant.name}.
+          {tenant.site_subheadline ||
+            `See what you can afford in seconds, then get a personalized quote from ${tenant.name}.`}
         </p>
+        {tenant.site_about && (
+          <p className="text-muted-foreground whitespace-pre-wrap">{tenant.site_about}</p>
+        )}
       </header>
 
       <PublicEstimator
@@ -84,7 +90,7 @@ export default async function TenantSite({ params }: PageProps<"/sites/[domain]"
           <CardTitle>Prefer to just talk?</CardTitle>
         </CardHeader>
         <CardContent>
-          <ContactRequestForm submit={requestCallback} />
+          <ContactRequestForm submit={requestCallback} ctaLabel={tenant.site_cta ?? undefined} />
         </CardContent>
       </Card>
 
