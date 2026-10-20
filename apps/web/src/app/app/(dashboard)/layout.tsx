@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
 import { LogOut, TreePine } from "lucide-react";
@@ -15,6 +16,9 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+
+// The agent workspace is private — keep it out of search indexes.
+export const metadata: Metadata = { robots: { index: false, follow: false } };
 
 async function logout() {
   "use server";

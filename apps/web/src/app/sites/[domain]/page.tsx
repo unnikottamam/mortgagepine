@@ -1,6 +1,9 @@
+import type { Metadata } from "next";
+import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import type { QualificationInput, QualificationResult } from "@/lib/api";
 import { api } from "@/lib/api";
+import { IS_PROD } from "@/lib/config";
 import { getTenantByKey } from "@/lib/tenant";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import PublicEstimator from "./PublicEstimator";
@@ -8,6 +11,38 @@ import ContactRequestForm from "./ContactRequestForm";
 import BookingWidget from "./BookingWidget";
 
 export const dynamic = "force-dynamic";
+
+export async function generateMetadata({
+  params,
+}: PageProps<"/sites/[domain]">): Promise<Metadata> {
+  const { domain } = await params;
+  const tenant = await getTenantByKey(decodeURIComponent(domain));
+  if (!tenant) return { title: "Not found", robots: { index: false, follow: false } };
+
+  const host = (await headers()).get("host") ?? "";
+  const url = host ? `${IS_PROD ? "https" : "http"}://${host}` : undefined;
+  const title = `${tenant.name} — Mortgage broker`;
+  const description =
+    tenant.site_subheadline ||
+    `Get a personalized mortgage quote and see what you can afford with ${tenant.name}.`;
+
+  return {
+    title,
+    description,
+    applicationName: tenant.name,
+    alternates: url ? { canonical: url } : undefined,
+    openGraph: {
+      title: tenant.site_headline || title,
+      description,
+      url,
+      siteName: tenant.name,
+      type: "website",
+      locale: "en_CA",
+    },
+    twitter: { card: "summary", title: tenant.site_headline || title, description },
+    robots: { index: true, follow: true },
+  };
+}
 
 export default async function TenantSite({ params }: PageProps<"/sites/[domain]">) {
   const { domain } = await params;
