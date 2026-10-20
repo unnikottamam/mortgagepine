@@ -4,7 +4,7 @@ import { useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { ArrowUpRight, UserPlus } from "lucide-react";
+import { ArrowUpRight, UserPlus, Users } from "lucide-react";
 import type { Lead, OrgUser } from "@/lib/api";
 import { formatPhoneCA } from "@/lib/format";
 import { leadStatusLabel } from "@/lib/labels";
@@ -12,6 +12,7 @@ import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import {
   Select,
   SelectContent,
@@ -107,14 +108,34 @@ export default function LeadsInbox({
                 <TableCell>
                   <div className="flex items-center gap-1.5 font-medium">
                     {lead.name ?? "—"}
-                    {lead.co_names.length > 0 && (
-                      <Badge
-                        variant="secondary"
-                        className="text-[10px]"
-                        title={`Co-applicant(s): ${lead.co_names.join(", ")}`}
-                      >
-                        +{lead.co_names.length} co-applicant{lead.co_names.length === 1 ? "" : "s"}
-                      </Badge>
+                    {lead.co_applicants.length > 0 && (
+                      <Popover>
+                        <PopoverTrigger
+                          render={
+                            <Badge variant="secondary" className="cursor-pointer text-[10px] hover:bg-secondary/80" />
+                          }
+                        >
+                          <Users className="mr-0.5 h-3 w-3" />
+                          +{lead.co_applicants.length} co-applicant{lead.co_applicants.length === 1 ? "" : "s"}
+                        </PopoverTrigger>
+                        <PopoverContent align="start" className="w-64">
+                          <p className="mb-1 text-xs font-semibold">Co-applicants</p>
+                          <ul className="flex flex-col gap-2">
+                            {lead.co_applicants.map((co, i) => (
+                              <li key={i} className="text-sm">
+                                <p className="font-medium">{co.name}</p>
+                                {(co.email || co.phone) && (
+                                  <p className="text-muted-foreground text-xs">
+                                    {[co.email, co.phone ? formatPhoneCA(co.phone) : null]
+                                      .filter(Boolean)
+                                      .join(" · ")}
+                                  </p>
+                                )}
+                              </li>
+                            ))}
+                          </ul>
+                        </PopoverContent>
+                      </Popover>
                     )}
                   </div>
                   {lead.message && (

@@ -206,6 +206,12 @@ class LeadOut(BaseModel):
     id: str
 
 
+class LeadApplicantInfo(BaseModel):
+    name: str
+    email: str | None = None
+    phone: str | None = None
+
+
 class LeadRow(BaseModel):
     id: str
     name: str | None = None
@@ -217,7 +223,8 @@ class LeadRow(BaseModel):
     contact_id: str | None = None
     assignee_id: str | None = None
     assignee_name: str | None = None
-    co_names: list[str] = []  # additional applicants captured on the form, if any
+    # Additional applicants captured on the form (name + any contact details).
+    co_applicants: list[LeadApplicantInfo] = []
     created_at: datetime
 
 

@@ -120,7 +120,7 @@ export type Lead = {
   contact_id: string | null;
   assignee_id: string | null;
   assignee_name: string | null;
-  co_names: string[];
+  co_applicants: { name: string; email: string | null; phone: string | null }[];
   created_at: string;
 };
 

@@ -76,6 +76,7 @@ from app.schemas import (
     EmailSend,
     EnrollmentOut,
     EnrollRequest,
+    LeadApplicantInfo,
     LeadAssign,
     LeadConvertOut,
     LeadCreate,
@@ -421,16 +422,19 @@ def create_lead(org_id: str, payload: LeadCreate, db: Session = Depends(get_db))
     return lead
 
 
-def _lead_co_names(db: Session, lead: Lead) -> list[str]:
-    """Additional applicant names: the LeadApplicant rows, else legacy co_name."""
+def _lead_co_applicants(db: Session, lead: Lead) -> list[LeadApplicantInfo]:
+    """Additional applicants on a lead (name + details): the LeadApplicant rows,
+    else the legacy single co_* fields."""
     rows = db.execute(
-        select(LeadApplicant.name)
+        select(LeadApplicant)
         .where(LeadApplicant.lead_id == lead.id)
         .order_by(LeadApplicant.order, LeadApplicant.created_at)
     ).scalars().all()
     if rows:
-        return list(rows)
-    return [lead.co_name] if lead.co_name else []
+        return [LeadApplicantInfo(name=r.name, email=r.email, phone=r.phone) for r in rows]
+    if lead.co_name:
+        return [LeadApplicantInfo(name=lead.co_name, email=lead.co_email, phone=lead.co_phone)]
+    return []
 
 
 def _assert_can_touch_lead(user: User, lead: Lead) -> None:
@@ -552,7 +556,7 @@ def _lead_row(db: Session, lead: Lead) -> LeadRow:
         contact_id=lead.contact_id,
         assignee_id=lead.assignee_id,
         assignee_name=(assignee.name or assignee.email) if assignee else None,
-        co_names=_lead_co_names(db, lead),
+        co_applicants=_lead_co_applicants(db, lead),
         created_at=lead.created_at,
     )
 
