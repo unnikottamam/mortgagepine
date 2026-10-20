@@ -15,6 +15,27 @@ def render(text: str, context: dict[str, str]) -> str:
     return _FIELD.sub(lambda m: str(context.get(m.group(1), "")), text or "")
 
 
+# Merge fields available everywhere templates render (for UI hints / docs).
+MERGE_FIELDS = [
+    "first_name", "last_name", "full_name", "email", "broker", "agent",
+    "website", "linkedin", "facebook", "instagram", "twitter", "signature",
+]
+
+
+def org_context(org) -> dict[str, str]:
+    """Org-level merge fields (broker name + social/web links). Duck-typed on the
+    Organization so templating stays model-agnostic."""
+    g = lambda a: (getattr(org, a, None) or "") if org else ""
+    return {
+        "broker": g("name"),
+        "website": g("social_website"),
+        "linkedin": g("social_linkedin"),
+        "facebook": g("social_facebook"),
+        "instagram": g("social_instagram"),
+        "twitter": g("social_twitter"),
+    }
+
+
 def signature_context(base: dict[str, str], org_signature: str | None) -> dict[str, str]:
     """Return `base` plus a rendered `signature` field (so bodies can use
     {{signature}}). The signature template itself may contain {{agent}} etc."""

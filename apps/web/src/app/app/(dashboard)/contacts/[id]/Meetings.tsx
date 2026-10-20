@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { FieldError } from "@/components/field-error";
+import { DateTimePicker } from "@/components/date-time-picker";
 import {
   Select,
   SelectContent,
@@ -135,12 +136,11 @@ export default function Meetings({
         </div>
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="mtg-when">When</Label>
-          <Input
+          <DateTimePicker
             id="mtg-when"
-            type="datetime-local"
             value={when}
-            onChange={(e) => {
-              setWhen(e.target.value);
+            onChange={(v) => {
+              setWhen(v);
               setErrors((x) => ({ ...x, when: undefined }));
             }}
             aria-invalid={!!errors.when}

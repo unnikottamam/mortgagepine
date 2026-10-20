@@ -4,6 +4,7 @@ import { api } from "@/lib/api";
 import { getCurrentUser } from "@/lib/session";
 import { cn } from "@/lib/utils";
 import LeadsInbox from "./LeadsInbox";
+import AddLead from "./AddLead";
 
 export const dynamic = "force-dynamic";
 
@@ -27,6 +28,22 @@ export default async function LeadsPage({ searchParams }: PageProps<"/app/leads"
     api.getLeads(orgId, status || undefined, unassigned),
     api.getUsers(orgId),
   ]);
+
+  async function createLead(data: {
+    name: string;
+    email?: string;
+    phone?: string;
+    message?: string;
+  }): Promise<boolean> {
+    "use server";
+    const u = await getCurrentUser();
+    if (!u) return false;
+    const res = await api.createLead(u.organizationId, { ...data, source: "manual" });
+    // Default owner = the agent who added it.
+    if (res?.id) await api.assignLead(u.organizationId, res.id, u.id);
+    revalidatePath("/leads");
+    return res !== null;
+  }
 
   async function setStatus(leadId: string, next: string): Promise<boolean> {
     "use server";
@@ -57,13 +74,16 @@ export default async function LeadsPage({ searchParams }: PageProps<"/app/leads"
 
   return (
     <div className="flex max-w-7xl flex-col gap-6">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight">Leads</h1>
-        <p className="text-muted-foreground text-sm">
-          {isAdmin
-            ? "All incoming inquiries across your team."
-            : "Your assigned inquiries from your websites."}
-        </p>
+      <div className="flex items-start justify-between gap-2">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight">Leads</h1>
+          <p className="text-muted-foreground text-sm">
+            {isAdmin
+              ? "All incoming inquiries across your team."
+              : "Your assigned inquiries from your websites."}
+          </p>
+        </div>
+        <AddLead create={createLead} />
       </div>
 
       <div className="flex flex-wrap items-center gap-2">

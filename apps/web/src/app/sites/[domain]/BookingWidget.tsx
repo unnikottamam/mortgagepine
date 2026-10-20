@@ -7,6 +7,7 @@ import { fmtInTz, dayKeyInTz } from "@/lib/datetime";
 import { isValidEmail, isValidPhoneCA } from "@/lib/format";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Calendar } from "@/components/ui/calendar";
@@ -210,12 +211,7 @@ export default function BookingWidget({
               </div>
             </div>
             <label className="flex items-center gap-2 text-sm">
-              <input
-                type="checkbox"
-                className="accent-primary h-4 w-4"
-                checked={withCo}
-                onChange={(e) => setWithCo(e.target.checked)}
-              />
+              <Checkbox checked={withCo} onCheckedChange={(c) => setWithCo(c === true)} />
               I&apos;m applying with someone (co-applicant)
             </label>
             {withCo && (

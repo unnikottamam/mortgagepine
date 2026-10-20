@@ -67,7 +67,11 @@ def main() -> None:
         # 2) Org + owner (the account we keep). created_by left NULL = system/signup.
         org = Organization(
             id="dev-org", name="Acme Mortgage", slug="acme",
-            email_signature="Warm regards,\n{{agent}}\n{{broker}}",
+            email_signature="Warm regards,\n{{agent}}\n{{broker}}\n{{website}}",
+            social_website="https://acmemortgage.ca",
+            social_linkedin="https://linkedin.com/company/acme-mortgage",
+            social_facebook="https://facebook.com/acmemortgage",
+            social_instagram="https://instagram.com/acmemortgage",
         )
         db.add(org)
         db.flush()

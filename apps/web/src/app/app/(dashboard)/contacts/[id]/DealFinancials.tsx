@@ -8,6 +8,7 @@ import type { Deal, DealDetailsUpdate } from "@/lib/api";
 import { dealStageLabel } from "@/lib/labels";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -19,6 +20,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { FieldError } from "@/components/field-error";
+import { DatePicker } from "@/components/date-picker";
 
 const money = new Intl.NumberFormat("en-CA", {
   style: "currency",
@@ -184,23 +186,20 @@ export default function DealFinancials({
           />
         </div>
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor={`${deal.id}-closing`}>Closing date</Label>
-          <Input
-            id={`${deal.id}-closing`}
-            type="date"
+          <Label>Closing date</Label>
+          <DatePicker
+            className="w-full"
             value={form.closing_date}
-            onChange={(e) => set("closing_date", e.target.value)}
+            onChange={(v) => set("closing_date", v)}
           />
         </div>
         <div className="flex flex-col gap-1.5">
           <Label htmlFor={`${deal.id}-commission`}>Commission rate (%)</Label>
           <label className="flex items-center gap-2 text-xs">
-            <input
-              type="checkbox"
-              className="accent-primary h-4 w-4"
+            <Checkbox
               checked={override}
-              onChange={(e) => {
-                setOverride(e.target.checked);
+              onCheckedChange={(c) => {
+                setOverride(c === true);
                 setErrors((x) => ({ ...x, commission_rate: undefined }));
               }}
             />

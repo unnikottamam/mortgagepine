@@ -691,6 +691,7 @@ class BookingOut(BaseModel):
 class OrgSettings(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
+    name: str
     timezone: str
     work_start_hour: int
     work_end_hour: int
@@ -699,6 +700,11 @@ class OrgSettings(BaseModel):
     reminder_lead_minutes: int
     commission_rate: float  # org default finder's-fee rate, fraction (0.01 = 1%)
     email_signature: str | None = None
+    social_website: str | None = None
+    social_linkedin: str | None = None
+    social_facebook: str | None = None
+    social_instagram: str | None = None
+    social_twitter: str | None = None
 
 
 class OrgSettingsUpdate(BaseModel):
@@ -710,6 +716,11 @@ class OrgSettingsUpdate(BaseModel):
     reminder_lead_minutes: int | None = None
     commission_rate: float | None = None
     email_signature: str | None = None
+    social_website: str | None = None
+    social_linkedin: str | None = None
+    social_facebook: str | None = None
+    social_instagram: str | None = None
+    social_twitter: str | None = None
 
     @field_validator("work_start_hour", "work_end_hour")
     @classmethod

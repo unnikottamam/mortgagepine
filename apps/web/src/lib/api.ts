@@ -312,6 +312,7 @@ export type AuditPage = {
 };
 
 export type OrgSettings = {
+  name: string;
   timezone: string;
   work_start_hour: number;
   work_end_hour: number;
@@ -320,6 +321,11 @@ export type OrgSettings = {
   reminder_lead_minutes: number;
   commission_rate: number; // org default finder's-fee rate, fraction (0.01 = 1%)
   email_signature: string | null;
+  social_website: string | null;
+  social_linkedin: string | null;
+  social_facebook: string | null;
+  social_instagram: string | null;
+  social_twitter: string | null;
 };
 
 export type AvailabilityBlock = {
@@ -852,6 +858,7 @@ export const api = {
     apiGet<OrgSettings>(
       `/v1/orgs/${orgId}/settings`,
       {
+        name: "",
         timezone: "America/Toronto",
         work_start_hour: 9,
         work_end_hour: 17,
@@ -860,6 +867,11 @@ export const api = {
         reminder_lead_minutes: 60,
         commission_rate: 0.01,
         email_signature: null,
+        social_website: null,
+        social_linkedin: null,
+        social_facebook: null,
+        social_instagram: null,
+        social_twitter: null,
       },
       { auth: true },
     ),

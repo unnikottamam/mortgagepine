@@ -1347,11 +1347,11 @@ def send_contact_email(
     org = db.get(Organization, org_id)
     ctx = templating.signature_context(
         {
+            **templating.org_context(org),
             "first_name": contact.first_name or "",
             "last_name": contact.last_name or "",
             "full_name": " ".join(filter(None, [contact.first_name, contact.last_name])),
             "email": contact.email or "",
-            "broker": org.name if org else "",
             "agent": user.name or user.email,
         },
         org.email_signature if org else None,
@@ -2272,6 +2272,10 @@ def update_org_settings(
         org.commission_rate = Decimal(str(data["commission_rate"]))
     if "email_signature" in data:
         org.email_signature = (data["email_signature"] or "").strip() or None
+    for f in ("social_website", "social_linkedin", "social_facebook",
+              "social_instagram", "social_twitter"):
+        if f in data:
+            setattr(org, f, (data[f] or "").strip() or None)
     if "workdays" in data and data["workdays"] is not None:
         # normalize via the parser so bad input can't persist
         days = sorted(scheduling.parse_workdays(data["workdays"]))

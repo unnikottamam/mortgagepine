@@ -9,6 +9,7 @@ import SettingsForm from "./SettingsForm";
 import SiteForm from "./SiteForm";
 import CommissionForm from "./CommissionForm";
 import SignatureForm from "./SignatureForm";
+import SocialForm from "./SocialForm";
 import AvailabilityCalendar from "./AvailabilityCalendar";
 import { SecretField } from "@/components/secret-field";
 
@@ -19,6 +20,7 @@ const TABS = [
   { key: "calendar", label: "Calendar & booking" },
   { key: "commission", label: "Commission" },
   { key: "signature", label: "Email signature" },
+  { key: "social", label: "Social & links" },
   { key: "webhook", label: "Lead capture" },
 ] as const;
 
@@ -168,6 +170,8 @@ export default async function SettingsPage({ searchParams }: PageProps<"/app/set
           {active.key === "signature" && (
             <SignatureForm signature={settings.email_signature} save={save} />
           )}
+
+          {active.key === "social" && <SocialForm settings={settings} save={save} />}
 
           {active.key === "webhook" &&
             (webhook.url ? (

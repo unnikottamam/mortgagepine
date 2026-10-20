@@ -65,11 +65,11 @@ def _send_step(db: Session, enrollment: SequenceEnrollment, step: SequenceStep) 
     owner = db.get(User, contact.owner_id) if contact.owner_id else None
     ctx = templating.signature_context(
         {
+            **templating.org_context(org),
             "first_name": contact.first_name or "",
             "last_name": contact.last_name or "",
             "full_name": " ".join(filter(None, [contact.first_name, contact.last_name])),
             "email": contact.email or "",
-            "broker": org.name if org else "",
             "agent": (owner.name or owner.email) if owner else (org.name if org else ""),
         },
         org.email_signature if org else None,

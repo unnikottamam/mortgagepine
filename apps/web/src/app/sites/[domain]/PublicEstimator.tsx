@@ -272,12 +272,7 @@ export default function PublicEstimator({
                   </div>
                 </div>
                 <label className="flex items-center gap-2 text-sm">
-                  <input
-                    type="checkbox"
-                    className="accent-primary h-4 w-4"
-                    checked={withCo}
-                    onChange={(e) => setWithCo(e.target.checked)}
-                  />
+                  <Checkbox checked={withCo} onCheckedChange={(c) => setWithCo(c === true)} />
                   I&apos;m applying with someone (co-applicant)
                 </label>
                 {withCo && (

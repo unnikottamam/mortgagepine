@@ -98,6 +98,12 @@ class Organization(AuditMixin, Base):
     # Default email signature (may contain {{merge_fields}}); appended to emails
     # via the {{signature}} placeholder. None => a sensible built-in default.
     email_signature: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # Social / web links, usable as merge fields ({{website}}, {{linkedin}}, …).
+    social_website: Mapped[str | None] = mapped_column(String, nullable=True)
+    social_linkedin: Mapped[str | None] = mapped_column(String, nullable=True)
+    social_facebook: Mapped[str | None] = mapped_column(String, nullable=True)
+    social_instagram: Mapped[str | None] = mapped_column(String, nullable=True)
+    social_twitter: Mapped[str | None] = mapped_column(String, nullable=True)
 
     users: Mapped[list[User]] = relationship(
         back_populates="organization", foreign_keys="User.organization_id"

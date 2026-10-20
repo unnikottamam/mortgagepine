@@ -9,6 +9,10 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 
 const DEFAULT_SIGNATURE = "Warm regards,\n{{agent}}\n{{broker}}";
+const MERGE_FIELDS = [
+  "{{agent}}", "{{broker}}", "{{website}}", "{{linkedin}}",
+  "{{facebook}}", "{{instagram}}", "{{twitter}}",
+];
 
 export default function SignatureForm({
   signature,
@@ -48,6 +52,12 @@ export default function SignatureForm({
           onChange={(e) => setValue(e.target.value)}
           placeholder={DEFAULT_SIGNATURE}
         />
+        <div className="text-muted-foreground flex flex-wrap items-center gap-1 text-xs">
+          <span>Merge fields:</span>
+          {MERGE_FIELDS.map((f) => (
+            <code key={f} className="bg-muted rounded px-1 py-0.5">{f}</code>
+          ))}
+        </div>
       </div>
       <div className="rounded-lg border bg-muted/30 p-3">
         <p className="text-muted-foreground mb-1 text-xs font-medium">Preview</p>

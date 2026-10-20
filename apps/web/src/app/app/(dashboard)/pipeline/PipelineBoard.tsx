@@ -13,6 +13,13 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { NewDealForm } from "@/components/new-deal-form";
 
 const STAGES: { key: string; label: string }[] = [
@@ -155,24 +162,19 @@ export default function PipelineBoard({
                     <p className="text-muted-foreground mt-1 text-xs">{d.product}</p>
                   )}
                   {/* Tap-to-move: the drag-free way to change stage (esp. on mobile). */}
-                  <label className="mt-2 flex items-center gap-1.5 border-t pt-2">
-                    <span className="sr-only">Move {d.contact_name} to stage</span>
+                  <div className="mt-2 flex items-center gap-1.5 border-t pt-2">
                     <ArrowRightLeft className="text-muted-foreground h-3 w-3 shrink-0" aria-hidden />
-                    <select
-                      value={d.stage}
-                      onChange={(e) => changeStage(d.id, e.target.value)}
-                      onDragStart={(e) => e.preventDefault()}
-                      draggable={false}
-                      className="bg-background text-muted-foreground focus-visible:ring-ring w-full rounded border px-1 py-1 text-xs outline-hidden focus-visible:ring-2"
-                      aria-label="Move to stage"
-                    >
-                      {STAGES.map((s) => (
-                        <option key={s.key} value={s.key}>
-                          {s.label}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
+                    <Select value={d.stage} onValueChange={(v) => v && changeStage(d.id, String(v))}>
+                      <SelectTrigger size="sm" className="w-full" aria-label="Move to stage">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {STAGES.map((s) => (
+                          <SelectItem key={s.key} value={s.key}>{s.label}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
                 </article>
               ))}
               {cards.length === 0 && (

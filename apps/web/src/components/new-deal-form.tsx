@@ -5,9 +5,11 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import type { DealCreateInput } from "@/lib/api";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { FieldError } from "@/components/field-error";
+import { DatePicker } from "@/components/date-picker";
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
@@ -179,23 +181,20 @@ export function NewDealForm({
           />
         </div>
         <div className="flex flex-col gap-1.5">
-          <Label htmlFor="nd-closing">Closing date</Label>
-          <Input
-            id="nd-closing"
-            type="date"
+          <Label>Closing date</Label>
+          <DatePicker
+            className="w-full"
             value={form.closing_date}
-            onChange={(e) => set("closing_date", e.target.value)}
+            onChange={(v) => set("closing_date", v)}
           />
         </div>
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="nd-commission">Commission rate (%)</Label>
           <label className="flex items-center gap-2 text-xs">
-            <input
-              type="checkbox"
-              className="accent-primary h-4 w-4"
+            <Checkbox
               checked={override}
-              onChange={(e) => {
-                setOverride(e.target.checked);
+              onCheckedChange={(c) => {
+                setOverride(c === true);
                 setErrors((x) => ({ ...x, commission_rate: undefined }));
               }}
             />
