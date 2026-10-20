@@ -222,6 +222,15 @@ export type Meeting = {
   attendees: Attendee[];
 };
 
+export type ActivityFeedRow = {
+  id: string;
+  type: string;
+  body: string;
+  created_at: string;
+  contact_id: string;
+  contact_name: string;
+};
+
 export type MeetingRow = {
   id: string;
   title: string;
@@ -431,6 +440,13 @@ export const api = {
     apiGet<DashboardStats>(
       `/v1/orgs/${orgId}/dashboard`,
       { leads: 0, contacts: 0, open_deals: 0, open_tasks: 0 },
+      { auth: true },
+    ),
+
+  getRecentActivities: (orgId: string, limit = 8) =>
+    apiGet<ActivityFeedRow[]>(
+      `/v1/orgs/${orgId}/activities?limit=${limit}`,
+      [],
       { auth: true },
     ),
 

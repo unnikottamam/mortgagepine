@@ -360,7 +360,12 @@ privacy/mortgage compliance advisor **before** building the credit/lender path.
   linked contact), complete via checkbox, delete, filter Open/Done/All, with
   overdue/today reminder styling; backend list/create/update/delete endpoints.
 - ⏭ Landing page template editor (per-broker content via Sanity).
-- ⏭ Richer dashboard (recent activity, due-today/overdue widgets).
+- ✅ **Richer dashboard** (`/app`): the four count tiles plus a pipeline &
+  commission snapshot (open pipeline value + expected commission, funded
+  commission/volume, lead conversion), **upcoming appointments**
+  (`GET …/meetings?scope=upcoming`), the needs-attention task list with
+  overdue/today styling, new leads, and a **recent-activity feed** across the
+  org (`GET …/activities`, contact-named).
 
 ### Phase 2 — Communication & automation 🔄
 - ✅ **Email adapter** (`app/services/email.py`): Resend when configured, else

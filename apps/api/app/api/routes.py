@@ -43,6 +43,7 @@ from app.models import (
 )
 from app.schemas import (
     ActivityCreate,
+    ActivityFeedRow,
     ActivityOut,
     ApplicantAdd,
     ApplicantOut,
@@ -158,6 +159,36 @@ def dashboard(
             .where(Task.organization_id == org_id, Task.done.is_(False))
         ),
     )
+
+
+@router.get("/orgs/{org_id}/activities", response_model=list[ActivityFeedRow])
+def recent_activities(
+    org_id: str,
+    limit: int = 8,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> list[ActivityFeedRow]:
+    """Most recent activities across the org (for the dashboard feed)."""
+    require_org(user, org_id)
+    limit = max(1, min(limit, 50))
+    rows = db.execute(
+        select(Activity, Contact)
+        .join(Contact, Activity.contact_id == Contact.id)
+        .where(Activity.organization_id == org_id)
+        .order_by(Activity.created_at.desc())
+        .limit(limit)
+    ).all()
+    return [
+        ActivityFeedRow(
+            id=a.id,
+            type=a.type.value,
+            body=a.body,
+            created_at=a.created_at,
+            contact_id=a.contact_id,
+            contact_name=" ".join(filter(None, [c.first_name, c.last_name])),
+        )
+        for a, c in rows
+    ]
 
 
 @router.get("/orgs/{org_id}/reports", response_model=ReportsOut)

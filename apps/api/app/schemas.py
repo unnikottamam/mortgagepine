@@ -355,6 +355,17 @@ class ActivityCreate(BaseModel):
     body: str
 
 
+class ActivityFeedRow(BaseModel):
+    """A recent activity across the org, with its contact's name (dashboard feed)."""
+
+    id: str
+    type: str
+    body: str
+    created_at: datetime
+    contact_id: str
+    contact_name: str
+
+
 class ContactDetail(BaseModel):
     id: str
     first_name: str
