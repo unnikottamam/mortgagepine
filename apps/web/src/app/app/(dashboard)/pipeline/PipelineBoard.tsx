@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
-import { Plus } from "lucide-react";
+import { Plus, ArrowRightLeft } from "lucide-react";
 import type { Deal, DealCreateInput } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -58,14 +58,9 @@ export default function PipelineBoard({
     setDeals(initialDeals);
   }
 
-  function onDrop(stage: string) {
-    const id = dragId;
-    setOverStage(null);
-    setDragId(null);
-    if (!id) return;
+  function changeStage(id: string, stage: string) {
     const current = deals.find((d) => d.id === id);
     if (!current || current.stage === stage) return;
-
     const prev = deals;
     setDeals((ds) => ds.map((d) => (d.id === id ? { ...d, stage } : d)));
     startTransition(async () => {
@@ -77,6 +72,13 @@ export default function PipelineBoard({
         toast.success(`Moved to ${STAGES.find((s) => s.key === stage)?.label ?? stage}`);
       }
     });
+  }
+
+  function onDrop(stage: string) {
+    const id = dragId;
+    setOverStage(null);
+    setDragId(null);
+    if (id) changeStage(id, stage);
   }
 
   return (
@@ -152,6 +154,25 @@ export default function PipelineBoard({
                   {d.product && (
                     <p className="text-muted-foreground mt-1 text-xs">{d.product}</p>
                   )}
+                  {/* Tap-to-move: the drag-free way to change stage (esp. on mobile). */}
+                  <label className="mt-2 flex items-center gap-1.5 border-t pt-2">
+                    <span className="sr-only">Move {d.contact_name} to stage</span>
+                    <ArrowRightLeft className="text-muted-foreground h-3 w-3 shrink-0" aria-hidden />
+                    <select
+                      value={d.stage}
+                      onChange={(e) => changeStage(d.id, e.target.value)}
+                      onDragStart={(e) => e.preventDefault()}
+                      draggable={false}
+                      className="bg-background text-muted-foreground focus-visible:ring-ring w-full rounded border px-1 py-1 text-xs outline-hidden focus-visible:ring-2"
+                      aria-label="Move to stage"
+                    >
+                      {STAGES.map((s) => (
+                        <option key={s.key} value={s.key}>
+                          {s.label}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
                 </article>
               ))}
               {cards.length === 0 && (
