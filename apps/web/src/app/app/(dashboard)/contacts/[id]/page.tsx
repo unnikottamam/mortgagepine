@@ -80,6 +80,16 @@ export default async function ContactDetailPage({ params }: PageProps<"/app/cont
     first_name: c.first_name,
     last_name: c.last_name,
   }));
+  // Combined household income across the borrowers on this contact's application.
+  const dealIncome = contact.deals[0] ? await api.getDealIncome(orgId, contact.deals[0].id) : null;
+  const household =
+    dealIncome && dealIncome.breakdown.length > 1
+      ? {
+          combined: dealIncome.combined_annual_income,
+          borrowerCount: dealIncome.borrower_count,
+          breakdown: dealIncome.breakdown,
+        }
+      : null;
   const portalUrl = portalLink.token
     ? `${IS_PROD ? "https" : "http"}://${APP_HOST}/portal/${portalLink.token}`
     : "";
@@ -361,6 +371,7 @@ export default async function ContactDetailPage({ params }: PageProps<"/app/cont
           <ContactAffordability
             income={income.annual_income}
             source={income.source}
+            household={household}
             runQualify={qualifyForContact}
           />
         </CardContent>

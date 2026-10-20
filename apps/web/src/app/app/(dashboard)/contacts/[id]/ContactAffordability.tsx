@@ -24,18 +24,33 @@ const money = new Intl.NumberFormat("en-CA", {
 });
 
 const PROVINCES = ["ON", "BC", "AB", "QC", "OTHER"];
+const ROLE_LABEL: Record<string, string> = {
+  PRIMARY: "Primary",
+  CO_BORROWER: "Co-borrower",
+  GUARANTOR: "Guarantor",
+};
+
+type Household = {
+  combined: number;
+  borrowerCount: number;
+  breakdown: { name: string; role: string; annual_income: number | null; source: string | null; counted: boolean }[];
+};
 
 export default function ContactAffordability({
   income,
   source,
+  household,
   runQualify,
 }: {
   income: number | null;
   source: string | null;
+  household?: Household | null;
   runQualify: (input: QualificationInput) => Promise<QualificationResult | null>;
 }) {
+  // Prefer the combined household income (across all borrowers) when available.
+  const startIncome = household && household.combined > 0 ? household.combined : income;
   const [form, setForm] = useState({
-    annual_income: income != null ? String(income) : "",
+    annual_income: startIncome != null ? String(startIncome) : "",
     down_payment: "",
     monthly_debts: "0",
     contract_rate: "5",
@@ -75,7 +90,34 @@ export default function ContactAffordability({
 
   return (
     <div className="flex flex-col gap-4">
-      {income != null ? (
+      {household && household.breakdown.length > 1 ? (
+        <div className="flex flex-col gap-2 rounded-lg border p-3 text-sm">
+          <div className="flex items-center justify-between">
+            <span className="flex items-center gap-2 font-medium">
+              <FileCheck2 className="text-primary h-4 w-4 shrink-0" />
+              Household qualifying income ({household.borrowerCount} borrower
+              {household.borrowerCount === 1 ? "" : "s"})
+            </span>
+            <span className="font-semibold">{money.format(household.combined)}/yr</span>
+          </div>
+          <ul className="flex flex-col gap-0.5">
+            {household.breakdown.map((b, i) => (
+              <li key={i} className="text-muted-foreground flex items-center justify-between gap-2">
+                <span>
+                  {b.name} · {ROLE_LABEL[b.role] ?? b.role}
+                  {!b.counted && " (not counted)"}
+                </span>
+                <span>
+                  {b.annual_income != null ? `${money.format(b.annual_income)}${b.source ? ` · ${b.source}` : ""}` : "no confirmed income"}
+                </span>
+              </li>
+            ))}
+          </ul>
+          <p className="text-muted-foreground text-xs">
+            Combined from each borrower&apos;s confirmed documents; a guarantor isn&apos;t counted in the ratios.
+          </p>
+        </div>
+      ) : income != null ? (
         <div className="flex items-center gap-2 rounded-lg bg-emerald-500/10 px-3 py-2 text-sm text-emerald-700 dark:text-emerald-400">
           <FileCheck2 className="h-4 w-4 shrink-0" />
           Income {money.format(income)}/yr from confirmed {source}.

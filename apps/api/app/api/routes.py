@@ -60,6 +60,8 @@ from app.schemas import (
     ContactUpdate,
     DashboardStats,
     DealCreate,
+    DealIncomeOut,
+    DealIncomeRow,
     DealOut,
     DealStageUpdate,
     DocumentConfirm,
@@ -1625,6 +1627,49 @@ def contact_income(
     ).scalars().all()
     income, source = annual_income_from_documents(docs)
     return ContactIncomeOut(annual_income=income, source=source)
+
+
+@router.get("/orgs/{org_id}/deals/{deal_id}/income", response_model=DealIncomeOut)
+def deal_income(
+    org_id: str,
+    deal_id: str,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> DealIncomeOut:
+    """Combined household qualifying income across the application's borrowers.
+
+    PRIMARY + CO_BORROWER incomes (from each person's confirmed docs) are summed;
+    a GUARANTOR is listed but not counted toward the borrowers' GDS/TDS."""
+    require_org(user, org_id)
+    _get_deal(db, org_id, deal_id)
+    rows: list[DealIncomeRow] = []
+    combined = 0.0
+    borrowers = 0
+    for a in _list_applicants(db, deal_id):
+        docs = db.execute(
+            select(Document).where(
+                Document.organization_id == org_id, Document.contact_id == a.contact_id
+            )
+        ).scalars().all()
+        income, source = annual_income_from_documents(docs)
+        counted = a.role in (ApplicantRole.PRIMARY, ApplicantRole.CO_BORROWER)
+        if counted:
+            borrowers += 1
+            combined += income or 0.0
+        c = db.get(Contact, a.contact_id)
+        rows.append(
+            DealIncomeRow(
+                contact_id=a.contact_id,
+                name=" ".join(filter(None, [c.first_name, c.last_name])) if c else "(removed)",
+                role=a.role.value,
+                annual_income=income,
+                source=source,
+                counted=counted,
+            )
+        )
+    return DealIncomeOut(
+        combined_annual_income=round(combined, 2), borrower_count=borrowers, breakdown=rows
+    )
 
 
 def _assert_no_conflict(db, org_id, owner_id, start, end, exclude_id=None):

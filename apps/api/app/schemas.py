@@ -408,6 +408,21 @@ class ContactIncomeOut(BaseModel):
     source: str | None = None  # which confirmed document it came from
 
 
+class DealIncomeRow(BaseModel):
+    contact_id: str
+    name: str
+    role: str
+    annual_income: float | None = None
+    source: str | None = None
+    counted: bool  # included in household qualifying income (borrowers, not guarantors)
+
+
+class DealIncomeOut(BaseModel):
+    combined_annual_income: float
+    borrower_count: int
+    breakdown: list[DealIncomeRow] = []
+
+
 class AttendeeIn(BaseModel):
     name: str | None = None
     email: str

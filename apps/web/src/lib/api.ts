@@ -794,6 +794,24 @@ export const api = {
     data: { name: string; email: string; phone?: string; start_at: string; title?: string },
   ) => apiPost<{ meeting_id: string; start_at: string }>(`/v1/orgs/${orgId}/booking`, data),
 
+  getDealIncome: (orgId: string, dealId: string) =>
+    apiGet<{
+      combined_annual_income: number;
+      borrower_count: number;
+      breakdown: {
+        contact_id: string;
+        name: string;
+        role: string;
+        annual_income: number | null;
+        source: string | null;
+        counted: boolean;
+      }[];
+    }>(
+      `/v1/orgs/${orgId}/deals/${dealId}/income`,
+      { combined_annual_income: 0, borrower_count: 0, breakdown: [] },
+      { auth: true },
+    ),
+
   getContactIncome: (orgId: string, contactId: string) =>
     apiGet<{ annual_income: number | null; source: string | null }>(
       `/v1/orgs/${orgId}/contacts/${contactId}/income`,

@@ -462,8 +462,11 @@ A real mortgage application has **one or more borrowers**. We model an applicati
 - **Build order:** (1) ✅ model + backfill; (2) ✅ agent UI to manage applicants
   on a deal; (3) ✅ checklist + portal per real applicant (items reference a
   `applicant_contact_id`; each applicant's portal shows only their assigned items,
-  with unassigned deal-level items going to the primary); (4) ⏭ qualification
-  aggregation; (5) ⏭ lead-form co-applicant capture.
+  with unassigned deal-level items going to the primary); (4) ✅ qualification
+  aggregation (`GET /v1/orgs/{org}/deals/{deal}/income` sums PRIMARY + CO_BORROWER
+  confirmed-doc income into a combined household figure; guarantor listed but not
+  counted; the contact affordability card prefills the combined income + shows
+  the per-borrower breakdown); (5) ⏭ lead-form co-applicant capture.
 
 ### Phase 4 — Reporting, integrations, scale 🔄
 - ✅ **Reports / analytics** (`/app/reports`, `GET /v1/orgs/{org}/reports`):
