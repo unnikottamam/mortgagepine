@@ -8,6 +8,7 @@ import type { EmailTemplate } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { FieldError } from "@/components/field-error";
 import {
   Select,
   SelectContent,
@@ -29,6 +30,7 @@ export default function SendEmail({
   const [pending, start] = useTransition();
   const [subject, setSubject] = useState("");
   const [body, setBody] = useState("");
+  const [errors, setErrors] = useState<{ subject?: string; body?: string }>({});
 
   if (!contactEmail) {
     return (
@@ -39,10 +41,11 @@ export default function SendEmail({
   }
 
   function onSend() {
-    if (!subject.trim() || !body.trim()) {
-      toast.error("Subject and message are required.");
-      return;
-    }
+    const e: { subject?: string; body?: string } = {};
+    if (!subject.trim()) e.subject = "Required.";
+    if (!body.trim()) e.body = "Required.";
+    setErrors(e);
+    if (Object.keys(e).length > 0) return;
     start(async () => {
       const ok = await send(subject.trim(), body.trim());
       if (ok) {
@@ -61,6 +64,7 @@ export default function SendEmail({
     if (tpl) {
       setSubject(tpl.subject);
       setBody(tpl.body);
+      setErrors({});
     }
   }
 
@@ -83,17 +87,33 @@ export default function SendEmail({
           </Select>
         )}
       </div>
-      <Input
-        placeholder="Subject"
-        value={subject}
-        onChange={(e) => setSubject(e.target.value)}
-      />
-      <Textarea
-        rows={4}
-        placeholder="Write your message…"
-        value={body}
-        onChange={(e) => setBody(e.target.value)}
-      />
+      <div className="flex flex-col gap-1.5">
+        <Input
+          placeholder="Subject"
+          value={subject}
+          onChange={(e) => {
+            setSubject(e.target.value);
+            setErrors((x) => ({ ...x, subject: undefined }));
+          }}
+          aria-invalid={!!errors.subject}
+          aria-describedby={errors.subject ? "email-subject-err" : undefined}
+        />
+        <FieldError id="email-subject-err" message={errors.subject} />
+      </div>
+      <div className="flex flex-col gap-1.5">
+        <Textarea
+          rows={4}
+          placeholder="Write your message…"
+          value={body}
+          onChange={(e) => {
+            setBody(e.target.value);
+            setErrors((x) => ({ ...x, body: undefined }));
+          }}
+          aria-invalid={!!errors.body}
+          aria-describedby={errors.body ? "email-body-err" : undefined}
+        />
+        <FieldError id="email-body-err" message={errors.body} />
+      </div>
       <Button type="button" className="w-fit" onClick={onSend} disabled={pending}>
         <Send className="h-4 w-4" />
         Send email

@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { FieldError } from "@/components/field-error";
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
@@ -56,6 +57,7 @@ export default function CalendarView({
   const [creating, setCreating] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
   const [form, setForm] = useState({ contact_id: "", title: "", when: "", duration: "60", location: "" });
+  const [errors, setErrors] = useState<{ contact_id?: string; title?: string; when?: string }>({});
   const [edit, setEdit] = useState({ when: "", duration: "60" });
   const now = new Date();
   const [ym, setYm] = useState({ y: now.getFullYear(), m: now.getMonth() });
@@ -63,10 +65,12 @@ export default function CalendarView({
   const timeFmt = (iso: string) => fmtInTz(iso, timezone, { hour: "numeric", minute: "2-digit" });
 
   function book() {
-    if (!form.contact_id || !form.title.trim() || !form.when) {
-      toast.error("Pick a contact, title and time.");
-      return;
-    }
+    const e: { contact_id?: string; title?: string; when?: string } = {};
+    if (!form.contact_id) e.contact_id = "Pick a contact.";
+    if (!form.title.trim()) e.title = "Required.";
+    if (!form.when) e.when = "Pick a date and time.";
+    setErrors(e);
+    if (Object.keys(e).length > 0) return;
     start(async () => {
       const ok = await schedule(form.contact_id, {
         title: form.title.trim(),
@@ -76,6 +80,7 @@ export default function CalendarView({
       });
       if (ok) {
         setForm({ contact_id: "", title: "", when: "", duration: "60", location: "" });
+        setErrors({});
         setCreating(false);
         toast.success("Appointment scheduled");
         router.refresh();
@@ -140,8 +145,14 @@ export default function CalendarView({
       <CardContent className="grid gap-3 sm:grid-cols-2">
         <div className="flex flex-col gap-1.5">
           <Label>Contact</Label>
-          <Select value={form.contact_id} onValueChange={(v) => v && setForm({ ...form, contact_id: String(v) })}>
-            <SelectTrigger><SelectValue placeholder="Pick a contact" /></SelectTrigger>
+          <Select
+            value={form.contact_id}
+            onValueChange={(v) => {
+              if (v) setForm({ ...form, contact_id: String(v) });
+              setErrors((x) => ({ ...x, contact_id: undefined }));
+            }}
+          >
+            <SelectTrigger aria-invalid={!!errors.contact_id}><SelectValue placeholder="Pick a contact" /></SelectTrigger>
             <SelectContent>
               {contacts.map((c) => (
                 <SelectItem key={c.id} value={c.id}>
@@ -150,14 +161,37 @@ export default function CalendarView({
               ))}
             </SelectContent>
           </Select>
+          <FieldError id="cal-contact-err" message={errors.contact_id} />
         </div>
         <div className="flex flex-col gap-1.5">
-          <Label>Title</Label>
-          <Input value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder="Intro call" />
+          <Label htmlFor="cal-title">Title</Label>
+          <Input
+            id="cal-title"
+            value={form.title}
+            onChange={(e) => {
+              setForm({ ...form, title: e.target.value });
+              setErrors((x) => ({ ...x, title: undefined }));
+            }}
+            placeholder="Intro call"
+            aria-invalid={!!errors.title}
+            aria-describedby={errors.title ? "cal-title-err" : undefined}
+          />
+          <FieldError id="cal-title-err" message={errors.title} />
         </div>
         <div className="flex flex-col gap-1.5">
-          <Label>When ({timezone})</Label>
-          <Input type="datetime-local" value={form.when} onChange={(e) => setForm({ ...form, when: e.target.value })} />
+          <Label htmlFor="cal-when">When ({timezone})</Label>
+          <Input
+            id="cal-when"
+            type="datetime-local"
+            value={form.when}
+            onChange={(e) => {
+              setForm({ ...form, when: e.target.value });
+              setErrors((x) => ({ ...x, when: undefined }));
+            }}
+            aria-invalid={!!errors.when}
+            aria-describedby={errors.when ? "cal-when-err" : undefined}
+          />
+          <FieldError id="cal-when-err" message={errors.when} />
         </div>
         <div className="flex flex-col gap-1.5">
           <Label>Duration</Label>

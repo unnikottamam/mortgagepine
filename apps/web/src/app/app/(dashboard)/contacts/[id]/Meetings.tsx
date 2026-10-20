@@ -9,6 +9,7 @@ import { fmtInTz } from "@/lib/datetime";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { FieldError } from "@/components/field-error";
 import {
   Select,
   SelectContent,
@@ -68,21 +69,20 @@ export default function Meetings({
   const [repeat, setRepeat] = useState("none");
   const [occurrences, setOccurrences] = useState("4");
   const [guests, setGuests] = useState("");
+  const [errors, setErrors] = useState<{ title?: string; when?: string; guests?: string }>({});
 
   function book() {
-    if (!title.trim() || !when) {
-      toast.error("Add a title and a date/time.");
-      return;
-    }
+    const e: { title?: string; when?: string; guests?: string } = {};
+    if (!title.trim()) e.title = "Required.";
+    if (!when) e.when = "Pick a date and time.";
     const emails = guests
       .split(/[\n,]/)
-      .map((e) => e.trim())
+      .map((g) => g.trim())
       .filter(Boolean);
-    const bad = emails.find((e) => !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e));
-    if (bad) {
-      toast.error(`"${bad}" is not a valid email.`);
-      return;
-    }
+    const bad = emails.find((g) => !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(g));
+    if (bad) e.guests = `"${bad}" is not a valid email.`;
+    setErrors(e);
+    if (Object.keys(e).length > 0) return;
     start(async () => {
       const ok = await schedule({
         title: title.trim(),
@@ -119,12 +119,34 @@ export default function Meetings({
     <div className="flex flex-col gap-4">
       <div className="grid gap-2 sm:grid-cols-2">
         <div className="flex flex-col gap-1.5 sm:col-span-2">
-          <Label>Title</Label>
-          <Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Intro call" />
+          <Label htmlFor="mtg-title">Title</Label>
+          <Input
+            id="mtg-title"
+            value={title}
+            onChange={(e) => {
+              setTitle(e.target.value);
+              setErrors((x) => ({ ...x, title: undefined }));
+            }}
+            placeholder="Intro call"
+            aria-invalid={!!errors.title}
+            aria-describedby={errors.title ? "mtg-title-err" : undefined}
+          />
+          <FieldError id="mtg-title-err" message={errors.title} />
         </div>
         <div className="flex flex-col gap-1.5">
-          <Label>When</Label>
-          <Input type="datetime-local" value={when} onChange={(e) => setWhen(e.target.value)} />
+          <Label htmlFor="mtg-when">When</Label>
+          <Input
+            id="mtg-when"
+            type="datetime-local"
+            value={when}
+            onChange={(e) => {
+              setWhen(e.target.value);
+              setErrors((x) => ({ ...x, when: undefined }));
+            }}
+            aria-invalid={!!errors.when}
+            aria-describedby={errors.when ? "mtg-when-err" : undefined}
+          />
+          <FieldError id="mtg-when-err" message={errors.when} />
         </div>
         <div className="flex flex-col gap-1.5">
           <Label>Duration</Label>
@@ -161,12 +183,19 @@ export default function Meetings({
           </div>
         )}
         <div className="flex flex-col gap-1.5 sm:col-span-2">
-          <Label>Guests (optional)</Label>
+          <Label htmlFor="mtg-guests">Guests (optional)</Label>
           <Input
+            id="mtg-guests"
             value={guests}
-            onChange={(e) => setGuests(e.target.value)}
+            onChange={(e) => {
+              setGuests(e.target.value);
+              setErrors((x) => ({ ...x, guests: undefined }));
+            }}
             placeholder="Extra attendee emails, comma-separated"
+            aria-invalid={!!errors.guests}
+            aria-describedby={errors.guests ? "mtg-guests-err" : undefined}
           />
+          <FieldError id="mtg-guests-err" message={errors.guests} />
         </div>
       </div>
       <Button type="button" className="w-fit" onClick={book} disabled={pending}>

@@ -8,7 +8,10 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { PhoneInput } from "@/components/phone-input";
+import { FieldError } from "@/components/field-error";
 import { formatPhoneCA, isValidEmail, isValidPhoneCA } from "@/lib/format";
+
+type Errors = { first_name?: string; email?: string; phone?: string; address?: string };
 
 export type ContactFields = {
   first_name: string;
@@ -41,26 +44,25 @@ export default function ContactInfo({
     phone: formatPhoneCA(contact.phone ?? ""),
     address: contact.address ?? "",
   });
+  const [errors, setErrors] = useState<Errors>({});
 
   const missing = !contact.email || !contact.phone || !contact.address;
 
   function set<K extends keyof typeof form>(k: K, v: string) {
     setForm((f) => ({ ...f, [k]: v }));
+    setErrors((e) => ({ ...e, [k]: undefined }));
   }
 
   function onSave() {
-    if (!form.first_name.trim() || !form.email.trim() || !form.phone.trim() || !form.address.trim()) {
-      toast.error("Name, email, phone and address are required.");
-      return;
-    }
-    if (!isValidEmail(form.email)) {
-      toast.error("Enter a valid email address.");
-      return;
-    }
-    if (!isValidPhoneCA(form.phone)) {
-      toast.error("Enter a valid 10-digit phone number.");
-      return;
-    }
+    const e: Errors = {};
+    if (!form.first_name.trim()) e.first_name = "Required.";
+    if (!form.email.trim()) e.email = "Required.";
+    else if (!isValidEmail(form.email)) e.email = "Enter a valid email address.";
+    if (!form.phone.trim()) e.phone = "Required.";
+    else if (!isValidPhoneCA(form.phone)) e.phone = "Enter a valid 10-digit phone number.";
+    if (!form.address.trim()) e.address = "Required.";
+    setErrors(e);
+    if (Object.keys(e).length > 0) return;
     start(async () => {
       const ok = await save({
         first_name: form.first_name.trim(),
@@ -99,20 +101,25 @@ export default function ContactInfo({
     );
   }
 
-  const field = (key: keyof typeof form, label: string, type = "text", required = true) => (
-    <div className="flex flex-col gap-1.5">
-      <Label htmlFor={key}>
-        {label} {required && <span className="text-destructive">*</span>}
-      </Label>
-      <Input
-        id={key}
-        type={type}
-        value={form[key]}
-        onChange={(e) => set(key, e.target.value)}
-        aria-invalid={required && !form[key].trim()}
-      />
-    </div>
-  );
+  const field = (key: keyof typeof form, label: string, type = "text", required = true) => {
+    const err = (errors as Record<string, string | undefined>)[key];
+    return (
+      <div className="flex flex-col gap-1.5">
+        <Label htmlFor={key}>
+          {label} {required && <span className="text-destructive">*</span>}
+        </Label>
+        <Input
+          id={key}
+          type={type}
+          value={form[key]}
+          onChange={(e) => set(key, e.target.value)}
+          aria-invalid={!!err}
+          aria-describedby={err ? `${key}-err` : undefined}
+        />
+        <FieldError id={`${key}-err`} message={err} />
+      </div>
+    );
+  };
 
   return (
     <div className="flex flex-col gap-3">
@@ -128,8 +135,10 @@ export default function ContactInfo({
             id="phone"
             value={form.phone}
             onChange={(v) => set("phone", v)}
-            aria-invalid={!isValidPhoneCA(form.phone)}
+            aria-invalid={!!errors.phone}
+            aria-describedby={errors.phone ? "phone-err" : undefined}
           />
+          <FieldError id="phone-err" message={errors.phone} />
         </div>
       </div>
       {field("address", "Address")}
