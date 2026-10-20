@@ -5,7 +5,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy.orm import Session
 
 from app.core.security import decode_access_token
-from app.db.base import get_db
+from app.db.base import get_db, set_session_actor
 from app.models import Role, User
 
 bearer = HTTPBearer(auto_error=False)
@@ -23,6 +23,8 @@ def get_current_user(
     user = db.get(User, payload["sub"])
     if user is None:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="user not found")
+    # Record the acting user on this request's session for created_by/updated_by.
+    set_session_actor(db, user.id)
     return user
 
 

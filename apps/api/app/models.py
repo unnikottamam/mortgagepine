@@ -23,6 +23,7 @@ from sqlalchemy import (
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base
+from app.db.mixins import AuditMixin
 
 
 def _id() -> str:
@@ -66,7 +67,7 @@ class ActivityType(str, enum.Enum):
     STAGE_CHANGE = "STAGE_CHANGE"
 
 
-class Organization(Base):
+class Organization(AuditMixin, Base):
     __tablename__ = "organizations"
 
     id: Mapped[str] = mapped_column(String, primary_key=True, default=_id)
@@ -94,16 +95,17 @@ class Organization(Base):
     site_cta: Mapped[str | None] = mapped_column(String, nullable=True)  # button label
     site_logo_key: Mapped[str | None] = mapped_column(String, nullable=True)  # storage key
     site_logo_content_type: Mapped[str | None] = mapped_column(String, nullable=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
-    users: Mapped[list[User]] = relationship(back_populates="organization")
+    users: Mapped[list[User]] = relationship(
+        back_populates="organization", foreign_keys="User.organization_id"
+    )
 
     @property
     def has_logo(self) -> bool:
         return bool(self.site_logo_key)
 
 
-class AvailabilityBlock(Base):
+class AvailabilityBlock(AuditMixin, Base):
     """A block of unavailability on a specific date (day off / busy window).
 
     Layered on top of the recurring weekly schedule (workdays): the public
@@ -120,7 +122,6 @@ class AvailabilityBlock(Base):
     start_minute: Mapped[int | None] = mapped_column(nullable=True)
     end_minute: Mapped[int | None] = mapped_column(nullable=True)
     note: Mapped[str | None] = mapped_column(String, nullable=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     organization_id: Mapped[str] = mapped_column(
         ForeignKey("organizations.id", ondelete="CASCADE"), index=True
@@ -131,7 +132,7 @@ class AvailabilityBlock(Base):
         return self.start_minute is None or self.end_minute is None
 
 
-class User(Base):
+class User(AuditMixin, Base):
     __tablename__ = "users"
 
     id: Mapped[str] = mapped_column(String, primary_key=True, default=_id)
@@ -140,15 +141,16 @@ class User(Base):
     password_hash: Mapped[str | None] = mapped_column(String, nullable=True)
     role: Mapped[Role] = mapped_column(SAEnum(Role), default=Role.AGENT)
     nmls_id: Mapped[str | None] = mapped_column(String, nullable=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     organization_id: Mapped[str] = mapped_column(
         ForeignKey("organizations.id", ondelete="CASCADE"), index=True
     )
-    organization: Mapped[Organization] = relationship(back_populates="users")
+    organization: Mapped[Organization] = relationship(
+        back_populates="users", foreign_keys="User.organization_id"
+    )
 
 
-class Lead(Base):
+class Lead(AuditMixin, Base):
     __tablename__ = "leads"
 
     id: Mapped[str] = mapped_column(String, primary_key=True, default=_id)
@@ -162,7 +164,6 @@ class Lead(Base):
     co_name: Mapped[str | None] = mapped_column(String, nullable=True)
     co_email: Mapped[str | None] = mapped_column(String, nullable=True)
     co_phone: Mapped[str | None] = mapped_column(String, nullable=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     organization_id: Mapped[str] = mapped_column(
         ForeignKey("organizations.id", ondelete="CASCADE"), index=True
@@ -173,7 +174,7 @@ class Lead(Base):
     assignee_id: Mapped[str | None] = mapped_column(ForeignKey("users.id"), nullable=True)
 
 
-class LeadApplicant(Base):
+class LeadApplicant(AuditMixin, Base):
     """An additional person on a lead ("applying with someone") — co-applicants
     captured before conversion. The primary applicant is the Lead's own fields;
     these become CO_BORROWER contacts + DealApplicants when the lead converts.
@@ -186,7 +187,6 @@ class LeadApplicant(Base):
     email: Mapped[str | None] = mapped_column(String, nullable=True)
     phone: Mapped[str | None] = mapped_column(String, nullable=True)
     order: Mapped[int] = mapped_column(default=1)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     organization_id: Mapped[str] = mapped_column(
         ForeignKey("organizations.id", ondelete="CASCADE"), index=True
@@ -194,7 +194,7 @@ class LeadApplicant(Base):
     lead_id: Mapped[str] = mapped_column(ForeignKey("leads.id", ondelete="CASCADE"), index=True)
 
 
-class Contact(Base):
+class Contact(AuditMixin, Base):
     __tablename__ = "contacts"
 
     id: Mapped[str] = mapped_column(String, primary_key=True, default=_id)
@@ -205,7 +205,6 @@ class Contact(Base):
     address: Mapped[str | None] = mapped_column(String, nullable=True)
     # Opaque token for the client's self-service portal (status + document upload).
     portal_token: Mapped[str] = mapped_column(String, default=_id, index=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     organization_id: Mapped[str] = mapped_column(
         ForeignKey("organizations.id", ondelete="CASCADE"), index=True
@@ -213,7 +212,7 @@ class Contact(Base):
     owner_id: Mapped[str | None] = mapped_column(ForeignKey("users.id"), nullable=True)
 
 
-class Deal(Base):
+class Deal(AuditMixin, Base):
     __tablename__ = "deals"
 
     id: Mapped[str] = mapped_column(String, primary_key=True, default=_id)
@@ -225,7 +224,6 @@ class Deal(Base):
     product: Mapped[str | None] = mapped_column(String, nullable=True)
     lender: Mapped[str | None] = mapped_column(String, nullable=True)
     closing_date: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     organization_id: Mapped[str] = mapped_column(
         ForeignKey("organizations.id", ondelete="CASCADE"), index=True
@@ -240,7 +238,7 @@ class ApplicantRole(str, enum.Enum):
     GUARANTOR = "GUARANTOR"  # supports income but isn't a borrower on title
 
 
-class DealApplicant(Base):
+class DealApplicant(AuditMixin, Base):
     """A person (Contact) on a mortgage application (Deal), with their role.
 
     A deal has one PRIMARY plus any number of CO_BORROWER / GUARANTOR applicants.
@@ -254,7 +252,6 @@ class DealApplicant(Base):
         SAEnum(ApplicantRole), default=ApplicantRole.CO_BORROWER
     )
     order: Mapped[int] = mapped_column(default=0)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     organization_id: Mapped[str] = mapped_column(
         ForeignKey("organizations.id", ondelete="CASCADE"), index=True
@@ -265,13 +262,12 @@ class DealApplicant(Base):
     )
 
 
-class Activity(Base):
+class Activity(AuditMixin, Base):
     __tablename__ = "activities"
 
     id: Mapped[str] = mapped_column(String, primary_key=True, default=_id)
     type: Mapped[ActivityType] = mapped_column(SAEnum(ActivityType), default=ActivityType.NOTE)
     body: Mapped[str] = mapped_column(Text)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     organization_id: Mapped[str] = mapped_column(
         ForeignKey("organizations.id", ondelete="CASCADE"), index=True
@@ -306,14 +302,13 @@ class AuditLog(Base):
     actor_email: Mapped[str | None] = mapped_column(String, nullable=True)
 
 
-class Task(Base):
+class Task(AuditMixin, Base):
     __tablename__ = "tasks"
 
     id: Mapped[str] = mapped_column(String, primary_key=True, default=_id)
     title: Mapped[str] = mapped_column(String)
     due_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     done: Mapped[bool] = mapped_column(Boolean, default=False)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     organization_id: Mapped[str] = mapped_column(
         ForeignKey("organizations.id", ondelete="CASCADE"), index=True
@@ -322,21 +317,20 @@ class Task(Base):
     assignee_id: Mapped[str | None] = mapped_column(ForeignKey("users.id"), nullable=True)
 
 
-class LandingPage(Base):
+class LandingPage(AuditMixin, Base):
     __tablename__ = "landing_pages"
 
     id: Mapped[str] = mapped_column(String, primary_key=True, default=_id)
     slug: Mapped[str] = mapped_column(String)
     title: Mapped[str] = mapped_column(String)
     published: Mapped[bool] = mapped_column(Boolean, default=False)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     organization_id: Mapped[str] = mapped_column(
         ForeignKey("organizations.id", ondelete="CASCADE"), index=True
     )
 
 
-class Meeting(Base):
+class Meeting(AuditMixin, Base):
     """A scheduled appointment with a contact. Times are floating local wall-clock;
     exported via the iCalendar (ICS) standard — calendar-provider agnostic."""
 
@@ -356,7 +350,6 @@ class Meeting(Base):
         DateTime(timezone=True), nullable=True
     )
     series_id: Mapped[str | None] = mapped_column(String, nullable=True, index=True)  # recurring group
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     organization_id: Mapped[str] = mapped_column(
         ForeignKey("organizations.id", ondelete="CASCADE"), index=True
@@ -375,7 +368,7 @@ class RsvpStatus(str, enum.Enum):
     DECLINED = "DECLINED"
 
 
-class MeetingAttendee(Base):
+class MeetingAttendee(AuditMixin, Base):
     """An invited guest on a meeting. Each has an opaque token for public RSVP."""
 
     __tablename__ = "meeting_attendees"
@@ -413,7 +406,7 @@ class DocumentStatus(str, enum.Enum):
     FAILED = "FAILED"  # extraction errored
 
 
-class Document(Base):
+class Document(AuditMixin, Base):
     """An uploaded client document (paystub, T4, etc.) with AI-extracted fields.
 
     Extracted values are a DRAFT until an agent confirms them (human in the loop,
@@ -431,7 +424,6 @@ class Document(Base):
         SAEnum(DocumentStatus), default=DocumentStatus.PENDING
     )
     extracted: Mapped[dict | None] = mapped_column(JSON, nullable=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     confirmed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     # Soft delete: set when a document is superseded (replaced) or removed. The
     # file + row are purged permanently ~10 days later; meanwhile the agent can
@@ -447,7 +439,7 @@ class Document(Base):
     confirmed_by: Mapped[str | None] = mapped_column(ForeignKey("users.id"), nullable=True)
 
 
-class ChecklistItem(Base):
+class ChecklistItem(AuditMixin, Base):
     """A required document on a deal (the client's document checklist).
 
     The item's live status is derived from its linked `Document` (if any):
@@ -469,7 +461,6 @@ class ChecklistItem(Base):
     applicant_contact_id: Mapped[str | None] = mapped_column(
         ForeignKey("contacts.id", ondelete="SET NULL"), nullable=True
     )
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     organization_id: Mapped[str] = mapped_column(
         ForeignKey("organizations.id", ondelete="CASCADE"), index=True
@@ -480,7 +471,7 @@ class ChecklistItem(Base):
     )
 
 
-class EmailTemplate(Base):
+class EmailTemplate(AuditMixin, Base):
     """Reusable email template with {{merge_field}} placeholders (Phase 2)."""
 
     __tablename__ = "email_templates"
@@ -489,7 +480,6 @@ class EmailTemplate(Base):
     name: Mapped[str] = mapped_column(String)
     subject: Mapped[str] = mapped_column(String)
     body: Mapped[str] = mapped_column(Text)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     organization_id: Mapped[str] = mapped_column(
         ForeignKey("organizations.id", ondelete="CASCADE"), index=True
@@ -507,7 +497,7 @@ class EnrollmentStatus(str, enum.Enum):
     CANCELLED = "CANCELLED"
 
 
-class Sequence(Base):
+class Sequence(AuditMixin, Base):
     """A drip sequence: ordered templated emails sent on a delay (Phase 2)."""
 
     __tablename__ = "sequences"
@@ -519,7 +509,6 @@ class Sequence(Base):
     )
     trigger_stage: Mapped[DealStage | None] = mapped_column(SAEnum(DealStage), nullable=True)
     active: Mapped[bool] = mapped_column(Boolean, default=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     organization_id: Mapped[str] = mapped_column(
         ForeignKey("organizations.id", ondelete="CASCADE"), index=True
@@ -529,7 +518,7 @@ class Sequence(Base):
     )
 
 
-class SequenceStep(Base):
+class SequenceStep(AuditMixin, Base):
     __tablename__ = "sequence_steps"
 
     id: Mapped[str] = mapped_column(String, primary_key=True, default=_id)
@@ -543,7 +532,7 @@ class SequenceStep(Base):
     sequence: Mapped[Sequence] = relationship(back_populates="steps")
 
 
-class SequenceEnrollment(Base):
+class SequenceEnrollment(AuditMixin, Base):
     __tablename__ = "sequence_enrollments"
 
     id: Mapped[str] = mapped_column(String, primary_key=True, default=_id)
@@ -552,7 +541,6 @@ class SequenceEnrollment(Base):
     )
     current_step: Mapped[int] = mapped_column(default=0)
     next_run_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     organization_id: Mapped[str] = mapped_column(
         ForeignKey("organizations.id", ondelete="CASCADE"), index=True

@@ -1,169 +1,226 @@
-"""Seed a demo tenant. Run: `uv run python -m app.seed` (DB must be migrated)."""
+"""Reset the demo tenant and seed fresh data.
 
+Run: `uv run python -m app.seed`  (DB must be migrated: `alembic upgrade head`).
+
+This WIPES all records and rebuilds a single demo org ("Acme Mortgage") with the
+owner account owner@acme.test / password123. Every seeded row is stamped with
+created_by / updated_by = the owner, via the audit contextvar + before_flush
+listener (same path requests use).
+"""
 from __future__ import annotations
 
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 
-from app.core.security import hash_password
-from app.db.base import SessionLocal
+from app.db.base import SessionLocal, set_session_actor
 from app.models import (
+    Activity,
+    ActivityType,
+    ApplicantRole,
+    AuditLog,
+    AvailabilityBlock,
+    ChecklistItem,
     Contact,
     Deal,
+    DealApplicant,
     DealStage,
+    Document,
     EmailTemplate,
+    LandingPage,
     Lead,
+    LeadApplicant,
+    LeadStatus,
+    Meeting,
+    MeetingAttendee,
     Organization,
     Role,
     Sequence,
+    SequenceEnrollment,
     SequenceStep,
     SequenceTrigger,
     Task,
     User,
 )
 
+# Delete order: children before parents (FK-safe).
+_WIPE_ORDER = [
+    SequenceEnrollment, SequenceStep, Sequence, EmailTemplate,
+    ChecklistItem, Document, MeetingAttendee, Meeting, Activity,
+    DealApplicant, Deal, LeadApplicant, Lead, Task, AvailabilityBlock,
+    AuditLog, Contact, LandingPage, User, Organization,
+]
+
+
+def _next_weekday(base: date, weekday: int, weeks: int = 0) -> date:
+    """The next date on `weekday` (0=Mon) at least `weeks` weeks out."""
+    d = base + timedelta(days=(weekday - base.weekday()) % 7 + 7 * weeks)
+    return d
+
 
 def main() -> None:
     db = SessionLocal()
     try:
-        if db.get(Organization, "dev-org"):
-            print("Demo tenant already seeded.")
-            return
+        # 1) Wipe everything.
+        for model in _WIPE_ORDER:
+            db.query(model).delete()
+        db.commit()
 
-        # Flush in dependency order (no ORM relationships declared, so the
-        # unit-of-work can't infer parent-before-child ordering on its own).
+        # 2) Org + owner (the account we keep). created_by left NULL = system/signup.
         org = Organization(id="dev-org", name="Acme Mortgage", slug="acme")
         db.add(org)
         db.flush()
-        db.add(
-            User(
-                id="dev-user",
-                email="owner@acme.test",
-                name="Demo Owner",
-                password_hash=hash_password("password123"),  # demo only
-                role=Role.OWNER,
-                organization_id="dev-org",
-            )
+        owner = User(
+            id="dev-user", email="owner@acme.test", name="Demo Owner",
+            password_hash=_pw(), role=Role.OWNER, organization_id="dev-org",
         )
+        agent = User(
+            id="dev-agent", email="agent@acme.test", name="Dana Agent",
+            password_hash=_pw(), role=Role.AGENT, organization_id="dev-org",
+        )
+        db.add_all([owner, agent])
         db.flush()
-        db.add(
-            Contact(
-                id="dev-contact",
-                first_name="Jordan",
-                last_name="Rivera",
-                email="jordan@example.com",
-                organization_id="dev-org",
-                owner_id="dev-user",
-            )
-        )
-        db.flush()
-        db.add(
-            Deal(
-                id="dev-deal",
-                organization_id="dev-org",
-                contact_id="dev-contact",
-                stage=DealStage.PRE_APPROVAL,
-                loan_amount=420000,
-                product="5yr Fixed · 25yr amortization",
-            )
-        )
 
-        # A spread of contacts + deals so the pipeline board shows populated columns.
-        extra = [
-            ("Morgan Lee", DealStage.INQUIRY, 540000, "5yr Variable · 30yr amortization"),
-            ("Priya Shah", DealStage.APPLICATION, 375000, "3yr Fixed · 25yr amortization"),
-            ("Chen Wu", DealStage.UNDERWRITING, 610000, "5yr Fixed · 30yr amortization"),
-            ("Alex Kim", DealStage.CLEAR_TO_CLOSE, 285000, "5yr Fixed · high-ratio insured"),
-            ("Dana Flores", DealStage.FUNDED, 499000, "5yr Fixed · 25yr amortization"),
+        # 3) From here on, stamp created_by / updated_by = owner (as a real request would).
+        set_session_actor(db, owner.id)
+
+        now = datetime.now(UTC)
+        today = now.date()
+
+        # --- Contacts ---
+        jordan = Contact(id="dev-contact", first_name="Jordan", last_name="Rivera",
+                         email="jordan@example.com", phone="4165550101",
+                         address="120 King St W, Toronto, ON", organization_id="dev-org",
+                         owner_id=owner.id)
+        taylor = Contact(id="dev-contact-co", first_name="Taylor", last_name="Rivera",
+                         email="taylor@example.com", phone="4165550102",
+                         address="120 King St W, Toronto, ON", organization_id="dev-org",
+                         owner_id=owner.id)
+        db.add_all([jordan, taylor])
+        db.flush()
+
+        # Primary deal with TWO applicants (multi-applicant demo), full financials.
+        dev_deal = Deal(
+            id="dev-deal", organization_id="dev-org", contact_id=jordan.id,
+            stage=DealStage.PRE_APPROVAL, loan_amount=620_000, interest_rate=0.0479,
+            product="5yr Fixed · 25yr amortization", lender="RBC",
+            closing_date=now + timedelta(days=45),
+        )
+        db.add(dev_deal)
+        db.flush()
+        db.add_all([
+            DealApplicant(organization_id="dev-org", deal_id=dev_deal.id,
+                          contact_id=jordan.id, role=ApplicantRole.PRIMARY, order=0),
+            DealApplicant(organization_id="dev-org", deal_id=dev_deal.id,
+                          contact_id=taylor.id, role=ApplicantRole.CO_BORROWER, order=1),
+        ])
+
+        # A spread of single-applicant deals so the pipeline board is populated.
+        spread = [
+            ("Morgan Lee", DealStage.INQUIRY, 540_000, "5yr Variable · 30yr amortization", "Scotiabank", None),
+            ("Priya Shah", DealStage.APPLICATION, 375_000, "3yr Fixed · 25yr amortization", "TD", 0.015),
+            ("Chen Wu", DealStage.UNDERWRITING, 610_000, "5yr Fixed · 30yr amortization", "BMO", None),
+            ("Alex Kim", DealStage.CLEAR_TO_CLOSE, 285_000, "5yr Fixed · high-ratio insured", "CIBC", None),
+            ("Dana Flores", DealStage.FUNDED, 499_000, "5yr Fixed · 25yr amortization", "RBC", None),
         ]
-        for i, (full, stage, amount, product) in enumerate(extra):
+        for i, (full, stage, amount, product, lender, comm) in enumerate(spread):
             first, _, last = full.partition(" ")
-            cid = f"dev-contact-{i}"
-            db.add(
-                Contact(
-                    id=cid,
-                    first_name=first,
-                    last_name=last or None,
-                    organization_id="dev-org",
-                    owner_id="dev-user",
-                )
-            )
+            c = Contact(id=f"dev-contact-{i}", first_name=first, last_name=last or None,
+                        email=f"{first.lower()}@example.com", phone=f"41655510{i}0",
+                        organization_id="dev-org", owner_id=(owner.id if i % 2 == 0 else agent.id))
+            db.add(c)
             db.flush()
-            db.add(
-                Deal(
-                    id=f"dev-deal-{i}",
-                    organization_id="dev-org",
-                    contact_id=cid,
-                    stage=stage,
-                    loan_amount=amount,
-                    product=product,
-                )
-            )
+            d = Deal(id=f"dev-deal-{i}", organization_id="dev-org", contact_id=c.id,
+                     stage=stage, loan_amount=amount, product=product, lender=lender,
+                     interest_rate=0.0499, commission_rate=comm,
+                     closing_date=(now + timedelta(days=20 + i * 5) if stage == DealStage.FUNDED else None))
+            db.add(d)
+            db.flush()
+            db.add(DealApplicant(organization_id="dev-org", deal_id=d.id, contact_id=c.id,
+                                 role=ApplicantRole.PRIMARY, order=0))
 
-        db.add(
-            Lead(id="dev-lead", organization_id="dev-org", name="Sam Taylor", source="website")
-        )
-        db.add(
-            Task(
-                id="dev-task",
-                organization_id="dev-org",
-                contact_id="dev-contact",
-                title="Follow up with Jordan about rate lock",
-                due_at=datetime.now(UTC) + timedelta(days=1),
-                assignee_id="dev-user",
-            )
-        )
-        db.add(
-            Task(
-                id="dev-task-2",
-                organization_id="dev-org",
-                contact_id="dev-contact",
-                title="Collect pay stubs and T4",
-                due_at=datetime.now(UTC) - timedelta(days=1),  # overdue demo
-                assignee_id="dev-user",
-            )
-        )
-        db.add(
-            EmailTemplate(
-                id="tpl-welcome",
-                organization_id="dev-org",
-                name="Welcome / intro",
-                subject="Welcome from {{broker}}",
-                body="Hi {{first_name}},\n\nThanks for reaching out to {{broker}}. "
-                "I'm {{agent}} and I'll be helping with your mortgage. "
-                "When's a good time for a quick call?\n\n{{agent}}",
-            )
-        )
-        db.add(
-            EmailTemplate(
-                id="tpl-docs",
-                organization_id="dev-org",
-                name="Missing documents reminder",
-                subject="A few documents to move forward",
-                body="Hi {{first_name}},\n\nTo keep your application moving, could you send "
-                "your two most recent pay stubs and last year's T4? "
-                "You can reply to this email.\n\nThanks,\n{{agent}}",
-            )
-        )
-        db.flush()  # templates must exist before sequence steps reference them
+        # --- Leads: owned (owner + agent), multi-applicant, and one unassigned ---
+        db.add(Lead(organization_id="dev-org", name="Sam Taylor", email="sam@example.com",
+                    phone="4165550199", source="website", status=LeadStatus.NEW,
+                    assignee_id=owner.id))
+        db.add(Lead(organization_id="dev-org", name="Robin Patel", email="robin@example.com",
+                    source="estimator", status=LeadStatus.CONTACTED, assignee_id=agent.id))
+        # Unowned lead → only super admins see it until assigned.
+        db.add(Lead(organization_id="dev-org", name="Unassigned Walk-in", source="referral",
+                    status=LeadStatus.NEW, assignee_id=None))
+        # A lead applying with co-applicants.
+        group_lead = Lead(organization_id="dev-org", name="Jamie Fortin", email="jamie@example.com",
+                          phone="5145550123", source="website", status=LeadStatus.NEW,
+                          assignee_id=owner.id)
+        db.add(group_lead)
+        db.flush()
+        db.add_all([
+            LeadApplicant(organization_id="dev-org", lead_id=group_lead.id, name="Camille Fortin",
+                          email="camille@example.com", phone="5145550124", order=1),
+            LeadApplicant(organization_id="dev-org", lead_id=group_lead.id, name="René Fortin",
+                          phone="5145550125", order=2),
+        ])
 
-        seq = Sequence(
-            id="seq-application",
-            organization_id="dev-org",
-            name="New application follow-up",
-            trigger=SequenceTrigger.DEAL_STAGE,
-            trigger_stage=DealStage.APPLICATION,
-        )
+        # --- Availability: a whole day off + a blocked timeslot, next month ---
+        db.add(AvailabilityBlock(organization_id="dev-org", day=_next_weekday(today, 0, 1),
+                                 note="Conference"))  # whole Monday next week
+        db.add(AvailabilityBlock(organization_id="dev-org", day=_next_weekday(today, 2),
+                                 start_minute=9 * 60, end_minute=10 * 60, note="Team standup"))
+
+        # --- Tasks (one due soon, one overdue) ---
+        db.add(Task(organization_id="dev-org", contact_id=jordan.id, assignee_id=owner.id,
+                    title="Follow up with Jordan about rate lock",
+                    due_at=now + timedelta(days=1)))
+        db.add(Task(organization_id="dev-org", contact_id=jordan.id, assignee_id=owner.id,
+                    title="Collect pay stubs and T4", due_at=now - timedelta(days=1)))
+
+        # --- Activity timeline ---
+        db.add_all([
+            Activity(organization_id="dev-org", contact_id=jordan.id, type=ActivityType.CALL,
+                     body="Intro call — looking to pre-approve for a $775k purchase in Toronto."),
+            Activity(organization_id="dev-org", contact_id=jordan.id, type=ActivityType.NOTE,
+                     body="Applying jointly with Taylor; combined household income."),
+        ])
+
+        # --- An upcoming appointment ---
+        start = now + timedelta(days=2)
+        db.add(Meeting(organization_id="dev-org", contact_id=jordan.id, owner_id=owner.id,
+                       title="Pre-approval review", start_at=start,
+                       end_at=start + timedelta(minutes=30), location="Phone"))
+
+        # --- Email templates + a stage-triggered sequence ---
+        db.add_all([
+            EmailTemplate(id="tpl-welcome", organization_id="dev-org", name="Welcome / intro",
+                          subject="Welcome from {{broker}}",
+                          body="Hi {{first_name}},\n\nThanks for reaching out to {{broker}}. "
+                               "I'm {{agent}} and I'll help with your mortgage. When's a good "
+                               "time for a quick call?\n\n{{agent}}"),
+            EmailTemplate(id="tpl-docs", organization_id="dev-org",
+                          name="Missing documents reminder",
+                          subject="A few documents to move forward",
+                          body="Hi {{first_name}},\n\nTo keep your application moving, could you "
+                               "send your two most recent pay stubs and last year's T4?\n\n"
+                               "Thanks,\n{{agent}}"),
+        ])
+        db.flush()
+        seq = Sequence(id="seq-application", organization_id="dev-org",
+                       name="New application follow-up", trigger=SequenceTrigger.DEAL_STAGE,
+                       trigger_stage=DealStage.APPLICATION)
         db.add(seq)
         db.flush()
-        db.add(SequenceStep(sequence_id="seq-application", step_order=0, delay_hours=0,
-                            template_id="tpl-welcome"))
-        db.add(SequenceStep(sequence_id="seq-application", step_order=1, delay_hours=48,
-                            template_id="tpl-docs"))
+        db.add_all([
+            SequenceStep(sequence_id=seq.id, step_order=0, delay_hours=0, template_id="tpl-welcome"),
+            SequenceStep(sequence_id=seq.id, step_order=1, delay_hours=48, template_id="tpl-docs"),
+        ])
 
         db.commit()
-        print("Seeded demo tenant 'Acme Mortgage' (acme.localhost:3000).")
+        print("Reset + seeded 'Acme Mortgage' — login owner@acme.test / password123 "
+              "(plus agent@acme.test). All rows stamped created_by/updated_by = owner.")
     finally:
         db.close()
+
+
+def _pw() -> str:
+    from app.core.security import hash_password
+    return hash_password("password123")  # demo only
 
 
 if __name__ == "__main__":
