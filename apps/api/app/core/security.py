@@ -35,3 +35,29 @@ def decode_access_token(token: str) -> dict | None:
         return jwt.decode(token, settings.jwt_secret, algorithms=[settings.jwt_algorithm])
     except jwt.PyJWTError:
         return None
+
+
+# --- Client-portal tokens (email magic link + short-lived session) ---------
+
+def create_portal_token(contact_id: str, typ: str, minutes: int) -> str:
+    """Signed, expiring token for the client portal. `typ` is 'magic' (emailed,
+    single-use-ish, short) or 'session' (set as a cookie after verification)."""
+    now = datetime.now(UTC)
+    payload = {
+        "sub": contact_id,
+        "typ": typ,
+        "iat": now,
+        "exp": now + timedelta(minutes=minutes),
+    }
+    return jwt.encode(payload, settings.jwt_secret, algorithm=settings.jwt_algorithm)
+
+
+def decode_portal_token(token: str, expected_typ: str) -> str | None:
+    """Return the contact id if the token is valid, unexpired, and the right type."""
+    try:
+        payload = jwt.decode(token, settings.jwt_secret, algorithms=[settings.jwt_algorithm])
+    except jwt.PyJWTError:
+        return None
+    if payload.get("typ") != expected_typ:
+        return None
+    return payload.get("sub")

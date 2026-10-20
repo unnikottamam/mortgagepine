@@ -418,12 +418,16 @@ privacy/mortgage compliance advisor **before** building the credit/lender path.
   CONFIRMED). Agents manage it on the contact page (add / seed a Canadian starter
   checklist / remove); `GET/POST/DELETE /v1/orgs/{org}/deals/{deal}/checklist`
   (+ `/seed`).
-- ✅ **Client light-portal** (status + secure doc upload): each `Contact` has an
-  opaque `portal_token`; the client opens `/portal/<token>` (no login) to see
-  their application stage and checklist and upload files, which flow into the
-  same extraction/review pipeline (audited `document.uploaded`, system actor).
-  Public `GET /v1/portal/{token}` + `POST …/checklist/{item}/upload`; the agent
-  shares the link from the contact page (masked secret field).
+- ✅ **Client light-portal** (status + secure doc upload) with **email
+  magic-link access**: the shareable `portal_token` link only lets a client
+  *request* a secure link, which is emailed to their address on file; clicking
+  it verifies the email and mints a **short-lived session** (JWT, ~4h, httpOnly
+  cookie) that actually grants access — the long-lived token never exposes data.
+  Flow: `GET /v1/portal/{token}/info` (gate), `POST …/request-link`,
+  `POST /v1/portal/verify` → session, then session-gated `GET /v1/portal/me` +
+  `POST …/checklist/{item}/upload`. Uploads flow into the same extraction/review
+  pipeline (audited `document.uploaded` + `portal.link_requested`, system actor).
+  Agent shares the link from the contact page (masked secret field).
 - ⏭ Per-agent landing pages (editable), calculator/affordability widgets, SEO.
 
 ### Phase 4 — Reporting, integrations, scale 🔄

@@ -1,25 +1,45 @@
-"""Public client portal (token-gated, no login).
+"""Client portal — email magic-link access with a short-lived session.
 
-A client opens /portal/<token> (resolved from Contact.portal_token) to see their
-application status and document checklist, and to upload the requested files —
-which flow into the same extraction/review pipeline as agent uploads.
+Knowing a Contact's `portal_token` only lets you *request* a secure link, which
+is emailed to the client's address on file. Clicking it verifies the email and
+mints a short-lived session (a few hours) that actually grants access to the
+status + document checklist. The long-lived token never exposes data on its own.
+
+Flow:
+  GET  /v1/portal/{token}/info          -> org + masked email (for the gate page)
+  POST /v1/portal/{token}/request-link  -> email a magic link (always 200)
+  POST /v1/portal/verify {code}         -> magic code -> session token
+  GET  /v1/portal/me                    -> status + checklist  (session bearer)
+  POST /v1/portal/checklist/{id}/upload -> upload a document    (session bearer)
 """
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile
+from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile, status
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core.config import settings
+from app.core.security import create_portal_token, decode_portal_token
 from app.db.base import get_db
 from app.models import ChecklistItem, Contact, Deal, Document, DocumentStatus, Organization
-from app.schemas import ChecklistItemOut, PortalDeal, PortalView
+from app.schemas import (
+    ChecklistItemOut,
+    PortalDeal,
+    PortalInfo,
+    PortalSession,
+    PortalVerifyIn,
+    PortalView,
+)
 from app.services import audit, checklist, storage
+from app.services import email as email_service
 from app.workers.tasks import extract_document
 
 router = APIRouter(prefix="/v1/portal", tags=["portal"])
 
 MAX_DOC_BYTES = 15 * 1024 * 1024
+_bearer = HTTPBearer(auto_error=False)
 
 
 def _contact_by_token(db: Session, token: str) -> Contact:
@@ -31,14 +51,36 @@ def _contact_by_token(db: Session, token: str) -> Contact:
     return contact
 
 
+def _mask_email(email: str | None) -> str | None:
+    if not email or "@" not in email:
+        return None
+    name, _, domain = email.partition("@")
+    shown = name[0] if name else ""
+    return f"{shown}{'*' * max(len(name) - 1, 1)}@{domain}"
+
+
+def get_portal_contact(
+    creds: HTTPAuthorizationCredentials | None = Depends(_bearer),
+    db: Session = Depends(get_db),
+) -> Contact:
+    """Resolve the client from a valid, unexpired portal **session** token."""
+    if creds is None:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="not authenticated")
+    contact_id = decode_portal_token(creds.credentials, "session")
+    if contact_id is None:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="session expired")
+    contact = db.get(Contact, contact_id)
+    if contact is None:
+        raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="session invalid")
+    return contact
+
+
 def _item_out(db: Session, item: ChecklistItem) -> ChecklistItemOut:
     doc = db.get(Document, item.document_id) if item.document_id else None
     return ChecklistItemOut(**checklist.item_view(item, doc))
 
 
-@router.get("/{token}", response_model=PortalView)
-def portal_view(token: str, db: Session = Depends(get_db)) -> PortalView:
-    contact = _contact_by_token(db, token)
+def _view_for(db: Session, contact: Contact) -> PortalView:
     org = db.get(Organization, contact.organization_id)
     deals = db.execute(
         select(Deal)
@@ -67,20 +109,79 @@ def portal_view(token: str, db: Session = Depends(get_db)) -> PortalView:
     )
 
 
-@router.post("/{token}/checklist/{item_id}/upload", response_model=ChecklistItemOut, status_code=201)
+# --- gate: info + request a magic link + verify ----------------------------
+
+@router.get("/{token}/info", response_model=PortalInfo)
+def portal_info(token: str, db: Session = Depends(get_db)) -> PortalInfo:
+    """Minimal, non-sensitive info for the sign-in gate (org + masked email)."""
+    contact = _contact_by_token(db, token)
+    org = db.get(Organization, contact.organization_id)
+    return PortalInfo(
+        org_name=org.name if org else "",
+        email_masked=_mask_email(contact.email),
+        has_email=bool(contact.email),
+    )
+
+
+@router.post("/{token}/request-link", status_code=200)
+def request_link(token: str, request: Request, db: Session = Depends(get_db)) -> dict:
+    """Email a short-lived secure link to the client's address on file.
+
+    Always returns ok (never reveals whether a contact/email exists)."""
+    contact = _contact_by_token(db, token)
+    if contact.email:
+        code = create_portal_token(contact.id, "magic", settings.portal_magic_link_minutes)
+        link = f"{settings.web_base_url.rstrip('/')}/portal/{token}/verify?code={code}"
+        email_service.send_email(
+            contact.email,
+            "Your secure document portal link",
+            f"<p>Here's your secure link to view your application and upload documents. "
+            f"It expires in {settings.portal_magic_link_minutes} minutes.</p>"
+            f'<p><a href="{link}">Open my portal</a></p>',
+        )
+        audit.record(
+            db, org_id=contact.organization_id, actor=None, request=request,
+            action="portal.link_requested", entity_type="contact", entity_id=contact.id,
+            summary=f"Portal magic link emailed to {_mask_email(contact.email)}",
+        )
+        db.commit()
+    return {"ok": True}
+
+
+@router.post("/verify", response_model=PortalSession)
+def verify(payload: PortalVerifyIn, db: Session = Depends(get_db)) -> PortalSession:
+    contact_id = decode_portal_token(payload.code, "magic")
+    if contact_id is None:
+        raise HTTPException(status_code=400, detail="link expired or invalid")
+    contact = db.get(Contact, contact_id)
+    if contact is None:
+        raise HTTPException(status_code=400, detail="link expired or invalid")
+    session_token = create_portal_token(contact.id, "session", settings.portal_session_minutes)
+    return PortalSession(session_token=session_token, contact_first_name=contact.first_name)
+
+
+# --- session-gated data + upload -------------------------------------------
+
+@router.get("/me", response_model=PortalView)
+def portal_me(
+    contact: Contact = Depends(get_portal_contact),
+    db: Session = Depends(get_db),
+) -> PortalView:
+    return _view_for(db, contact)
+
+
+@router.post("/checklist/{item_id}/upload", response_model=ChecklistItemOut, status_code=201)
 async def portal_upload(
-    token: str,
     item_id: str,
     request: Request,
     file: UploadFile = File(...),
+    contact: Contact = Depends(get_portal_contact),
     db: Session = Depends(get_db),
 ) -> ChecklistItemOut:
     """Client uploads a file for one checklist item (same pipeline as agent uploads)."""
-    contact = _contact_by_token(db, token)
     item = db.get(ChecklistItem, item_id)
     if item is None or item.organization_id != contact.organization_id:
         raise HTTPException(status_code=404, detail="checklist item not found")
-    # The item must belong to one of this client's own deals.
     deal = db.get(Deal, item.deal_id)
     if deal is None or deal.contact_id != contact.id:
         raise HTTPException(status_code=404, detail="checklist item not found")

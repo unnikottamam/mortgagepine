@@ -28,6 +28,11 @@ class Settings(BaseSettings):
     jwt_secret: str = "dev-insecure-change-me-min-32-bytes-long-000"
     jwt_algorithm: str = "HS256"
     access_token_expire_minutes: int = 60 * 12  # 12h
+    # Client-portal email magic link + session lifetimes.
+    portal_magic_link_minutes: int = 15
+    portal_session_minutes: int = 240  # 4h
+    # Web app origin, used to build emailed portal magic links.
+    web_base_url: str = "http://app.localhost:3900"
 
     # Email (Resend — free tier; blank = log to console in dev).
     resend_api_key: str = ""

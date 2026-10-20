@@ -365,6 +365,21 @@ class PortalLink(BaseModel):
     token: str
 
 
+class PortalInfo(BaseModel):
+    org_name: str
+    email_masked: str | None = None  # where the secure link will be sent
+    has_email: bool = False
+
+
+class PortalVerifyIn(BaseModel):
+    code: str
+
+
+class PortalSession(BaseModel):
+    session_token: str
+    contact_first_name: str
+
+
 class ContactIncomeOut(BaseModel):
     annual_income: float | None = None
     source: str | None = None  # which confirmed document it came from

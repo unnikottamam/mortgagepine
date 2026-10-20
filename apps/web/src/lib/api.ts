@@ -570,14 +570,39 @@ export const api = {
       { auth: true },
     ),
 
-  // --- client portal (public, token-gated) ---
-  getPortalView: (token: string) =>
-    apiGet<PortalView | null>(`/v1/portal/${token}`, null),
+  // --- client portal (email magic-link + short-lived session) ---
+  getPortalInfo: (token: string) =>
+    apiGet<{ org_name: string; email_masked: string | null; has_email: boolean } | null>(
+      `/v1/portal/${token}/info`,
+      null,
+    ),
 
-  portalUpload: async (token: string, itemId: string, formData: FormData): Promise<ChecklistItem | null> => {
+  requestPortalLink: async (token: string): Promise<boolean> => {
+    const res = await apiPost<{ ok: boolean }>(`/v1/portal/${token}/request-link`, {});
+    return res !== null;
+  },
+
+  verifyPortal: (code: string) =>
+    apiPost<{ session_token: string; contact_first_name: string }>(`/v1/portal/verify`, { code }),
+
+  getPortalMe: async (session: string): Promise<PortalView | null> => {
     try {
-      const res = await fetch(`${API_URL}/v1/portal/${token}/checklist/${itemId}/upload`, {
+      const res = await fetch(`${API_URL}/v1/portal/me`, {
+        headers: { authorization: `Bearer ${session}` },
+        cache: "no-store",
+      });
+      if (!res.ok) return null;
+      return (await res.json()) as PortalView;
+    } catch {
+      return null;
+    }
+  },
+
+  portalUpload: async (session: string, itemId: string, formData: FormData): Promise<ChecklistItem | null> => {
+    try {
+      const res = await fetch(`${API_URL}/v1/portal/checklist/${itemId}/upload`, {
         method: "POST",
+        headers: { authorization: `Bearer ${session}` },
         body: formData,
       });
       if (!res.ok) return null;
