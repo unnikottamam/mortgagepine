@@ -59,7 +59,7 @@ export default async function TasksPage({ searchParams }: PageProps<"/app/tasks"
   }
 
   return (
-    <div className="flex max-w-5xl flex-col gap-6">
+    <div className="flex max-w-7xl flex-col gap-6">
       <div>
         <h1 className="text-2xl font-bold tracking-tight">Tasks</h1>
         <p className="text-muted-foreground text-sm">Follow-ups and reminders.</p>

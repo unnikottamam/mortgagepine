@@ -83,7 +83,7 @@ export default async function AuditPage({ searchParams }: PageProps<"/app/audit"
   };
 
   return (
-    <div className="flex max-w-6xl flex-col gap-6">
+    <div className="flex max-w-7xl flex-col gap-6">
       <div>
         <h1 className="text-2xl font-bold tracking-tight">Audit log</h1>
         <p className="text-muted-foreground text-sm">
