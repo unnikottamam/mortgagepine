@@ -81,6 +81,24 @@ export default async function SettingsPage({ searchParams }: PageProps<"/app/set
     return ok;
   }
 
+  async function uploadPerson(formData: FormData): Promise<boolean> {
+    "use server";
+    const u = await getCurrentUser();
+    if (!u) return false;
+    const ok = await api.uploadPersonImage(u.organizationId, formData);
+    revalidatePath("/settings");
+    return ok;
+  }
+
+  async function removePerson(): Promise<boolean> {
+    "use server";
+    const u = await getCurrentUser();
+    if (!u) return false;
+    const ok = await api.deletePersonImage(u.organizationId);
+    revalidatePath("/settings");
+    return ok;
+  }
+
   async function addBlock(data: {
     day: string;
     start_minute?: number;
@@ -146,6 +164,8 @@ export default async function SettingsPage({ searchParams }: PageProps<"/app/set
               orgId={orgId}
               uploadLogo={uploadLogo}
               removeLogo={removeLogo}
+              uploadPerson={uploadPerson}
+              removePerson={removePerson}
             />
           )}
 

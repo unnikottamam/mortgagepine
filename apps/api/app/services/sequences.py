@@ -11,6 +11,7 @@ from datetime import UTC, datetime, timedelta
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core.config import settings
 from app.models import (
     Activity,
     ActivityType,
@@ -75,7 +76,11 @@ def _send_step(db: Session, enrollment: SequenceEnrollment, step: SequenceStep) 
     )
     subject = templating.render(tpl.subject, ctx)
     body = templating.render(tpl.body, ctx)
-    html_body = email_render.render_email_html(body, org)
+    base = settings.web_base_url
+    oid = enrollment.organization_id
+    logo_url = f"{base}/api/org-logo/{oid}" if (org and org.has_logo) else None
+    person_url = f"{base}/api/org-photo/{oid}" if (org and org.has_person_image) else None
+    html_body = email_render.render_email_html(body, org, logo_url, person_url)
     if email_service.send_email(contact.email, subject, html_body):
         db.add(
             Activity(

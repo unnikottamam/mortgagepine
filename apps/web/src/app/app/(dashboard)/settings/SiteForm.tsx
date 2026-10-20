@@ -15,12 +15,16 @@ export default function SiteForm({
   orgId,
   uploadLogo,
   removeLogo,
+  uploadPerson,
+  removePerson,
 }: {
   site: SiteContent;
   save: (data: Partial<SiteContent>) => Promise<boolean>;
   orgId: string;
   uploadLogo: (formData: FormData) => Promise<boolean>;
   removeLogo: () => Promise<boolean>;
+  uploadPerson: (formData: FormData) => Promise<boolean>;
+  removePerson: () => Promise<boolean>;
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
@@ -81,6 +85,37 @@ export default function SiteForm({
     });
   }
 
+  const personRef = useRef<HTMLInputElement>(null);
+
+  function onPersonFile(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 2 * 1024 * 1024) {
+      toast.error("Image too large (max 2 MB).");
+      return;
+    }
+    const fd = new FormData();
+    fd.set("file", file);
+    start(async () => {
+      const ok = await uploadPerson(fd);
+      if (personRef.current) personRef.current.value = "";
+      if (ok) {
+        toast.success("Photo updated");
+        router.refresh();
+      } else toast.error("Upload failed — image files up to 2 MB only.");
+    });
+  }
+
+  function removePersonNow() {
+    start(async () => {
+      const ok = await removePerson();
+      if (ok) {
+        toast.success("Photo removed");
+        router.refresh();
+      } else toast.error("Could not remove.");
+    });
+  }
+
   return (
     <div className="flex flex-col gap-4">
       <p className="text-muted-foreground text-sm">
@@ -88,7 +123,7 @@ export default function SiteForm({
       </p>
 
       <div className="flex flex-col gap-2">
-        <Label>Logo / photo</Label>
+        <Label>Brokerage logo</Label>
         <div className="flex flex-wrap items-center gap-3">
           {site.has_logo && (
             // eslint-disable-next-line @next/next/no-img-element
@@ -112,7 +147,35 @@ export default function SiteForm({
             </Button>
           )}
         </div>
-        <p className="text-muted-foreground text-xs">PNG, JPG, WEBP or SVG, up to 2 MB.</p>
+        <p className="text-muted-foreground text-xs">Shown on your site and as the email header. PNG, JPG, WEBP or SVG, up to 2 MB.</p>
+      </div>
+
+      <div className="flex flex-col gap-2">
+        <Label>Your photo (headshot)</Label>
+        <div className="flex flex-wrap items-center gap-3">
+          {site.has_person_image && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={`/api/org-photo/${orgId}`}
+              alt="Your photo"
+              className="h-14 w-14 rounded-full border object-cover"
+            />
+          )}
+          <input
+            ref={personRef}
+            type="file"
+            accept="image/png,image/jpeg,image/webp"
+            disabled={pending}
+            onChange={onPersonFile}
+            className="text-muted-foreground file:bg-muted file:text-foreground text-sm file:mr-3 file:rounded-md file:border-0 file:px-3 file:py-1.5 file:text-sm"
+          />
+          {site.has_person_image && (
+            <Button type="button" variant="ghost" size="sm" disabled={pending} onClick={removePersonNow}>
+              Remove
+            </Button>
+          )}
+        </div>
+        <p className="text-muted-foreground text-xs">A friendly headshot — shown on your site and in your email signature. PNG, JPG or WEBP, up to 2 MB.</p>
       </div>
       <div className="flex flex-col gap-1.5">
         <Label htmlFor="site-headline">Headline</Label>

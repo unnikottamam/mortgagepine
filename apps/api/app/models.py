@@ -95,6 +95,9 @@ class Organization(AuditMixin, Base):
     site_cta: Mapped[str | None] = mapped_column(String, nullable=True)  # button label
     site_logo_key: Mapped[str | None] = mapped_column(String, nullable=True)  # storage key
     site_logo_content_type: Mapped[str | None] = mapped_column(String, nullable=True)
+    # The broker/agent headshot — shown on the public site and in email signatures.
+    person_image_key: Mapped[str | None] = mapped_column(String, nullable=True)
+    person_image_content_type: Mapped[str | None] = mapped_column(String, nullable=True)
     # Default email signature (may contain {{merge_fields}}); appended to emails
     # via the {{signature}} placeholder. None => a sensible built-in default.
     email_signature: Mapped[str | None] = mapped_column(Text, nullable=True)
@@ -112,6 +115,10 @@ class Organization(AuditMixin, Base):
     @property
     def has_logo(self) -> bool:
         return bool(self.site_logo_key)
+
+    @property
+    def has_person_image(self) -> bool:
+        return bool(self.person_image_key)
 
 
 class AvailabilityBlock(AuditMixin, Base):

@@ -49,6 +49,7 @@ export type SiteContent = {
   site_about: string | null;
   site_cta: string | null;
   has_logo: boolean;
+  has_person_image: boolean;
 };
 
 export type Tenant = SiteContent & {
@@ -835,7 +836,10 @@ export const api = {
   getSite: (orgId: string) =>
     apiGet<SiteContent>(
       `/v1/orgs/${orgId}/site`,
-      { site_headline: null, site_subheadline: null, site_about: null, site_cta: null, has_logo: false },
+      {
+        site_headline: null, site_subheadline: null, site_about: null, site_cta: null,
+        has_logo: false, has_person_image: false,
+      },
       { auth: true },
     ),
 
@@ -856,6 +860,21 @@ export const api = {
   },
 
   deleteSiteLogo: (orgId: string) => apiDelete(`/v1/orgs/${orgId}/site/logo`),
+
+  uploadPersonImage: async (orgId: string, formData: FormData): Promise<boolean> => {
+    try {
+      const res = await fetch(`${API_URL}/v1/orgs/${orgId}/site/person-image`, {
+        method: "POST",
+        headers: { ...(await authHeader()) },
+        body: formData,
+      });
+      return res.ok;
+    } catch {
+      return false;
+    }
+  },
+
+  deletePersonImage: (orgId: string) => apiDelete(`/v1/orgs/${orgId}/site/person-image`),
 
   getOrgSettings: (orgId: string) =>
     apiGet<OrgSettings>(

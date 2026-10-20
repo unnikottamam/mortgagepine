@@ -1340,6 +1340,13 @@ def _org_logo_url(org_id: str, org) -> str | None:
     return None
 
 
+def _org_person_url(org_id: str, org) -> str | None:
+    """Absolute URL to the org's person headshot (for emails), or None."""
+    if org is not None and getattr(org, "has_person_image", False):
+        return f"{settings.web_base_url}/api/org-photo/{org_id}"
+    return None
+
+
 @router.post("/orgs/{org_id}/email/preview")
 def preview_email(
     org_id: str,
@@ -1364,7 +1371,9 @@ def preview_email(
     )
     subject = templating.render(payload.subject, ctx)
     body = templating.render(payload.body, ctx)
-    html = email_render.render_email_html(body, org, _org_logo_url(org_id, org))
+    html = email_render.render_email_html(
+        body, org, _org_logo_url(org_id, org), _org_person_url(org_id, org)
+    )
     return {"subject": subject, "html": html}
 
 
@@ -1403,7 +1412,7 @@ def send_contact_email(
     )
     subject = templating.render(payload.subject, ctx)
     body = templating.render(payload.body, ctx)
-    html_body = email_render.render_email_html(body, org, _org_logo_url(org_id, org))
+    html_body = email_render.render_email_html(body, org, _org_logo_url(org_id, org), _org_person_url(org_id, org))
     if not email_service.send_email(contact.email, subject, html_body):
         raise HTTPException(status_code=502, detail="email send failed")
 
@@ -2554,6 +2563,68 @@ def get_site_logo(org_id: str, db: Session = Depends(get_db)) -> Response:
     return Response(
         content=data,
         media_type=org.site_logo_content_type or "image/png",
+        headers={"Cache-Control": "public, max-age=300"},
+    )
+
+
+@router.post("/orgs/{org_id}/site/person-image", response_model=SiteContent)
+async def upload_person_image(
+    org_id: str,
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> Organization:
+    """Upload the broker/agent headshot (shown on the site + in email signatures)."""
+    require_org(user, org_id)
+    org = db.get(Organization, org_id)
+    if org is None:
+        raise HTTPException(status_code=404, detail="organization not found")
+    if (file.content_type or "") not in _LOGO_TYPES:
+        raise HTTPException(status_code=422, detail="image files only (png, jpg, webp)")
+    data = await file.read()
+    if not data:
+        raise HTTPException(status_code=422, detail="empty file")
+    if len(data) > MAX_LOGO_BYTES:
+        raise HTTPException(status_code=413, detail="image too large (max 2 MB)")
+    if org.person_image_key:
+        storage.delete_file(org.person_image_key)
+    org.person_image_key = storage.save_file(org_id, file.filename or "person", data)
+    org.person_image_content_type = file.content_type
+    db.commit()
+    db.refresh(org)
+    return org
+
+
+@router.delete("/orgs/{org_id}/site/person-image", status_code=204)
+def delete_person_image(
+    org_id: str,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> None:
+    require_org(user, org_id)
+    org = db.get(Organization, org_id)
+    if org is None:
+        raise HTTPException(status_code=404, detail="organization not found")
+    if org.person_image_key:
+        storage.delete_file(org.person_image_key)
+        org.person_image_key = None
+        org.person_image_content_type = None
+        db.commit()
+
+
+@router.get("/orgs/{org_id}/site/person-image")
+def get_person_image(org_id: str, db: Session = Depends(get_db)) -> Response:
+    """PUBLIC: serve the broker's headshot."""
+    org = db.get(Organization, org_id)
+    if org is None or not org.person_image_key:
+        raise HTTPException(status_code=404, detail="no image")
+    try:
+        data = storage.read_file(org.person_image_key)
+    except Exception as err:
+        raise HTTPException(status_code=404, detail="no image") from err
+    return Response(
+        content=data,
+        media_type=org.person_image_content_type or "image/png",
         headers={"Cache-Control": "public, max-age=300"},
     )
 

@@ -53,6 +53,7 @@ class TenantOut(BaseModel):
     site_about: str | None = None
     site_cta: str | None = None
     has_logo: bool = False
+    has_person_image: bool = False
 
 
 class SiteContent(BaseModel):
@@ -63,6 +64,7 @@ class SiteContent(BaseModel):
     site_about: str | None = None
     site_cta: str | None = None
     has_logo: bool = False
+    has_person_image: bool = False
 
 
 class SiteContentUpdate(BaseModel):
