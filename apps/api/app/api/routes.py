@@ -16,10 +16,12 @@ from app.db.base import get_db
 from app.models import (
     Activity,
     ActivityType,
+    ApplicantRole,
     AuditLog,
     ChecklistItem,
     Contact,
     Deal,
+    DealApplicant,
     DealStage,
     Document,
     DocumentStatus,
@@ -41,6 +43,9 @@ from app.models import (
 from app.schemas import (
     ActivityCreate,
     ActivityOut,
+    ApplicantAdd,
+    ApplicantOut,
+    ApplicantUpdate,
     AuditLogRow,
     AuditPage,
     BookingOut,
@@ -94,6 +99,7 @@ from app.schemas import (
     TenantOut,
     UserOut,
     WebhookInfo,
+    normalize_phone_ca,
 )
 from app.services import audit, checklist, ics, routing, scheduling, storage, templating
 from app.services import email as email_service
@@ -597,6 +603,15 @@ def create_deal(
     )
     db.add(deal)
     db.flush()
+    db.add(
+        DealApplicant(
+            organization_id=org_id,
+            deal_id=deal.id,
+            contact_id=contact.id,
+            role=ApplicantRole.PRIMARY,
+            order=0,
+        )
+    )
     name = " ".join(filter(None, [contact.first_name, contact.last_name]))
     audit.record(
         db, org_id=org_id, actor=user, request=request,
@@ -619,6 +634,173 @@ def _get_deal(db: Session, org_id: str, deal_id: str) -> Deal:
     if deal is None or deal.organization_id != org_id:
         raise HTTPException(status_code=404, detail="deal not found")
     return deal
+
+
+def _applicant_out(db: Session, a: DealApplicant) -> ApplicantOut:
+    c = db.get(Contact, a.contact_id)
+    name = " ".join(filter(None, [c.first_name, c.last_name])) if c else "(removed)"
+    return ApplicantOut(
+        id=a.id,
+        contact_id=a.contact_id,
+        name=name,
+        email=c.email if c else None,
+        role=a.role.value,
+        is_primary=a.role == ApplicantRole.PRIMARY,
+        order=a.order,
+    )
+
+
+def _list_applicants(db: Session, deal_id: str) -> list[DealApplicant]:
+    return list(
+        db.execute(
+            select(DealApplicant)
+            .where(DealApplicant.deal_id == deal_id)
+            .order_by(DealApplicant.order, DealApplicant.created_at)
+        ).scalars().all()
+    )
+
+
+@router.get("/orgs/{org_id}/deals/{deal_id}/applicants", response_model=list[ApplicantOut])
+def list_applicants(
+    org_id: str,
+    deal_id: str,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> list[ApplicantOut]:
+    require_org(user, org_id)
+    _get_deal(db, org_id, deal_id)
+    return [_applicant_out(db, a) for a in _list_applicants(db, deal_id)]
+
+
+@router.post("/orgs/{org_id}/deals/{deal_id}/applicants", response_model=ApplicantOut, status_code=201)
+def add_applicant(
+    org_id: str,
+    deal_id: str,
+    payload: ApplicantAdd,
+    request: Request,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> ApplicantOut:
+    require_org(user, org_id)
+    _get_deal(db, org_id, deal_id)
+    try:
+        role = ApplicantRole(payload.role)
+    except ValueError as err:
+        raise HTTPException(status_code=422, detail="invalid role") from err
+    if role == ApplicantRole.PRIMARY:
+        raise HTTPException(status_code=422, detail="use make_primary to change the primary applicant")
+
+    # Resolve or create the person.
+    if payload.contact_id:
+        contact = db.get(Contact, payload.contact_id)
+        if contact is None or contact.organization_id != org_id:
+            raise HTTPException(status_code=404, detail="contact not found")
+    else:
+        if not (payload.first_name or "").strip():
+            raise HTTPException(status_code=422, detail="first name or an existing contact is required")
+        contact = Contact(
+            organization_id=org_id,
+            first_name=payload.first_name.strip(),
+            last_name=(payload.last_name or "").strip() or None,
+            email=(payload.email or "").strip().lower() or None,
+            phone=normalize_phone_ca(payload.phone) if payload.phone else None,
+            owner_id=user.id,
+        )
+        db.add(contact)
+        db.flush()
+
+    # Already on this deal?
+    existing = db.execute(
+        select(DealApplicant).where(
+            DealApplicant.deal_id == deal_id, DealApplicant.contact_id == contact.id
+        )
+    ).scalars().first()
+    if existing is not None:
+        raise HTTPException(status_code=409, detail="already an applicant on this deal")
+
+    count = len(_list_applicants(db, deal_id))
+    applicant = DealApplicant(
+        organization_id=org_id, deal_id=deal_id, contact_id=contact.id, role=role, order=count
+    )
+    db.add(applicant)
+    name = " ".join(filter(None, [contact.first_name, contact.last_name]))
+    audit.record(
+        db, org_id=org_id, actor=user, request=request,
+        action="applicant.added", entity_type="deal", entity_id=deal_id,
+        summary=f"Added {role.value.replace('_', ' ').lower()} {name} to the application",
+    )
+    db.commit()
+    db.refresh(applicant)
+    return _applicant_out(db, applicant)
+
+
+@router.patch("/orgs/{org_id}/deals/{deal_id}/applicants/{applicant_id}", response_model=ApplicantOut)
+def update_applicant(
+    org_id: str,
+    deal_id: str,
+    applicant_id: str,
+    payload: ApplicantUpdate,
+    request: Request,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> ApplicantOut:
+    require_org(user, org_id)
+    deal = _get_deal(db, org_id, deal_id)
+    applicant = db.get(DealApplicant, applicant_id)
+    if applicant is None or applicant.deal_id != deal_id:
+        raise HTTPException(status_code=404, detail="applicant not found")
+
+    if payload.make_primary:
+        # Demote the current primary, promote this one, update the deal pointer.
+        for a in _list_applicants(db, deal_id):
+            if a.role == ApplicantRole.PRIMARY:
+                a.role = ApplicantRole.CO_BORROWER
+        applicant.role = ApplicantRole.PRIMARY
+        deal.contact_id = applicant.contact_id
+    elif payload.role is not None:
+        try:
+            role = ApplicantRole(payload.role)
+        except ValueError as err:
+            raise HTTPException(status_code=422, detail="invalid role") from err
+        if applicant.role == ApplicantRole.PRIMARY and role != ApplicantRole.PRIMARY:
+            raise HTTPException(status_code=422, detail="set another applicant primary first")
+        if role == ApplicantRole.PRIMARY:
+            raise HTTPException(status_code=422, detail="use make_primary")
+        applicant.role = role
+
+    audit.record(
+        db, org_id=org_id, actor=user, request=request,
+        action="applicant.role_changed", entity_type="deal", entity_id=deal_id,
+        summary=f"Changed an applicant's role to {applicant.role.value.replace('_', ' ').lower()}",
+    )
+    db.commit()
+    db.refresh(applicant)
+    return _applicant_out(db, applicant)
+
+
+@router.delete("/orgs/{org_id}/deals/{deal_id}/applicants/{applicant_id}", status_code=204)
+def remove_applicant(
+    org_id: str,
+    deal_id: str,
+    applicant_id: str,
+    request: Request,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> None:
+    require_org(user, org_id)
+    _get_deal(db, org_id, deal_id)
+    applicant = db.get(DealApplicant, applicant_id)
+    if applicant is None or applicant.deal_id != deal_id:
+        raise HTTPException(status_code=404, detail="applicant not found")
+    if applicant.role == ApplicantRole.PRIMARY:
+        raise HTTPException(status_code=422, detail="set another applicant primary before removing the primary")
+    audit.record(
+        db, org_id=org_id, actor=user, request=request,
+        action="applicant.removed", entity_type="deal", entity_id=deal_id,
+        summary="Removed an applicant from the application",
+    )
+    db.delete(applicant)
+    db.commit()
 
 
 @router.get("/orgs/{org_id}/deals/{deal_id}/checklist", response_model=list[ChecklistItemOut])

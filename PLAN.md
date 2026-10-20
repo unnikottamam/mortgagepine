@@ -441,6 +441,28 @@ privacy/mortgage compliance advisor **before** building the credit/lender path.
   (suggestions offered; defaults to "Supporting document").
 - ⏭ Per-agent landing pages (editable), calculator/affordability widgets, SEO.
 
+### Multi-applicant mortgage applications 🔄 (cross-cutting; decided 2026-10-20)
+
+A real mortgage application has **one or more borrowers**. We model an application
+(`Deal`) as having many **applicants**, each a real `Contact`, linked by a role.
+
+- **Model:** new `DealApplicant` join (`deal_id`, `contact_id`, `role`, `order`,
+  `organization_id`); `ApplicantRole ∈ {PRIMARY, CO_BORROWER, GUARANTOR}`.
+  `Deal.contact_id` stays as the primary-applicant pointer (back-compat).
+  `ChecklistItem.applicant` (free-text) → `applicant_contact_id` (real reference).
+- **Decisions:** support **all three roles**; **separate portal per applicant**
+  (each verifies their own email, sees only their own items — a guarantor can't
+  see a borrower's docs); co-applicants captured **both** on public lead forms
+  (optional "applying with someone") **and** by the agent on the deal.
+- **Areas:** leads/lead-forms, deals/pipeline (show all applicants + roles),
+  contacts (applications they're on + role), documents/checklist (per applicant),
+  client portal (per applicant), affordability (combined household GDS/TDS across
+  applicants; guarantor income supports but isn't a borrower), calendar/tasks/
+  automations/audit, reports.
+- **Build order:** (1) model + backfill existing deals' contact as PRIMARY;
+  (2) agent UI to manage applicants on a deal; (3) checklist + portal per real
+  applicant; (4) qualification aggregation; (5) lead-form co-applicant capture.
+
 ### Phase 4 — Reporting, integrations, scale 🔄
 - ✅ **Reports / analytics** (`/app/reports`, `GET /v1/orgs/{org}/reports`):
   KPI cards (open pipeline value, funded volume, lead→deal conversion, estimated

@@ -13,6 +13,7 @@ from sqlalchemy import (
     Numeric,
     String,
     Text,
+    UniqueConstraint,
     func,
 )
 from sqlalchemy import (
@@ -162,7 +163,39 @@ class Deal(Base):
     organization_id: Mapped[str] = mapped_column(
         ForeignKey("organizations.id", ondelete="CASCADE"), index=True
     )
+    # Primary applicant (back-compat pointer); the full set lives in DealApplicant.
     contact_id: Mapped[str] = mapped_column(ForeignKey("contacts.id", ondelete="CASCADE"))
+
+
+class ApplicantRole(str, enum.Enum):
+    PRIMARY = "PRIMARY"
+    CO_BORROWER = "CO_BORROWER"
+    GUARANTOR = "GUARANTOR"  # supports income but isn't a borrower on title
+
+
+class DealApplicant(Base):
+    """A person (Contact) on a mortgage application (Deal), with their role.
+
+    A deal has one PRIMARY plus any number of CO_BORROWER / GUARANTOR applicants.
+    """
+
+    __tablename__ = "deal_applicants"
+    __table_args__ = (UniqueConstraint("deal_id", "contact_id", name="uq_deal_contact"),)
+
+    id: Mapped[str] = mapped_column(String, primary_key=True, default=_id)
+    role: Mapped[ApplicantRole] = mapped_column(
+        SAEnum(ApplicantRole), default=ApplicantRole.CO_BORROWER
+    )
+    order: Mapped[int] = mapped_column(default=0)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+    organization_id: Mapped[str] = mapped_column(
+        ForeignKey("organizations.id", ondelete="CASCADE"), index=True
+    )
+    deal_id: Mapped[str] = mapped_column(ForeignKey("deals.id", ondelete="CASCADE"), index=True)
+    contact_id: Mapped[str] = mapped_column(
+        ForeignKey("contacts.id", ondelete="CASCADE"), index=True
+    )
 
 
 class Activity(Base):

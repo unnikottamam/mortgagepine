@@ -205,6 +205,31 @@ class DealStageUpdate(BaseModel):
     stage: str
 
 
+class ApplicantOut(BaseModel):
+    id: str
+    contact_id: str
+    name: str
+    email: str | None = None
+    role: str
+    is_primary: bool
+    order: int
+
+
+class ApplicantAdd(BaseModel):
+    """Add an existing contact (contact_id) or create a new person inline."""
+    contact_id: str | None = None
+    first_name: str | None = None
+    last_name: str | None = None
+    email: str | None = None
+    phone: str | None = None
+    role: str = "CO_BORROWER"
+
+
+class ApplicantUpdate(BaseModel):
+    role: str | None = None
+    make_primary: bool = False
+
+
 class DealCreate(BaseModel):
     contact_id: str
     product: str | None = None
