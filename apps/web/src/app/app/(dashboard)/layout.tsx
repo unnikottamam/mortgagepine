@@ -51,7 +51,7 @@ export default async function DashboardLayout({ children }: LayoutProps<"/app">)
         </div>
         <SidebarNav />
         <div className="text-sidebar-foreground/50 mt-auto px-2 text-xs">
-          Phase 1 · CRM core
+          MortgagePine
         </div>
       </aside>
 
