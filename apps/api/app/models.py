@@ -132,6 +132,8 @@ class Contact(Base):
     email: Mapped[str | None] = mapped_column(String, nullable=True)
     phone: Mapped[str | None] = mapped_column(String, nullable=True)
     address: Mapped[str | None] = mapped_column(String, nullable=True)
+    # Opaque token for the client's self-service portal (status + document upload).
+    portal_token: Mapped[str] = mapped_column(String, default=_id, index=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     organization_id: Mapped[str] = mapped_column(
@@ -332,6 +334,33 @@ class Document(Base):
     )
     contact_id: Mapped[str] = mapped_column(ForeignKey("contacts.id", ondelete="CASCADE"))
     confirmed_by: Mapped[str | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+
+
+class ChecklistItem(Base):
+    """A required document on a deal (the client's document checklist).
+
+    The item's live status is derived from its linked `Document` (if any):
+    MISSING → no document; UPLOADED → present but not yet confirmed;
+    CONFIRMED → the agent has confirmed the document's extracted fields.
+    """
+
+    __tablename__ = "checklist_items"
+
+    id: Mapped[str] = mapped_column(String, primary_key=True, default=_id)
+    label: Mapped[str] = mapped_column(String)  # e.g. "2024 T4"
+    doc_type: Mapped[DocumentType] = mapped_column(
+        SAEnum(DocumentType), default=DocumentType.OTHER
+    )
+    required: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+    organization_id: Mapped[str] = mapped_column(
+        ForeignKey("organizations.id", ondelete="CASCADE"), index=True
+    )
+    deal_id: Mapped[str] = mapped_column(ForeignKey("deals.id", ondelete="CASCADE"), index=True)
+    document_id: Mapped[str | None] = mapped_column(
+        ForeignKey("documents.id", ondelete="SET NULL"), nullable=True
+    )
 
 
 class EmailTemplate(Base):

@@ -17,6 +17,7 @@ from app.models import (
     Activity,
     ActivityType,
     AuditLog,
+    ChecklistItem,
     Contact,
     Deal,
     DealStage,
@@ -46,6 +47,8 @@ from app.schemas import (
     BookingRequest,
     BookingSlots,
     CalendarFeed,
+    ChecklistItemCreate,
+    ChecklistItemOut,
     ContactDetail,
     ContactIncomeOut,
     ContactRow,
@@ -71,6 +74,7 @@ from app.schemas import (
     MeetingUpdate,
     OrgSettings,
     OrgSettingsUpdate,
+    PortalLink,
     ReportMonthRow,
     ReportSourceRow,
     ReportsOut,
@@ -89,7 +93,7 @@ from app.schemas import (
     UserOut,
     WebhookInfo,
 )
-from app.services import audit, ics, routing, scheduling, storage, templating
+from app.services import audit, checklist, ics, routing, scheduling, storage, templating
 from app.services import email as email_service
 from app.services import sequences as sequences_service
 from app.services.income import annual_income_from_documents
@@ -601,6 +605,130 @@ def create_deal(
     db.commit()
     db.refresh(deal)
     return _deal_out(deal, contact)
+
+
+def _checklist_out(db: Session, item: ChecklistItem) -> ChecklistItemOut:
+    doc = db.get(Document, item.document_id) if item.document_id else None
+    return ChecklistItemOut(**checklist.item_view(item, doc))
+
+
+def _get_deal(db: Session, org_id: str, deal_id: str) -> Deal:
+    deal = db.get(Deal, deal_id)
+    if deal is None or deal.organization_id != org_id:
+        raise HTTPException(status_code=404, detail="deal not found")
+    return deal
+
+
+@router.get("/orgs/{org_id}/deals/{deal_id}/checklist", response_model=list[ChecklistItemOut])
+def list_checklist(
+    org_id: str,
+    deal_id: str,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> list[ChecklistItemOut]:
+    require_org(user, org_id)
+    _get_deal(db, org_id, deal_id)
+    items = db.execute(
+        select(ChecklistItem)
+        .where(ChecklistItem.organization_id == org_id, ChecklistItem.deal_id == deal_id)
+        .order_by(ChecklistItem.created_at)
+    ).scalars().all()
+    return [_checklist_out(db, i) for i in items]
+
+
+@router.post("/orgs/{org_id}/deals/{deal_id}/checklist", response_model=ChecklistItemOut, status_code=201)
+def add_checklist_item(
+    org_id: str,
+    deal_id: str,
+    payload: ChecklistItemCreate,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> ChecklistItemOut:
+    require_org(user, org_id)
+    _get_deal(db, org_id, deal_id)
+    try:
+        dtype = DocumentType(payload.doc_type)
+    except ValueError as err:
+        raise HTTPException(status_code=422, detail="invalid document type") from err
+    item = ChecklistItem(
+        organization_id=org_id,
+        deal_id=deal_id,
+        label=payload.label,
+        doc_type=dtype,
+        required=payload.required,
+    )
+    db.add(item)
+    db.commit()
+    db.refresh(item)
+    return _checklist_out(db, item)
+
+
+@router.post("/orgs/{org_id}/deals/{deal_id}/checklist/seed", response_model=list[ChecklistItemOut])
+def seed_checklist(
+    org_id: str,
+    deal_id: str,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> list[ChecklistItemOut]:
+    """Add the default Canadian starter checklist, skipping labels already present."""
+    require_org(user, org_id)
+    _get_deal(db, org_id, deal_id)
+    existing = {
+        i.label
+        for i in db.execute(
+            select(ChecklistItem).where(
+                ChecklistItem.organization_id == org_id, ChecklistItem.deal_id == deal_id
+            )
+        ).scalars().all()
+    }
+    for label, dtype in checklist.DEFAULT_ITEMS:
+        if label not in existing:
+            db.add(
+                ChecklistItem(
+                    organization_id=org_id,
+                    deal_id=deal_id,
+                    label=label,
+                    doc_type=DocumentType(dtype),
+                )
+            )
+    db.commit()
+    items = db.execute(
+        select(ChecklistItem)
+        .where(ChecklistItem.organization_id == org_id, ChecklistItem.deal_id == deal_id)
+        .order_by(ChecklistItem.created_at)
+    ).scalars().all()
+    return [_checklist_out(db, i) for i in items]
+
+
+@router.delete("/orgs/{org_id}/deals/{deal_id}/checklist/{item_id}", status_code=204)
+def delete_checklist_item(
+    org_id: str,
+    deal_id: str,
+    item_id: str,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> None:
+    require_org(user, org_id)
+    item = db.get(ChecklistItem, item_id)
+    if item is None or item.organization_id != org_id or item.deal_id != deal_id:
+        raise HTTPException(status_code=404, detail="checklist item not found")
+    db.delete(item)
+    db.commit()
+
+
+@router.get("/orgs/{org_id}/contacts/{contact_id}/portal-link", response_model=PortalLink)
+def contact_portal_link(
+    org_id: str,
+    contact_id: str,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> PortalLink:
+    """The opaque token for the client's self-service portal link."""
+    require_org(user, org_id)
+    contact = db.get(Contact, contact_id)
+    if contact is None or contact.organization_id != org_id:
+        raise HTTPException(status_code=404, detail="contact not found")
+    return PortalLink(token=contact.portal_token)
 
 
 @router.get("/orgs/{org_id}/contacts", response_model=list[ContactRow])

@@ -198,6 +198,29 @@ export type MeetingRow = {
   series_id: string | null;
 };
 
+export type ChecklistItem = {
+  id: string;
+  label: string;
+  doc_type: string;
+  required: boolean;
+  status: string; // MISSING | UPLOADED | CONFIRMED
+  document_id: string | null;
+  filename: string | null;
+};
+
+export type PortalDeal = {
+  deal_id: string;
+  stage: string;
+  product: string | null;
+  items: ChecklistItem[];
+};
+
+export type PortalView = {
+  contact_first_name: string;
+  org_name: string;
+  deals: PortalDeal[];
+};
+
 export type Reports = {
   open_pipeline_value: number;
   funded_count: number;
@@ -512,6 +535,46 @@ export const api = {
       );
       if (!res.ok) return null;
       return (await res.json()) as Document;
+    } catch {
+      return null;
+    }
+  },
+
+  // --- document checklist (agent) ---
+  getChecklist: (orgId: string, dealId: string) =>
+    apiGet<ChecklistItem[]>(`/v1/orgs/${orgId}/deals/${dealId}/checklist`, [], { auth: true }),
+
+  addChecklistItem: (
+    orgId: string,
+    dealId: string,
+    data: { label: string; doc_type: string; required: boolean },
+  ) => apiPostAuth<ChecklistItem>(`/v1/orgs/${orgId}/deals/${dealId}/checklist`, data),
+
+  seedChecklist: (orgId: string, dealId: string) =>
+    apiPostAuth<ChecklistItem[]>(`/v1/orgs/${orgId}/deals/${dealId}/checklist/seed`, {}),
+
+  deleteChecklistItem: (orgId: string, dealId: string, itemId: string) =>
+    apiDelete(`/v1/orgs/${orgId}/deals/${dealId}/checklist/${itemId}`),
+
+  getPortalLink: (orgId: string, contactId: string) =>
+    apiGet<{ token: string }>(
+      `/v1/orgs/${orgId}/contacts/${contactId}/portal-link`,
+      { token: "" },
+      { auth: true },
+    ),
+
+  // --- client portal (public, token-gated) ---
+  getPortalView: (token: string) =>
+    apiGet<PortalView | null>(`/v1/portal/${token}`, null),
+
+  portalUpload: async (token: string, itemId: string, formData: FormData): Promise<ChecklistItem | null> => {
+    try {
+      const res = await fetch(`${API_URL}/v1/portal/${token}/checklist/${itemId}/upload`, {
+        method: "POST",
+        body: formData,
+      });
+      if (!res.ok) return null;
+      return (await res.json()) as ChecklistItem;
     } catch {
       return null;
     }

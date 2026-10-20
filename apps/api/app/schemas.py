@@ -304,6 +304,47 @@ class DocumentConfirm(BaseModel):
     extracted: dict | None = None  # agent-corrected fields
 
 
+class ChecklistItemCreate(BaseModel):
+    label: str
+    doc_type: str = "OTHER"
+    required: bool = True
+
+    @field_validator("label")
+    @classmethod
+    def _label(cls, v: str) -> str:
+        v = (v or "").strip()
+        if not v:
+            raise ValueError("label is required")
+        return v
+
+
+class ChecklistItemOut(BaseModel):
+    id: str
+    label: str
+    doc_type: str
+    required: bool
+    status: str  # MISSING | UPLOADED | CONFIRMED
+    document_id: str | None = None
+    filename: str | None = None
+
+
+class PortalDeal(BaseModel):
+    deal_id: str
+    stage: str
+    product: str | None = None
+    items: list[ChecklistItemOut] = []
+
+
+class PortalView(BaseModel):
+    contact_first_name: str
+    org_name: str
+    deals: list[PortalDeal] = []
+
+
+class PortalLink(BaseModel):
+    token: str
+
+
 class ContactIncomeOut(BaseModel):
     annual_income: float | None = None
     source: str | None = None  # which confirmed document it came from

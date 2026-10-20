@@ -412,10 +412,19 @@ privacy/mortgage compliance advisor **before** building the credit/lender path.
   ICS standard already; wiring it needs the broker's own calendar credentials, so
   it's deferred until accounts are connected. Reporting (Phase 4) next.
 
-### Phase 3 — Website & documents
-- Per-agent landing pages (editable), calculator/affordability widgets, SEO.
-- Document checklist + secure upload per deal.
-- Client light-portal (status + doc upload).
+### Phase 3 — Website & documents 🔄
+- ✅ **Per-deal document checklist**: `ChecklistItem` per deal (label + doc_type +
+  required), status derived from the linked `Document` (MISSING → UPLOADED →
+  CONFIRMED). Agents manage it on the contact page (add / seed a Canadian starter
+  checklist / remove); `GET/POST/DELETE /v1/orgs/{org}/deals/{deal}/checklist`
+  (+ `/seed`).
+- ✅ **Client light-portal** (status + secure doc upload): each `Contact` has an
+  opaque `portal_token`; the client opens `/portal/<token>` (no login) to see
+  their application stage and checklist and upload files, which flow into the
+  same extraction/review pipeline (audited `document.uploaded`, system actor).
+  Public `GET /v1/portal/{token}` + `POST …/checklist/{item}/upload`; the agent
+  shares the link from the contact page (masked secret field).
+- ⏭ Per-agent landing pages (editable), calculator/affordability widgets, SEO.
 
 ### Phase 4 — Reporting, integrations, scale 🔄
 - ✅ **Reports / analytics** (`/app/reports`, `GET /v1/orgs/{org}/reports`):

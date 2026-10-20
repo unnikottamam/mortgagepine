@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { ArrowLeft } from "lucide-react";
 import { api } from "@/lib/api";
 import { dealStageLabel, activityTypeLabel } from "@/lib/labels";
+import { APP_HOST, IS_PROD } from "@/lib/config";
 import { getCurrentUser } from "@/lib/session";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
@@ -16,6 +17,7 @@ import ContactAffordability from "./ContactAffordability";
 import SendEmail from "./SendEmail";
 import Sequences from "./Sequences";
 import Meetings from "./Meetings";
+import ClientPortal from "./ClientPortal";
 
 export const dynamic = "force-dynamic";
 
@@ -46,12 +48,24 @@ export default async function ContactDetailPage({ params }: PageProps<"/app/cont
   const documents = await api.getDocuments(orgId, id);
   const income = await api.getContactIncome(orgId, id);
   const templates = await api.getTemplates(orgId);
-  const [sequences, enrollments, meetings, calendarFeed] = await Promise.all([
+  const [sequences, enrollments, meetings, calendarFeed, portalLink] = await Promise.all([
     api.getSequences(orgId),
     api.getEnrollments(orgId, id),
     api.getMeetings(orgId, id),
     api.getCalendarFeed(orgId),
+    api.getPortalLink(orgId, id),
   ]);
+  // Each deal's document checklist (for the client-portal card).
+  const checklists = await Promise.all(contact.deals.map((d) => api.getChecklist(orgId, d.id)));
+  const portalDeals = contact.deals.map((d, i) => ({
+    id: d.id,
+    stage: d.stage,
+    product: d.product ?? null,
+    items: checklists[i],
+  }));
+  const portalUrl = portalLink.token
+    ? `${IS_PROD ? "https" : "http"}://${APP_HOST}/portal/${portalLink.token}`
+    : "";
 
   const name = [contact.first_name, contact.last_name].filter(Boolean).join(" ");
   const init = [contact.first_name?.[0], contact.last_name?.[0]].filter(Boolean).join("").toUpperCase();
@@ -153,6 +167,36 @@ export default async function ContactDetailPage({ params }: PageProps<"/app/cont
     return ok;
   }
 
+  async function addChecklistItem(
+    dealId: string,
+    data: { label: string; doc_type: string; required: boolean },
+  ): Promise<boolean> {
+    "use server";
+    const u = await getCurrentUser();
+    if (!u) return false;
+    const res = await api.addChecklistItem(u.organizationId, dealId, data);
+    revalidatePath(`/contacts/${id}`);
+    return res !== null;
+  }
+
+  async function seedChecklist(dealId: string): Promise<boolean> {
+    "use server";
+    const u = await getCurrentUser();
+    if (!u) return false;
+    const res = await api.seedChecklist(u.organizationId, dealId);
+    revalidatePath(`/contacts/${id}`);
+    return res !== null;
+  }
+
+  async function removeChecklistItem(dealId: string, itemId: string): Promise<boolean> {
+    "use server";
+    const u = await getCurrentUser();
+    if (!u) return false;
+    const ok = await api.deleteChecklistItem(u.organizationId, dealId, itemId);
+    revalidatePath(`/contacts/${id}`);
+    return ok;
+  }
+
   return (
     <div className="flex max-w-3xl flex-col gap-6">
       <div>
@@ -218,6 +262,21 @@ export default async function ContactDetailPage({ params }: PageProps<"/app/cont
         </CardHeader>
         <CardContent>
           <Documents documents={documents} uploadDoc={uploadDoc} confirmDoc={confirmDoc} />
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Client portal &amp; document checklist</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <ClientPortal
+            portalUrl={portalUrl}
+            deals={portalDeals}
+            add={addChecklistItem}
+            seed={seedChecklist}
+            remove={removeChecklistItem}
+          />
         </CardContent>
       </Card>
 
