@@ -1,13 +1,14 @@
 from __future__ import annotations
 
 import enum
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 from uuid import uuid4
 
 from sqlalchemy import (
     JSON,
     Boolean,
+    Date,
     DateTime,
     ForeignKey,
     Numeric,
@@ -100,6 +101,26 @@ class Organization(Base):
     @property
     def has_logo(self) -> bool:
         return bool(self.site_logo_key)
+
+
+class AvailabilityBlock(Base):
+    """A specific date the org is unavailable for booking (day off / holiday).
+
+    Layered on top of the recurring weekly schedule (workdays + hours): the
+    public booking page skips these dates entirely.
+    """
+
+    __tablename__ = "availability_blocks"
+    __table_args__ = (UniqueConstraint("organization_id", "day", name="uq_org_block_day"),)
+
+    id: Mapped[str] = mapped_column(String, primary_key=True, default=_id)
+    day: Mapped[date] = mapped_column(Date, index=True)
+    note: Mapped[str | None] = mapped_column(String, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+    organization_id: Mapped[str] = mapped_column(
+        ForeignKey("organizations.id", ondelete="CASCADE"), index=True
+    )
 
 
 class User(Base):

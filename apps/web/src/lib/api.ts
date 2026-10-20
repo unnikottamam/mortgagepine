@@ -321,6 +321,8 @@ export type OrgSettings = {
   commission_rate: number; // org default finder's-fee rate, fraction (0.01 = 1%)
 };
 
+export type AvailabilityBlock = { day: string; note: string | null }; // day: YYYY-MM-DD
+
 export type Document = {
   id: string;
   doc_type: string;
@@ -855,6 +857,15 @@ export const api = {
 
   updateOrgSettings: (orgId: string, data: Partial<OrgSettings>) =>
     apiPatch<OrgSettings>(`/v1/orgs/${orgId}/settings`, data),
+
+  getAvailabilityBlocks: (orgId: string) =>
+    apiGet<AvailabilityBlock[]>(`/v1/orgs/${orgId}/availability/blocks`, [], { auth: true }),
+
+  addAvailabilityBlock: (orgId: string, day: string, note?: string) =>
+    apiPostAuth<AvailabilityBlock>(`/v1/orgs/${orgId}/availability/blocks`, { day, note }),
+
+  removeAvailabilityBlock: (orgId: string, day: string) =>
+    apiDelete(`/v1/orgs/${orgId}/availability/blocks/${day}`),
 
   getCalendarFeed: (orgId: string) =>
     apiGet<{ url: string; timezone: string }>(

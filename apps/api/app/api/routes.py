@@ -3,7 +3,7 @@ from __future__ import annotations
 import base64
 import csv
 import io
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from uuid import uuid4
 
@@ -19,6 +19,7 @@ from app.models import (
     ActivityType,
     ApplicantRole,
     AuditLog,
+    AvailabilityBlock,
     ChecklistItem,
     Contact,
     Deal,
@@ -51,6 +52,8 @@ from app.schemas import (
     ApplicantUpdate,
     AuditLogRow,
     AuditPage,
+    AvailabilityBlockCreate,
+    AvailabilityBlockOut,
     BookingOut,
     BookingRequest,
     BookingSlots,
@@ -2206,6 +2209,77 @@ def update_org_settings(
     return org
 
 
+@router.get("/orgs/{org_id}/availability/blocks", response_model=list[AvailabilityBlockOut])
+def list_availability_blocks(
+    org_id: str,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> list[AvailabilityBlockOut]:
+    """Specific dates the org is unavailable for booking (days off)."""
+    require_org(user, org_id)
+    rows = db.execute(
+        select(AvailabilityBlock)
+        .where(AvailabilityBlock.organization_id == org_id)
+        .order_by(AvailabilityBlock.day)
+    ).scalars().all()
+    return [AvailabilityBlockOut(day=b.day, note=b.note) for b in rows]
+
+
+@router.post("/orgs/{org_id}/availability/blocks", response_model=AvailabilityBlockOut)
+def add_availability_block(
+    org_id: str,
+    payload: AvailabilityBlockCreate,
+    request: Request,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> AvailabilityBlockOut:
+    """Mark a date unavailable. Idempotent — re-adding a date updates its note."""
+    require_org(user, org_id)
+    existing = db.execute(
+        select(AvailabilityBlock).where(
+            AvailabilityBlock.organization_id == org_id,
+            AvailabilityBlock.day == payload.day,
+        )
+    ).scalar_one_or_none()
+    if existing is not None:
+        existing.note = payload.note
+    else:
+        db.add(AvailabilityBlock(organization_id=org_id, day=payload.day, note=payload.note))
+    audit.record(
+        db, org_id=org_id, actor=user, request=request,
+        action="availability.blocked", entity_type="organization", entity_id=org_id,
+        summary=f"Marked {payload.day.isoformat()} unavailable for booking",
+    )
+    db.commit()
+    return AvailabilityBlockOut(day=payload.day, note=payload.note)
+
+
+@router.delete("/orgs/{org_id}/availability/blocks/{day}", status_code=204)
+def remove_availability_block(
+    org_id: str,
+    day: date,
+    request: Request,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> None:
+    """Free a previously blocked date back up for booking."""
+    require_org(user, org_id)
+    block = db.execute(
+        select(AvailabilityBlock).where(
+            AvailabilityBlock.organization_id == org_id,
+            AvailabilityBlock.day == day,
+        )
+    ).scalar_one_or_none()
+    if block is not None:
+        db.delete(block)
+        audit.record(
+            db, org_id=org_id, actor=user, request=request,
+            action="availability.unblocked", entity_type="organization", entity_id=org_id,
+            summary=f"Freed {day.isoformat()} back up for booking",
+        )
+        db.commit()
+
+
 @router.get("/orgs/{org_id}/calendar-feed", response_model=CalendarFeed)
 def calendar_feed_url(
     org_id: str,
@@ -2359,6 +2433,11 @@ def booking_slots(
             select(Meeting).where(Meeting.organization_id == org_id)
         ).scalars().all()
     ]
+    blocked = set(
+        db.execute(
+            select(AvailabilityBlock.day).where(AvailabilityBlock.organization_id == org_id)
+        ).scalars().all()
+    )
     slots = scheduling.available_slots(
         org.timezone,
         busy,
@@ -2368,6 +2447,7 @@ def booking_slots(
         work_end_hour=org.work_end_hour,
         slot_minutes=org.slot_minutes,
         workdays=scheduling.parse_workdays(org.workdays),
+        blocked_dates=blocked,
     )
     return BookingSlots(timezone=org.timezone, slots=slots)
 

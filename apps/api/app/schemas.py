@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import re
-from datetime import datetime
+from datetime import date, datetime
 
 from pydantic import BaseModel, ConfigDict, field_validator
 
@@ -702,13 +702,6 @@ class OrgSettingsUpdate(BaseModel):
     reminder_lead_minutes: int | None = None
     commission_rate: float | None = None
 
-    @field_validator("commission_rate")
-    @classmethod
-    def _commission(cls, v: float | None) -> float | None:
-        if v is not None and not (0 <= v <= 1):
-            raise ValueError("commission rate must be a fraction between 0 and 1")
-        return v
-
     @field_validator("work_start_hour", "work_end_hour")
     @classmethod
     def _hour(cls, v: int | None) -> int | None:
@@ -722,6 +715,28 @@ class OrgSettingsUpdate(BaseModel):
         if v is not None and v not in {15, 20, 30, 45, 60}:
             raise ValueError("slot must be 15, 20, 30, 45, or 60")
         return v
+
+    @field_validator("commission_rate")
+    @classmethod
+    def _commission(cls, v: float | None) -> float | None:
+        if v is not None and not (0 <= v <= 1):
+            raise ValueError("commission rate must be a fraction between 0 and 1")
+        return v
+
+
+class AvailabilityBlockOut(BaseModel):
+    day: date
+    note: str | None = None
+
+
+class AvailabilityBlockCreate(BaseModel):
+    day: date
+    note: str | None = None
+
+    @field_validator("note")
+    @classmethod
+    def _note(cls, v: str | None) -> str | None:
+        return (v or "").strip() or None
 
 
 class RsvpOut(BaseModel):

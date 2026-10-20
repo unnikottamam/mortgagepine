@@ -427,6 +427,11 @@ privacy/mortgage compliance advisor **before** building the credit/lender path.
   shown on the meeting and logged to the contact timeline.
 - ✅ **Drag-to-reschedule**: drag a chip to another day on the month grid (keeps
   time of day, honors conflict detection).
+- ✅ **Availability calendar** (Settings → Calendar & booking): on top of the
+  recurring weekly schedule (workdays + hours), block specific dates (holidays/
+  vacation) via a month calendar (`AvailabilityBlock` model; GET/POST/DELETE
+  `…/availability/blocks`). Blocked dates are dropped from the public booking
+  slot generator. Non-working weekdays and past dates are already closed.
 - ⏭ Remaining: two-way sync (**CalDAV / per-provider OAuth**) — built around the
   ICS standard already; wiring it needs the broker's own calendar credentials, so
   it's deferred until accounts are connected. Reporting (Phase 4) next.

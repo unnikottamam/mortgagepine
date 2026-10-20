@@ -47,18 +47,21 @@ def available_slots(
     work_end_hour: int = WORK_END_HOUR,
     slot_minutes: int = SLOT_MINUTES,
     workdays: set[int] | None = None,
+    blocked_dates: set[date] | None = None,
 ) -> list[datetime]:
     """Free UTC slot-starts over the next `days`, within working hours, not in the past
-    and not overlapping any busy interval. `busy` intervals are UTC-aware."""
+    and not overlapping any busy interval. `busy` intervals are UTC-aware.
+    `blocked_dates` are specific local dates to skip (days off)."""
     zone = tz(tz_name)
     now = datetime.now(UTC)
     workday_set = workdays if workdays is not None else set(WORKDAYS)
+    blocked = blocked_dates or set()
     step = max(1, slot_minutes)
     slots: list[datetime] = []
     today_local = datetime.now(zone).date()
     for d in range(days):
         day_local: date = today_local + timedelta(days=d)
-        if day_local.weekday() not in workday_set:
+        if day_local.weekday() not in workday_set or day_local in blocked:
             continue
         cursor = datetime.combine(day_local, time(work_start_hour), tzinfo=zone)
         day_end = datetime.combine(day_local, time(work_end_hour), tzinfo=zone)

@@ -59,6 +59,23 @@ def test_available_slots_honors_custom_hours_and_days():
         assert 10 <= local.hour < 12
 
 
+def test_available_slots_skips_blocked_dates():
+    from zoneinfo import ZoneInfo
+
+    tz = ZoneInfo("America/Toronto")
+    # Block every date that has slots in the window -> no slots remain.
+    base = available_slots("America/Toronto", busy=[], days=14)
+    blocked = {s.astimezone(tz).date() for s in base}
+    after = available_slots("America/Toronto", busy=[], days=14, blocked_dates=blocked)
+    assert after == []
+    # Blocking just one date removes only that date's slots.
+    if base:
+        one = next(iter(blocked))
+        partial = available_slots("America/Toronto", busy=[], days=14, blocked_dates={one})
+        assert all(s.astimezone(tz).date() != one for s in partial)
+        assert len(partial) < len(base)
+
+
 def test_add_recurrence():
     base = datetime(2026, 1, 15, 9, 0, tzinfo=UTC)
     assert add_recurrence(base, "weekly", 2) == datetime(2026, 1, 29, 9, 0, tzinfo=UTC)

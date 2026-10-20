@@ -6,6 +6,7 @@ import { Label } from "@/components/ui/label";
 import SettingsForm from "./SettingsForm";
 import SiteForm from "./SiteForm";
 import CommissionForm from "./CommissionForm";
+import AvailabilityCalendar from "./AvailabilityCalendar";
 import { SecretField } from "@/components/secret-field";
 
 export const dynamic = "force-dynamic";
@@ -13,10 +14,11 @@ export const dynamic = "force-dynamic";
 export default async function SettingsPage() {
   const user = await getCurrentUser();
   const orgId = user?.organizationId ?? "";
-  const [settings, webhook, site] = await Promise.all([
+  const [settings, webhook, site, blocks] = await Promise.all([
     api.getOrgSettings(orgId),
     api.getWebhookInfo(orgId),
     api.getSite(orgId),
+    api.getAvailabilityBlocks(orgId),
   ]);
 
   async function save(data: Partial<OrgSettings>): Promise<boolean> {
@@ -55,6 +57,24 @@ export default async function SettingsPage() {
     return ok;
   }
 
+  async function blockDate(day: string): Promise<boolean> {
+    "use server";
+    const u = await getCurrentUser();
+    if (!u) return false;
+    const res = await api.addAvailabilityBlock(u.organizationId, day);
+    revalidatePath("/settings");
+    return res !== null;
+  }
+
+  async function unblockDate(day: string): Promise<boolean> {
+    "use server";
+    const u = await getCurrentUser();
+    if (!u) return false;
+    const ok = await api.removeAvailabilityBlock(u.organizationId, day);
+    revalidatePath("/settings");
+    return ok;
+  }
+
   const fullUrl = webhook.url ? `${webhook.url}?token=${webhook.token}` : "";
 
   return (
@@ -85,8 +105,23 @@ export default async function SettingsPage() {
         <CardHeader>
           <CardTitle className="text-base">Calendar &amp; booking</CardTitle>
         </CardHeader>
-        <CardContent>
+        <CardContent className="flex flex-col gap-6">
           <SettingsForm settings={settings} save={save} />
+          <div className="flex flex-col gap-3 border-t pt-5">
+            <div>
+              <h3 className="text-sm font-semibold">Availability calendar</h3>
+              <p className="text-muted-foreground text-sm">
+                Block specific dates (holidays, vacation) on top of your weekly schedule.
+                Blocked dates are removed from your public booking page.
+              </p>
+            </div>
+            <AvailabilityCalendar
+              workdays={settings.workdays}
+              initialBlocks={blocks}
+              block={blockDate}
+              unblock={unblockDate}
+            />
+          </div>
         </CardContent>
       </Card>
 
