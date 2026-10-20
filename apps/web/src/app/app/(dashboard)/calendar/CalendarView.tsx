@@ -20,6 +20,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { DateTimePicker } from "@/components/date-time-picker";
 import { FieldError } from "@/components/field-error";
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
@@ -193,12 +194,11 @@ export default function CalendarView({
         </div>
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="cal-when">When ({timezone})</Label>
-          <Input
+          <DateTimePicker
             id="cal-when"
-            type="datetime-local"
             value={form.when}
-            onChange={(e) => {
-              setForm({ ...form, when: e.target.value });
+            onChange={(v) => {
+              setForm({ ...form, when: v });
               setErrors((x) => ({ ...x, when: undefined }));
             }}
             aria-invalid={!!errors.when}
@@ -321,7 +321,11 @@ export default function CalendarView({
           <div className="flex flex-col gap-3">
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="resched-when">New date &amp; time ({timezone})</Label>
-              <Input id="resched-when" type="datetime-local" value={edit.when} onChange={(e) => setEdit({ ...edit, when: e.target.value })} />
+              <DateTimePicker
+                id="resched-when"
+                value={edit.when}
+                onChange={(v) => setEdit({ ...edit, when: v })}
+              />
             </div>
             <div className="flex flex-col gap-1.5">
               <Label>Duration</Label>
