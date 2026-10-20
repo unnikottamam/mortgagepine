@@ -83,11 +83,23 @@ export default function AvailabilityCalendar({
       (b) => b.start_minute != null && b.end_minute != null && b.start_minute <= m && b.end_minute > m,
     );
 
-  // Dates with any block, for calendar highlighting.
-  const blockedDates = useMemo(
-    () => [...new Set(blocks.map((b) => b.day))].map(keyToDate),
-    [blocks],
-  );
+  // Distinguish fully-blocked days (a whole-day block) from partially-blocked
+  // ones (only some timeslots blocked) in the month view.
+  const { fullDates, partialDates } = useMemo(() => {
+    const byDay = new Map<string, AvailabilityBlock[]>();
+    for (const b of blocks) {
+      const arr = byDay.get(b.day) ?? [];
+      arr.push(b);
+      byDay.set(b.day, arr);
+    }
+    const full: Date[] = [];
+    const partial: Date[] = [];
+    for (const [k, arr] of byDay) {
+      const isFull = arr.some((b) => b.start_minute == null || b.end_minute == null);
+      (isFull ? full : partial).push(keyToDate(k));
+    }
+    return { fullDates: full, partialDates: partial };
+  }, [blocks]);
 
   function run(action: () => Promise<boolean>, onOk: () => void) {
     start(async () => {
@@ -150,14 +162,23 @@ export default function AvailabilityCalendar({
             { after: monthAhead },
             (d: Date) => !workSet.has(appDow(d)),
           ]}
-          modifiers={{ blocked: blockedDates }}
-          modifiersClassNames={{ blocked: "font-semibold text-destructive underline" }}
+          modifiers={{ full: fullDates, partial: partialDates }}
+          modifiersClassNames={{
+            full: "font-semibold text-destructive line-through",
+            partial:
+              "font-medium text-amber-600 underline decoration-dotted underline-offset-4 dark:text-amber-400",
+          }}
           className="rounded-lg border p-2"
         />
-        <p className="text-muted-foreground max-w-xs text-xs">
-          Bookable 6:00am–9:00pm on working days, for the next month only. Underlined dates have
-          blocked times.
-        </p>
+        <div className="text-muted-foreground max-w-xs text-xs">
+          Bookable 6:00am–9:00pm on working days, for the next month only.
+          <div className="mt-1.5 flex flex-col gap-0.5">
+            <span className="text-destructive line-through">Struck-through = full day off</span>
+            <span className="text-amber-600 underline decoration-dotted underline-offset-4 dark:text-amber-400">
+              Dotted = some times blocked
+            </span>
+          </div>
+        </div>
       </div>
 
       <div className="min-w-0 flex-1">
