@@ -32,6 +32,11 @@ def require_org(user: User, organization_id: str) -> None:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="wrong organization")
 
 
+def is_admin(user: User) -> bool:
+    """OWNER/ADMIN are 'super admins': they see all leads, including unowned ones."""
+    return user.role in (Role.OWNER, Role.ADMIN)
+
+
 def require_admin(user: User, organization_id: str) -> None:
     """Org membership + an OWNER/ADMIN role (for sensitive views like the audit log)."""
     require_org(user, organization_id)

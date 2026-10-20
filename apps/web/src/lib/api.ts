@@ -493,12 +493,13 @@ export const api = {
   createDeal: (orgId: string, data: DealCreateInput) =>
     apiPostAuth<Deal>(`/v1/orgs/${orgId}/deals`, data),
 
-  getLeads: (orgId: string, status?: string) =>
-    apiGet<Lead[]>(
-      `/v1/orgs/${orgId}/leads${status ? `?status=${encodeURIComponent(status)}` : ""}`,
-      [],
-      { auth: true },
-    ),
+  getLeads: (orgId: string, status?: string, unassigned?: boolean) => {
+    const qs = new URLSearchParams();
+    if (status) qs.set("status", status);
+    if (unassigned) qs.set("unassigned", "true");
+    const q = qs.toString();
+    return apiGet<Lead[]>(`/v1/orgs/${orgId}/leads${q ? `?${q}` : ""}`, [], { auth: true });
+  },
 
   updateLeadStatus: (orgId: string, leadId: string, status: string) =>
     apiPatch<Lead>(`/v1/orgs/${orgId}/leads/${leadId}`, { status }),
