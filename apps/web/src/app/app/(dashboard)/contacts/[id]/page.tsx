@@ -198,7 +198,7 @@ export default async function ContactDetailPage({ params }: PageProps<"/app/cont
   }
 
   return (
-    <div className="flex max-w-3xl flex-col gap-6">
+    <div className="flex max-w-5xl flex-col gap-6">
       <div>
         <Link
           href="/contacts"

@@ -64,7 +64,7 @@ export default async function CalendarPage({ searchParams }: PageProps<"/app/cal
   }
 
   return (
-    <div className="flex max-w-4xl flex-col gap-6">
+    <div className="flex max-w-6xl flex-col gap-6">
       <div>
         <h1 className="text-2xl font-bold tracking-tight">Calendar</h1>
         <p className="text-muted-foreground text-sm">Your team&apos;s appointments.</p>

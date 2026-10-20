@@ -29,7 +29,7 @@ export default async function ContactsPage() {
   const contacts = await api.getContacts(user?.organizationId ?? "");
 
   return (
-    <div className="flex max-w-6xl flex-col gap-6">
+    <div className="flex max-w-7xl flex-col gap-6">
       <div>
         <h1 className="text-2xl font-bold tracking-tight">Contacts</h1>
         <p className="text-muted-foreground text-sm">{contacts.length} contacts.</p>
