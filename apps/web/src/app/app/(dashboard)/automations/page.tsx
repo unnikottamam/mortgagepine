@@ -28,26 +28,19 @@ export default async function AutomationsPage({ searchParams }: PageProps<"/app/
   const orgId = user?.organizationId ?? "";
   const sp = await searchParams;
   const tab = sp?.tab === "sequences" ? "sequences" : "templates";
-  const [templates, sequences, settings] = await Promise.all([
+  const [templates, sequences] = await Promise.all([
     api.getTemplates(orgId),
     api.getSequences(orgId),
-    api.getOrgSettings(orgId),
   ]);
 
-  // Sample values for the template preview (so {{merge_fields}} resolve).
-  const previewValues: Record<string, string> = {
-    first_name: "Jordan",
-    last_name: "Rivera",
-    full_name: "Jordan Rivera",
-    email: "jordan@example.com",
-    agent: user?.name ?? user?.email ?? "You",
-    broker: settings.name,
-    website: settings.social_website ?? "",
-    linkedin: settings.social_linkedin ?? "",
-    facebook: settings.social_facebook ?? "",
-    instagram: settings.social_instagram ?? "",
-    twitter: settings.social_twitter ?? "",
-  };
+  async function previewEmail(
+    data: { subject: string; body: string },
+  ): Promise<{ subject: string; html: string } | null> {
+    "use server";
+    const u = await getCurrentUser();
+    if (!u) return null;
+    return api.previewEmail(u.organizationId, data);
+  }
 
   async function saveTemplate(
     id: string | null,
@@ -143,8 +136,7 @@ export default async function AutomationsPage({ searchParams }: PageProps<"/app/
             templates={templates}
             save={saveTemplate}
             remove={deleteTemplate}
-            previewValues={previewValues}
-            signatureTemplate={settings.email_signature ?? "Warm regards,\n{{agent}}\n{{broker}}"}
+            preview={previewEmail}
           />
         ) : (
           <SequencesManager

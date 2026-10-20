@@ -24,15 +24,23 @@ const MERGE_FIELDS = [
   "{{instagram}}", "{{twitter}}", "{{signature}}",
 ];
 const SIG = "{{signature}}";
-
-// Client-side {{merge}} renderer mirroring the backend's (preview only).
-function renderMerge(text: string, values: Record<string, string>): string {
-  return (text || "").replace(/\{\{\s*(\w+)\s*\}\}/g, (_, k) => values[k] ?? "");
-}
 const SUBJECT_PH = "e.g. {{first_name}}, your mortgage pre-approval next steps";
 const BODY_PH =
   "Hi {{first_name}},\n\nThanks for reaching out to {{broker}}. I'm {{agent}} and I'll help "
   + "with your mortgage — when's a good time for a quick call?\n\n{{signature}}";
+
+// A polished starter a new template begins from.
+const STARTER_SUBJECT = "Welcome to {{broker}}, {{first_name}} 👋";
+const STARTER_BODY =
+  "Hi {{first_name}},\n\n"
+  + "Thanks for reaching out to {{broker}} — I'm {{agent}}, and I'll personally guide you "
+  + "through your mortgage, from first questions to funding day.\n\n"
+  + "Here's what happens next:\n"
+  + "• A quick 15-minute call to understand your goals\n"
+  + "• A clear picture of what you can afford and today's best rates\n"
+  + "• A simple checklist of documents — no surprises\n\n"
+  + "Just reply to this email or book a time that suits you, and we'll get started.\n\n"
+  + "{{signature}}";
 
 type Draft = { name: string; subject: string; body: string };
 const EMPTY: Draft = { name: "", subject: "", body: "" };
@@ -41,53 +49,63 @@ export default function TemplatesManager({
   templates,
   save,
   remove,
-  previewValues,
-  signatureTemplate,
+  preview,
 }: {
   templates: EmailTemplate[];
   save: (id: string | null, data: Draft) => Promise<boolean>;
   remove: (id: string) => Promise<boolean>;
-  previewValues: Record<string, string>;
-  signatureTemplate: string;
+  preview: (data: { subject: string; body: string }) => Promise<{ subject: string; html: string } | null>;
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [editing, setEditing] = useState<string | "new" | null>(null);
   const [draft, setDraft] = useState<Draft>(EMPTY);
   const [withSignature, setWithSignature] = useState(true);
-  const [preview, setPreview] = useState(false);
+  const [showPreview, setShowPreview] = useState(false);
+  const [previewing, startPreview] = useTransition();
+  const [rendered, setRendered] = useState<{ subject: string; html: string } | null>(null);
+
+  function bodyWithSignature(): string {
+    const b = draft.body.trim().replace(/\n*\{\{\s*signature\s*\}\}\s*$/, "").trimEnd();
+    return withSignature ? `${b}\n\n${SIG}` : b;
+  }
 
   function openNew() {
-    setDraft(EMPTY);
+    setDraft({ name: "", subject: STARTER_SUBJECT, body: STARTER_BODY });
     setWithSignature(true); // new templates attach the signature by default
-    setPreview(false);
+    setShowPreview(false);
+    setRendered(null);
     setEditing("new");
   }
   function openEdit(t: EmailTemplate) {
     setDraft({ name: t.name, subject: t.subject, body: t.body });
     setWithSignature(t.body.includes(SIG));
-    setPreview(false);
+    setShowPreview(false);
+    setRendered(null);
     setEditing(t.id);
   }
 
-  // Resolve {{signature}} then all other fields for the preview.
-  const previewCtx = { ...previewValues, signature: renderMerge(signatureTemplate, previewValues) };
-  const bodyForPreview = (() => {
-    let b = draft.body.trim().replace(/\n*\{\{\s*signature\s*\}\}\s*$/, "").trimEnd();
-    if (withSignature) b = `${b}\n\n${SIG}`;
-    return renderMerge(b, previewCtx);
-  })();
-  const subjectForPreview = renderMerge(draft.subject, previewCtx);
+  function togglePreview() {
+    if (showPreview) {
+      setShowPreview(false);
+      return;
+    }
+    startPreview(async () => {
+      const r = await preview({ subject: draft.subject, body: bodyWithSignature() });
+      setRendered(r);
+      setShowPreview(true);
+    });
+  }
   function onSave() {
     if (!draft.name.trim() || !draft.subject.trim() || !draft.body.trim()) {
       toast.error("Name, subject and body are required.");
       return;
     }
-    // Normalize: strip any trailing {{signature}}, then re-add if the box is checked.
-    let body = draft.body.trim().replace(/\n*\{\{\s*signature\s*\}\}\s*$/, "").trimEnd();
-    if (withSignature) body = `${body}\n\n${SIG}`;
     start(async () => {
-      const ok = await save(editing === "new" ? null : editing, { ...draft, body });
+      const ok = await save(editing === "new" ? null : editing, {
+        ...draft,
+        body: bodyWithSignature(),
+      });
       if (ok) {
         toast.success("Template saved");
         setEditing(null);
@@ -121,24 +139,28 @@ export default function TemplatesManager({
           <DialogHeader>
             <div className="flex items-center justify-between gap-2 pr-6">
               <DialogTitle>{editing === "new" ? "New template" : "Edit template"}</DialogTitle>
-              <Button type="button" variant="outline" size="sm" onClick={() => setPreview((p) => !p)}>
-                <Eye className="h-4 w-4" /> {preview ? "Edit" : "Preview"}
+              <Button type="button" variant="outline" size="sm" onClick={togglePreview} disabled={previewing}>
+                <Eye className="h-4 w-4" /> {showPreview ? "Edit" : previewing ? "Rendering…" : "Preview"}
               </Button>
             </div>
           </DialogHeader>
-          {preview ? (
+          {showPreview ? (
             <div className="flex flex-col gap-2">
               <p className="text-muted-foreground text-xs">
-                Preview with sample data — merge fields and your signature resolved.
+                Live preview with sample data — exactly how the email will look (merge fields,
+                signature, logo and social icons resolved).
               </p>
-              <div className="rounded-lg border">
-                <div className="border-b px-3 py-2 text-sm">
+              <div className="overflow-hidden rounded-lg border">
+                <div className="bg-muted/40 border-b px-3 py-2 text-sm">
                   <span className="text-muted-foreground">Subject: </span>
-                  <span className="font-medium">{subjectForPreview || "—"}</span>
+                  <span className="font-medium">{rendered?.subject || "—"}</span>
                 </div>
-                <div className="px-3 py-3 text-sm whitespace-pre-wrap">
-                  {bodyForPreview || "—"}
-                </div>
+                <iframe
+                  title="Email preview"
+                  className="h-96 w-full bg-white"
+                  sandbox=""
+                  srcDoc={rendered?.html ?? ""}
+                />
               </div>
             </div>
           ) : (

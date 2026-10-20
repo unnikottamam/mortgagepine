@@ -13,6 +13,7 @@ from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user, is_admin, require_admin, require_org
+from app.core.config import settings
 from app.db.base import get_db
 from app.models import (
     Activity,
@@ -73,6 +74,7 @@ from app.schemas import (
     DealUpdate,
     DocumentConfirm,
     DocumentOut,
+    EmailPreviewIn,
     EmailSend,
     EnrollmentOut,
     EnrollRequest,
@@ -111,7 +113,16 @@ from app.schemas import (
     WebhookInfo,
     normalize_phone_ca,
 )
-from app.services import audit, checklist, ics, routing, scheduling, storage, templating
+from app.services import (
+    audit,
+    checklist,
+    email_render,
+    ics,
+    routing,
+    scheduling,
+    storage,
+    templating,
+)
 from app.services import email as email_service
 from app.services import sequences as sequences_service
 from app.services.income import annual_income_from_documents
@@ -1322,6 +1333,41 @@ def update_contact(
     return contact
 
 
+def _org_logo_url(org_id: str, org) -> str | None:
+    """Absolute URL to the org's logo (for emails), or None if no logo set."""
+    if org is not None and getattr(org, "has_logo", False):
+        return f"{settings.web_base_url}/api/org-logo/{org_id}"
+    return None
+
+
+@router.post("/orgs/{org_id}/email/preview")
+def preview_email(
+    org_id: str,
+    payload: EmailPreviewIn,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> dict:
+    """Render a template with sample data into the final HTML email (for the
+    in-app preview — same layout + merge fields + signature as a real send)."""
+    require_org(user, org_id)
+    org = db.get(Organization, org_id)
+    ctx = templating.signature_context(
+        {
+            **templating.org_context(org),
+            "first_name": "Jordan",
+            "last_name": "Rivera",
+            "full_name": "Jordan Rivera",
+            "email": "jordan@example.com",
+            "agent": user.name or user.email,
+        },
+        org.email_signature if org else None,
+    )
+    subject = templating.render(payload.subject, ctx)
+    body = templating.render(payload.body, ctx)
+    html = email_render.render_email_html(body, org, _org_logo_url(org_id, org))
+    return {"subject": subject, "html": html}
+
+
 @router.post(
     "/orgs/{org_id}/contacts/{contact_id}/email",
     response_model=ActivityOut,
@@ -1335,7 +1381,6 @@ def send_contact_email(
     user: User = Depends(get_current_user),
 ) -> Activity:
     """Send an email to a contact and log it on their timeline (Phase 2)."""
-    import html as html_lib
 
     require_org(user, org_id)
     contact = db.get(Contact, contact_id)
@@ -1358,9 +1403,7 @@ def send_contact_email(
     )
     subject = templating.render(payload.subject, ctx)
     body = templating.render(payload.body, ctx)
-
-    paragraphs = [p for p in body.split("\n\n") if p.strip()]
-    html_body = "".join(f"<p>{html_lib.escape(p).replace(chr(10), '<br>')}</p>" for p in paragraphs)
+    html_body = email_render.render_email_html(body, org, _org_logo_url(org_id, org))
     if not email_service.send_email(contact.email, subject, html_body):
         raise HTTPException(status_code=502, detail="email send failed")
 

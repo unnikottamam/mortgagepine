@@ -19,8 +19,8 @@ const TABS = [
   { key: "website", label: "Public website" },
   { key: "calendar", label: "Calendar & booking" },
   { key: "commission", label: "Commission" },
-  { key: "signature", label: "Email signature" },
   { key: "social", label: "Social & links" },
+  { key: "signature", label: "Email signature" },
   { key: "webhook", label: "Lead capture" },
 ] as const;
 

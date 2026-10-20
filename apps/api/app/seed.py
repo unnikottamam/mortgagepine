@@ -195,17 +195,27 @@ def main() -> None:
 
         # --- Email templates + a stage-triggered sequence ---
         db.add_all([
-            EmailTemplate(id="tpl-welcome", organization_id="dev-org", name="Welcome / intro",
-                          subject="Welcome from {{broker}}",
-                          body="Hi {{first_name}},\n\nThanks for reaching out to {{broker}}. "
-                               "I'm {{agent}} and I'll help with your mortgage. When's a good "
-                               "time for a quick call?\n\n{{agent}}"),
+            EmailTemplate(
+                id="tpl-welcome", organization_id="dev-org", name="Welcome / intro",
+                subject="Welcome to {{broker}}, {{first_name}} 👋",
+                body=(
+                    "Hi {{first_name}},\n\n"
+                    "Thanks for reaching out to {{broker}} — I'm {{agent}}, and I'll personally "
+                    "guide you through your mortgage, from first questions to funding day.\n\n"
+                    "Here's what happens next:\n"
+                    "• A quick 15-minute call to understand your goals\n"
+                    "• A clear picture of what you can afford and today's best rates\n"
+                    "• A simple checklist of documents — no surprises\n\n"
+                    "Just reply to this email or book a time that suits you, and we'll get "
+                    "started.\n\n{{signature}}"
+                ),
+            ),
             EmailTemplate(id="tpl-docs", organization_id="dev-org",
                           name="Missing documents reminder",
-                          subject="A few documents to move forward",
+                          subject="A few documents to move forward, {{first_name}}",
                           body="Hi {{first_name}},\n\nTo keep your application moving, could you "
                                "send your two most recent pay stubs and last year's T4?\n\n"
-                               "Thanks,\n{{agent}}"),
+                               "You can simply reply with them attached.\n\n{{signature}}"),
         ])
         db.flush()
         seq = Sequence(id="seq-application", organization_id="dev-org",

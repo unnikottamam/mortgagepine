@@ -560,6 +560,9 @@ export const api = {
   deleteTemplate: (orgId: string, id: string) =>
     apiDelete(`/v1/orgs/${orgId}/templates/${id}`),
 
+  previewEmail: (orgId: string, data: { subject: string; body: string }) =>
+    apiPostAuth<{ subject: string; html: string }>(`/v1/orgs/${orgId}/email/preview`, data),
+
   getSequences: (orgId: string) =>
     apiGet<SequenceSummary[]>(`/v1/orgs/${orgId}/sequences`, [], { auth: true }),
 

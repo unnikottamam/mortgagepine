@@ -777,6 +777,13 @@ class RsvpOut(BaseModel):
     status: str
 
 
+class EmailPreviewIn(BaseModel):
+    """Lenient input for the live template preview (fields may be mid-edit)."""
+
+    subject: str = ""
+    body: str = ""
+
+
 class EmailSend(BaseModel):
     subject: str
     body: str

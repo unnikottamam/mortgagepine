@@ -6,7 +6,6 @@ A step sends a templated email to the contact and logs it on the timeline;
 
 from __future__ import annotations
 
-import html as html_lib
 from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import select
@@ -25,7 +24,7 @@ from app.models import (
     User,
 )
 from app.services import email as email_service
-from app.services import templating
+from app.services import email_render, templating
 
 
 def enroll(db: Session, sequence: Sequence, contact_id: str) -> SequenceEnrollment | None:
@@ -76,10 +75,7 @@ def _send_step(db: Session, enrollment: SequenceEnrollment, step: SequenceStep) 
     )
     subject = templating.render(tpl.subject, ctx)
     body = templating.render(tpl.body, ctx)
-    paragraphs = [p for p in body.split("\n\n") if p.strip()]
-    html_body = "".join(
-        f"<p>{html_lib.escape(p).replace(chr(10), '<br>')}</p>" for p in paragraphs
-    )
+    html_body = email_render.render_email_html(body, org)
     if email_service.send_email(contact.email, subject, html_body):
         db.add(
             Activity(
