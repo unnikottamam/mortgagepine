@@ -120,9 +120,11 @@ export type Lead = {
   contact_id: string | null;
   assignee_id: string | null;
   assignee_name: string | null;
-  co_name: string | null;
+  co_names: string[];
   created_at: string;
 };
+
+export type CoApplicantInput = { name: string; email?: string; phone?: string };
 
 export type OrgUser = {
   id: string;
@@ -460,6 +462,7 @@ export const api = {
       phone?: string;
       message?: string;
       source?: string;
+      co_applicants?: CoApplicantInput[];
       co_name?: string;
       co_email?: string;
       co_phone?: string;

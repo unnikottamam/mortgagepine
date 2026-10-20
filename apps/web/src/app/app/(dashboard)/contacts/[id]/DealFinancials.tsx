@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Pencil, TrendingUp } from "lucide-react";
+import { Pencil, TrendingUp, Users } from "lucide-react";
 import type { Deal, DealDetailsUpdate } from "@/lib/api";
 import { dealStageLabel } from "@/lib/labels";
 import { Badge } from "@/components/ui/badge";
@@ -96,6 +96,12 @@ export default function DealFinancials({
             {deal.product && <span className="text-muted-foreground">{deal.product}</span>}
             {deal.lender && <span className="text-muted-foreground">· {deal.lender}</span>}
           </div>
+          {deal.applicant_names.length > 1 && (
+            <div className="text-muted-foreground flex items-center gap-1 text-xs">
+              <Users className="h-3 w-3 shrink-0" />
+              {deal.applicant_names.join(" & ")}
+            </div>
+          )}
           <div className="text-muted-foreground flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs">
             {deal.loan_amount != null && (
               <span className="text-foreground font-medium">{money.format(deal.loan_amount)}</span>

@@ -359,6 +359,13 @@ privacy/mortgage compliance advisor **before** building the credit/lender path.
 - ✅ **Tasks & reminders**: `/app/tasks` — create (title + due date + optional
   linked contact), complete via checkbox, delete, filter Open/Done/All, with
   overdue/today reminder styling; backend list/create/update/delete endpoints.
+- ✅ **Multiple people per mortgage & per lead (grouping)**: deals carry any
+  number of `DealApplicant`s (primary + co-borrowers/guarantors); leads carry
+  any number of `LeadApplicant`s (public form adds/removes co-applicants, each
+  with the primary's mandatory fields). Converting a multi-applicant lead
+  creates every contact and ONE grouped deal. A contact's page shows every
+  mortgage they're on — as primary OR co-applicant — so the same person can
+  hold multiple mortgage records, each showing its applicant group.
 - ⏭ Landing page template editor (per-broker content via Sanity).
 - ✅ **Richer dashboard** (`/app`): the four count tiles plus a pipeline &
   commission snapshot (open pipeline value + expected commission, funded

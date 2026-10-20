@@ -132,13 +132,44 @@ class ReportsOut(BaseModel):
     funded_by_month: list[ReportMonthRow]
 
 
+class LeadApplicantIn(BaseModel):
+    """An additional applicant on a lead. Mandatory fields mirror the primary:
+    a name is required; email/phone are normalized leniently if given."""
+
+    name: str
+    email: str | None = None
+    phone: str | None = None
+
+    @field_validator("name")
+    @classmethod
+    def _name(cls, v: str) -> str:
+        v = (v or "").strip()
+        if not v:
+            raise ValueError("each applicant needs a name")
+        return v
+
+    @field_validator("email")
+    @classmethod
+    def _email(cls, v: str | None) -> str | None:
+        if v is None or not v.strip():
+            return None
+        return v.strip().lower()
+
+    @field_validator("phone")
+    @classmethod
+    def _phone(cls, v: str | None) -> str | None:
+        return normalize_phone_lenient(v)
+
+
 class LeadCreate(BaseModel):
     name: str
     email: str | None = None
     phone: str | None = None
     message: str | None = None
     source: str | None = "website"
-    # Optional co-applicant ("applying with someone").
+    # Optional co-applicants ("applying with someone"). The list is preferred;
+    # the single co_* fields are kept for older/public form payloads.
+    co_applicants: list[LeadApplicantIn] = []
     co_name: str | None = None
     co_email: str | None = None
     co_phone: str | None = None
@@ -161,6 +192,13 @@ class LeadCreate(BaseModel):
     def _co_name(cls, v: str | None) -> str | None:
         return (v or "").strip() or None
 
+    def all_co_applicants(self) -> list[LeadApplicantIn]:
+        """Co-applicants from the list plus the legacy single co_* fields."""
+        out = list(self.co_applicants)
+        if self.co_name:
+            out.append(LeadApplicantIn(name=self.co_name, email=self.co_email, phone=self.co_phone))
+        return out
+
 
 class LeadOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
@@ -179,7 +217,7 @@ class LeadRow(BaseModel):
     contact_id: str | None = None
     assignee_id: str | None = None
     assignee_name: str | None = None
-    co_name: str | None = None  # co-applicant captured on the form, if any
+    co_names: list[str] = []  # additional applicants captured on the form, if any
     created_at: datetime
 
 

@@ -2,7 +2,7 @@
 
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
-import { CheckCircle2 } from "lucide-react";
+import { CheckCircle2, Plus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -11,16 +11,16 @@ import { PhoneInput } from "@/components/phone-input";
 import { FieldError } from "@/components/field-error";
 import { isValidEmail, isValidPhoneCA } from "@/lib/format";
 
+type CoApplicant = { name: string; email: string; phone: string };
 type Lead = {
   name: string;
   email?: string;
   phone?: string;
   message?: string;
-  co_name?: string;
-  co_email?: string;
-  co_phone?: string;
+  co_applicants?: { name: string; email?: string; phone?: string }[];
 };
 type Errors = { name?: string; email?: string; phone?: string };
+type CoError = { name?: string; email?: string; phone?: string };
 
 export default function ContactRequestForm({
   submit,
@@ -30,9 +30,9 @@ export default function ContactRequestForm({
   ctaLabel?: string;
 }) {
   const [form, setForm] = useState({ name: "", email: "", phone: "", message: "" });
-  const [withCo, setWithCo] = useState(false);
-  const [co, setCo] = useState({ name: "", email: "", phone: "" });
+  const [cos, setCos] = useState<CoApplicant[]>([]);
   const [errors, setErrors] = useState<Errors>({});
+  const [coErrors, setCoErrors] = useState<Record<number, CoError>>({});
   const [sent, setSent] = useState(false);
   const [pending, start] = useTransition();
 
@@ -41,7 +41,25 @@ export default function ContactRequestForm({
     setErrors((e) => ({ ...e, [k]: undefined }));
   }
 
-  function validate(): Errors {
+  function setCo(i: number, k: keyof CoApplicant, v: string) {
+    setCos((list) => list.map((c, idx) => (idx === i ? { ...c, [k]: v } : c)));
+    setCoErrors((e) => ({ ...e, [i]: { ...e[i], [k]: undefined } }));
+  }
+
+  function addCo() {
+    setCos((list) => [...list, { name: "", email: "", phone: "" }]);
+  }
+
+  function removeCo(i: number) {
+    setCos((list) => list.filter((_, idx) => idx !== i));
+    setCoErrors((e) => {
+      const next = { ...e };
+      delete next[i];
+      return next;
+    });
+  }
+
+  function onSubmit() {
     const e: Errors = {};
     if (!form.name.trim()) e.name = "Please enter your name.";
     if (!form.email.trim() && !form.phone.trim())
@@ -50,23 +68,35 @@ export default function ContactRequestForm({
       e.email = "Enter a valid email address.";
     if (form.phone.trim() && !isValidPhoneCA(form.phone))
       e.phone = "Enter a valid 10-digit phone number.";
-    return e;
-  }
 
-  function onSubmit() {
-    const e = validate();
+    // Co-applicants mirror the primary's mandatory fields: a name is required,
+    // email/phone are validated when provided.
+    const ce: Record<number, CoError> = {};
+    cos.forEach((c, i) => {
+      const err: CoError = {};
+      if (!c.name.trim()) err.name = "Enter their name, or remove this co-applicant.";
+      if (c.email.trim() && !isValidEmail(c.email)) err.email = "Enter a valid email address.";
+      if (c.phone.trim() && !isValidPhoneCA(c.phone)) err.phone = "Enter a valid phone number.";
+      if (Object.keys(err).length) ce[i] = err;
+    });
+
     setErrors(e);
-    if (Object.keys(e).length > 0) return;
-    const coName = withCo ? co.name.trim() : "";
+    setCoErrors(ce);
+    if (Object.keys(e).length > 0 || Object.keys(ce).length > 0) return;
+
     start(async () => {
       const ok = await submit({
         name: form.name.trim(),
         email: form.email.trim() || undefined,
         phone: form.phone.trim() || undefined,
         message: form.message.trim() || undefined,
-        co_name: coName || undefined,
-        co_email: coName ? co.email.trim() || undefined : undefined,
-        co_phone: coName ? co.phone.trim() || undefined : undefined,
+        co_applicants: cos
+          .filter((c) => c.name.trim())
+          .map((c) => ({
+            name: c.name.trim(),
+            email: c.email.trim() || undefined,
+            phone: c.phone.trim() || undefined,
+          })),
       });
       if (ok) setSent(true);
       else toast.error("Could not send. Please try again.");
@@ -134,31 +164,60 @@ export default function ContactRequestForm({
         />
       </div>
 
-      <label className="flex items-center gap-2 text-sm">
-        <input
-          type="checkbox"
-          className="accent-primary h-4 w-4"
-          checked={withCo}
-          onChange={(e) => setWithCo(e.target.checked)}
-        />
-        I&apos;m applying with someone (co-applicant)
-      </label>
-      {withCo && (
-        <div className="border-border flex flex-col gap-2 rounded-lg border p-3">
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="co-name">Co-applicant name</Label>
-            <Input id="co-name" placeholder="Their full name" value={co.name} onChange={(e) => setCo({ ...co, name: e.target.value })} />
+      {cos.map((c, i) => (
+        <div key={i} className="border-border flex flex-col gap-2 rounded-lg border p-3">
+          <div className="flex items-center justify-between">
+            <span className="text-sm font-medium">Co-applicant {i + 1}</span>
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon-sm"
+              aria-label={`Remove co-applicant ${i + 1}`}
+              onClick={() => removeCo(i)}
+            >
+              <X className="h-4 w-4" />
+            </Button>
           </div>
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor="co-email">Co-applicant email</Label>
-            <Input id="co-email" type="email" placeholder="their@email.com" value={co.email} onChange={(e) => setCo({ ...co, email: e.target.value })} />
+            <Label htmlFor={`co-name-${i}`}>Full name</Label>
+            <Input
+              id={`co-name-${i}`}
+              placeholder="Their full name"
+              value={c.name}
+              onChange={(e) => setCo(i, "name", e.target.value)}
+              aria-invalid={!!coErrors[i]?.name}
+            />
+            <FieldError message={coErrors[i]?.name} />
           </div>
           <div className="flex flex-col gap-1.5">
-            <Label htmlFor="co-phone">Co-applicant phone</Label>
-            <PhoneInput id="co-phone" value={co.phone} onChange={(v) => setCo({ ...co, phone: v })} />
+            <Label htmlFor={`co-email-${i}`}>Email</Label>
+            <Input
+              id={`co-email-${i}`}
+              type="email"
+              placeholder="their@email.com"
+              value={c.email}
+              onChange={(e) => setCo(i, "email", e.target.value)}
+              aria-invalid={!!coErrors[i]?.email}
+            />
+            <FieldError message={coErrors[i]?.email} />
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor={`co-phone-${i}`}>Phone</Label>
+            <PhoneInput
+              id={`co-phone-${i}`}
+              value={c.phone}
+              onChange={(v) => setCo(i, "phone", v)}
+              aria-invalid={!!coErrors[i]?.phone}
+            />
+            <FieldError message={coErrors[i]?.phone} />
           </div>
         </div>
-      )}
+      ))}
+
+      <Button type="button" variant="outline" size="sm" className="w-fit" onClick={addCo}>
+        <Plus className="h-4 w-4" />
+        {cos.length === 0 ? "I'm applying with someone" : "Add another co-applicant"}
+      </Button>
 
       <Button type="button" size="lg" onClick={onSubmit} disabled={pending}>
         {ctaLabel || "Request a call back"}

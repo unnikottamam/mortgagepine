@@ -144,6 +144,27 @@ class Lead(Base):
     assignee_id: Mapped[str | None] = mapped_column(ForeignKey("users.id"), nullable=True)
 
 
+class LeadApplicant(Base):
+    """An additional person on a lead ("applying with someone") — co-applicants
+    captured before conversion. The primary applicant is the Lead's own fields;
+    these become CO_BORROWER contacts + DealApplicants when the lead converts.
+    """
+
+    __tablename__ = "lead_applicants"
+
+    id: Mapped[str] = mapped_column(String, primary_key=True, default=_id)
+    name: Mapped[str] = mapped_column(String)
+    email: Mapped[str | None] = mapped_column(String, nullable=True)
+    phone: Mapped[str | None] = mapped_column(String, nullable=True)
+    order: Mapped[int] = mapped_column(default=1)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+    organization_id: Mapped[str] = mapped_column(
+        ForeignKey("organizations.id", ondelete="CASCADE"), index=True
+    )
+    lead_id: Mapped[str] = mapped_column(ForeignKey("leads.id", ondelete="CASCADE"), index=True)
+
+
 class Contact(Base):
     __tablename__ = "contacts"
 

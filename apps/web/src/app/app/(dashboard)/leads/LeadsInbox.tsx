@@ -104,9 +104,13 @@ export default function LeadsInbox({
                 <TableCell>
                   <div className="flex items-center gap-1.5 font-medium">
                     {lead.name ?? "—"}
-                    {lead.co_name && (
-                      <Badge variant="secondary" className="text-[10px]" title={`Co-applicant: ${lead.co_name}`}>
-                        +1 co-applicant
+                    {lead.co_names.length > 0 && (
+                      <Badge
+                        variant="secondary"
+                        className="text-[10px]"
+                        title={`Co-applicant(s): ${lead.co_names.join(", ")}`}
+                      >
+                        +{lead.co_names.length} co-applicant{lead.co_names.length === 1 ? "" : "s"}
                       </Badge>
                     )}
                   </div>

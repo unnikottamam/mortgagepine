@@ -29,6 +29,7 @@ from app.models import (
     DocumentType,
     EmailTemplate,
     Lead,
+    LeadApplicant,
     LeadStatus,
     Meeting,
     MeetingAttendee,
@@ -392,12 +393,17 @@ def create_lead(org_id: str, payload: LeadCreate, db: Session = Depends(get_db))
         phone=payload.phone,
         message=payload.message,
         source=payload.source,
-        co_name=payload.co_name,
-        co_email=payload.co_email,
-        co_phone=payload.co_phone,
         assignee_id=routing.pick_assignee(db, org_id),  # auto-route to an agent
     )
     db.add(lead)
+    db.flush()
+    for i, co in enumerate(payload.all_co_applicants(), start=1):
+        db.add(
+            LeadApplicant(
+                organization_id=org_id, lead_id=lead.id, name=co.name,
+                email=co.email, phone=co.phone, order=i,
+            )
+        )
     db.commit()
     db.refresh(lead)
     try:
@@ -405,6 +411,18 @@ def create_lead(org_id: str, payload: LeadCreate, db: Session = Depends(get_db))
     except Exception:  # noqa: BLE001, S110 - never fail lead capture on a broker hiccup
         pass
     return lead
+
+
+def _lead_co_names(db: Session, lead: Lead) -> list[str]:
+    """Additional applicant names: the LeadApplicant rows, else legacy co_name."""
+    rows = db.execute(
+        select(LeadApplicant.name)
+        .where(LeadApplicant.lead_id == lead.id)
+        .order_by(LeadApplicant.order, LeadApplicant.created_at)
+    ).scalars().all()
+    if rows:
+        return list(rows)
+    return [lead.co_name] if lead.co_name else []
 
 
 def _lead_row(db: Session, lead: Lead) -> LeadRow:
@@ -420,7 +438,7 @@ def _lead_row(db: Session, lead: Lead) -> LeadRow:
         contact_id=lead.contact_id,
         assignee_id=lead.assignee_id,
         assignee_name=(assignee.name or assignee.email) if assignee else None,
-        co_name=lead.co_name,
+        co_names=_lead_co_names(db, lead),
         created_at=lead.created_at,
     )
 
@@ -552,30 +570,48 @@ def convert_lead(
         summary=f"Lead “{lead.name or lead.email or lead.id}” converted to a contact",
     )
 
-    # A co-applicant on the lead → start the application with both borrowers.
+    # Co-applicants on the lead → start ONE application grouping all borrowers.
+    # Source of truth is the LeadApplicant rows; fall back to the legacy co_* fields.
+    co_rows = db.execute(
+        select(LeadApplicant)
+        .where(LeadApplicant.lead_id == lead.id)
+        .order_by(LeadApplicant.order, LeadApplicant.created_at)
+    ).scalars().all()
+    co_people = [(c.name, c.email, c.phone) for c in co_rows]
+    if not co_people and lead.co_name:
+        co_people = [(lead.co_name, lead.co_email, lead.co_phone)]
+
     deal_id: str | None = None
-    if lead.co_name:
-        co_first, _, co_last = lead.co_name.partition(" ")
-        co_contact = Contact(
-            first_name=co_first or lead.co_name,
-            last_name=co_last or None,
-            email=lead.co_email,
-            phone=lead.co_phone,
-            organization_id=org_id,
-            owner_id=lead.assignee_id or user.id,
-        )
-        db.add(co_contact)
-        db.flush()
+    if co_people:
         deal = Deal(organization_id=org_id, contact_id=contact.id, stage=DealStage.INQUIRY)
         db.add(deal)
         db.flush()
-        db.add(DealApplicant(organization_id=org_id, deal_id=deal.id, contact_id=contact.id, role=ApplicantRole.PRIMARY, order=0))
-        db.add(DealApplicant(organization_id=org_id, deal_id=deal.id, contact_id=co_contact.id, role=ApplicantRole.CO_BORROWER, order=1))
+        db.add(DealApplicant(
+            organization_id=org_id, deal_id=deal.id, contact_id=contact.id,
+            role=ApplicantRole.PRIMARY, order=0,
+        ))
+        for i, (co_name, co_email, co_phone) in enumerate(co_people, start=1):
+            co_first, _, co_last = co_name.partition(" ")
+            co_contact = Contact(
+                first_name=co_first or co_name,
+                last_name=co_last or None,
+                email=co_email,
+                phone=co_phone,
+                organization_id=org_id,
+                owner_id=lead.assignee_id or user.id,
+            )
+            db.add(co_contact)
+            db.flush()
+            db.add(DealApplicant(
+                organization_id=org_id, deal_id=deal.id, contact_id=co_contact.id,
+                role=ApplicantRole.CO_BORROWER, order=i,
+            ))
         deal_id = deal.id
+        names = ", ".join(p[0] for p in co_people)
         audit.record(
             db, org_id=org_id, actor=user, request=request,
             action="deal.created", entity_type="deal", entity_id=deal.id,
-            summary=f"Application started from lead with co-applicant {lead.co_name}",
+            summary=f"Application started from lead with co-applicant(s): {names}",
         )
 
     db.commit()
@@ -1131,10 +1167,42 @@ def get_contact(
     if contact is None or contact.organization_id != org_id:
         raise HTTPException(status_code=404, detail="contact not found")
 
+    # Every deal this person is on — as the primary (Deal.contact_id) OR as any
+    # applicant (co-borrower/guarantor). One person can have multiple mortgages.
+    app_deal_ids = db.execute(
+        select(DealApplicant.deal_id).where(
+            DealApplicant.organization_id == org_id,
+            DealApplicant.contact_id == contact_id,
+        )
+    ).scalars().all()
     deals = db.execute(
-        select(Deal).where(Deal.contact_id == contact_id).order_by(Deal.created_at)
+        select(Deal)
+        .where(
+            Deal.organization_id == org_id,
+            or_(Deal.contact_id == contact_id, Deal.id.in_(app_deal_ids)),
+        )
+        .order_by(Deal.created_at)
     ).scalars().all()
     org_rate = _org_commission_rate(db, org_id)
+
+    # Applicant names (group) + the primary contact for each of those deals.
+    deal_ids = [d.id for d in deals]
+    names_by_deal: dict[str, list[str]] = {}
+    if deal_ids:
+        for a, c in db.execute(
+            select(DealApplicant, Contact)
+            .join(Contact, DealApplicant.contact_id == Contact.id)
+            .where(DealApplicant.deal_id.in_(deal_ids))
+            .order_by(DealApplicant.order, DealApplicant.created_at)
+        ).all():
+            names_by_deal.setdefault(a.deal_id, []).append(
+                " ".join(filter(None, [c.first_name, c.last_name]))
+            )
+    deals_out = [
+        _deal_out(d, db.get(Contact, d.contact_id) or contact, org_rate, names_by_deal.get(d.id))
+        for d in deals
+    ]
+
     activities = db.execute(
         select(Activity)
         .where(Activity.contact_id == contact_id)
@@ -1149,7 +1217,7 @@ def get_contact(
         phone=contact.phone,
         address=contact.address,
         created_at=contact.created_at,
-        deals=[_deal_out(d, contact, org_rate) for d in deals],
+        deals=deals_out,
         activities=[ActivityOut.model_validate(a) for a in activities],
     )
 

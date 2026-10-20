@@ -60,6 +60,7 @@ export default async function TenantSite({ params }: PageProps<"/sites/[domain]"
     email?: string;
     phone?: string;
     message?: string;
+    co_applicants?: { name: string; email?: string; phone?: string }[];
     co_name?: string;
     co_email?: string;
     co_phone?: string;
