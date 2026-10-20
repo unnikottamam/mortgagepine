@@ -27,13 +27,31 @@ export default async function SettingsPage() {
     return res !== null;
   }
 
-  async function saveSite(data: SiteContent): Promise<boolean> {
+  async function saveSite(data: Partial<SiteContent>): Promise<boolean> {
     "use server";
     const u = await getCurrentUser();
     if (!u) return false;
     const res = await api.updateSite(u.organizationId, data);
     revalidatePath("/settings");
     return res !== null;
+  }
+
+  async function uploadLogo(formData: FormData): Promise<boolean> {
+    "use server";
+    const u = await getCurrentUser();
+    if (!u) return false;
+    const ok = await api.uploadSiteLogo(u.organizationId, formData);
+    revalidatePath("/settings");
+    return ok;
+  }
+
+  async function removeLogo(): Promise<boolean> {
+    "use server";
+    const u = await getCurrentUser();
+    if (!u) return false;
+    const ok = await api.deleteSiteLogo(u.organizationId);
+    revalidatePath("/settings");
+    return ok;
   }
 
   const fullUrl = webhook.url ? `${webhook.url}?token=${webhook.token}` : "";
@@ -52,7 +70,13 @@ export default async function SettingsPage() {
           <CardTitle className="text-base">Public website</CardTitle>
         </CardHeader>
         <CardContent>
-          <SiteForm site={site} save={saveSite} />
+          <SiteForm
+            site={site}
+            save={saveSite}
+            orgId={orgId}
+            uploadLogo={uploadLogo}
+            removeLogo={removeLogo}
+          />
         </CardContent>
       </Card>
 

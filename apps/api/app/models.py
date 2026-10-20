@@ -86,9 +86,15 @@ class Organization(Base):
     site_subheadline: Mapped[str | None] = mapped_column(Text, nullable=True)
     site_about: Mapped[str | None] = mapped_column(Text, nullable=True)
     site_cta: Mapped[str | None] = mapped_column(String, nullable=True)  # button label
+    site_logo_key: Mapped[str | None] = mapped_column(String, nullable=True)  # storage key
+    site_logo_content_type: Mapped[str | None] = mapped_column(String, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     users: Mapped[list[User]] = relationship(back_populates="organization")
+
+    @property
+    def has_logo(self) -> bool:
+        return bool(self.site_logo_key)
 
 
 class User(Base):

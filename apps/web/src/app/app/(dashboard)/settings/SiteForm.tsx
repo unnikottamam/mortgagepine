@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import type { SiteContent } from "@/lib/api";
@@ -12,9 +12,15 @@ import { Textarea } from "@/components/ui/textarea";
 export default function SiteForm({
   site,
   save,
+  orgId,
+  uploadLogo,
+  removeLogo,
 }: {
   site: SiteContent;
-  save: (data: SiteContent) => Promise<boolean>;
+  save: (data: Partial<SiteContent>) => Promise<boolean>;
+  orgId: string;
+  uploadLogo: (formData: FormData) => Promise<boolean>;
+  removeLogo: () => Promise<boolean>;
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
@@ -44,11 +50,70 @@ export default function SiteForm({
     });
   }
 
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  function onLogoFile(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 2 * 1024 * 1024) {
+      toast.error("Image too large (max 2 MB).");
+      return;
+    }
+    const fd = new FormData();
+    fd.set("file", file);
+    start(async () => {
+      const ok = await uploadLogo(fd);
+      if (fileRef.current) fileRef.current.value = "";
+      if (ok) {
+        toast.success("Logo updated");
+        router.refresh();
+      } else toast.error("Upload failed — image files up to 2 MB only.");
+    });
+  }
+
+  function removeLogoNow() {
+    start(async () => {
+      const ok = await removeLogo();
+      if (ok) {
+        toast.success("Logo removed");
+        router.refresh();
+      } else toast.error("Could not remove.");
+    });
+  }
+
   return (
     <div className="flex flex-col gap-4">
       <p className="text-muted-foreground text-sm">
         This content shows on your public broker site. Leave a field blank to use the default.
       </p>
+
+      <div className="flex flex-col gap-2">
+        <Label>Logo / photo</Label>
+        <div className="flex flex-wrap items-center gap-3">
+          {site.has_logo && (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              src={`/api/org-logo/${orgId}`}
+              alt="Site logo"
+              className="h-12 w-auto max-w-[160px] rounded border object-contain"
+            />
+          )}
+          <input
+            ref={fileRef}
+            type="file"
+            accept="image/png,image/jpeg,image/webp,image/svg+xml"
+            disabled={pending}
+            onChange={onLogoFile}
+            className="text-muted-foreground file:bg-muted file:text-foreground text-sm file:mr-3 file:rounded-md file:border-0 file:px-3 file:py-1.5 file:text-sm"
+          />
+          {site.has_logo && (
+            <Button type="button" variant="ghost" size="sm" disabled={pending} onClick={removeLogoNow}>
+              Remove
+            </Button>
+          )}
+        </div>
+        <p className="text-muted-foreground text-xs">PNG, JPG, WEBP or SVG, up to 2 MB.</p>
+      </div>
       <div className="flex flex-col gap-1.5">
         <Label htmlFor="site-headline">Headline</Label>
         <Input

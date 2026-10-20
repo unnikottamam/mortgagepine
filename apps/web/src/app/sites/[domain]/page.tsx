@@ -97,9 +97,18 @@ export default async function TenantSite({ params }: PageProps<"/sites/[domain]"
   return (
     <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-8 px-4 py-16">
       <header className="flex flex-col gap-3">
-        <span className="bg-primary/10 text-primary w-fit rounded-full px-3 py-1 text-xs font-semibold">
-          {tenant.name}
-        </span>
+        {tenant.has_logo ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={`/api/org-logo/${tenant.id}`}
+            alt={tenant.name}
+            className="h-14 w-auto max-w-[220px] object-contain"
+          />
+        ) : (
+          <span className="bg-primary/10 text-primary w-fit rounded-full px-3 py-1 text-xs font-semibold">
+            {tenant.name}
+          </span>
+        )}
         <h1 className="text-4xl font-bold tracking-tight">
           {tenant.site_headline || "Your mortgage, handled with care."}
         </h1>

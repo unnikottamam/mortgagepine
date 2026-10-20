@@ -48,6 +48,7 @@ export type SiteContent = {
   site_subheadline: string | null;
   site_about: string | null;
   site_cta: string | null;
+  has_logo: boolean;
 };
 
 export type Tenant = SiteContent & {
@@ -759,12 +760,27 @@ export const api = {
   getSite: (orgId: string) =>
     apiGet<SiteContent>(
       `/v1/orgs/${orgId}/site`,
-      { site_headline: null, site_subheadline: null, site_about: null, site_cta: null },
+      { site_headline: null, site_subheadline: null, site_about: null, site_cta: null, has_logo: false },
       { auth: true },
     ),
 
   updateSite: (orgId: string, data: Partial<SiteContent>) =>
     apiPatch<SiteContent>(`/v1/orgs/${orgId}/site`, data),
+
+  uploadSiteLogo: async (orgId: string, formData: FormData): Promise<boolean> => {
+    try {
+      const res = await fetch(`${API_URL}/v1/orgs/${orgId}/site/logo`, {
+        method: "POST",
+        headers: { ...(await authHeader()) },
+        body: formData,
+      });
+      return res.ok;
+    } catch {
+      return false;
+    }
+  },
+
+  deleteSiteLogo: (orgId: string) => apiDelete(`/v1/orgs/${orgId}/site/logo`),
 
   getOrgSettings: (orgId: string) =>
     apiGet<OrgSettings>(

@@ -2078,6 +2078,72 @@ def update_site_content(
     return org
 
 
+_LOGO_TYPES = {"image/png", "image/jpeg", "image/webp", "image/svg+xml", "image/gif"}
+MAX_LOGO_BYTES = 2 * 1024 * 1024
+
+
+@router.post("/orgs/{org_id}/site/logo", response_model=SiteContent)
+async def upload_site_logo(
+    org_id: str,
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> Organization:
+    """Upload the broker's public site logo/photo (image only)."""
+    require_org(user, org_id)
+    org = db.get(Organization, org_id)
+    if org is None:
+        raise HTTPException(status_code=404, detail="organization not found")
+    if (file.content_type or "") not in _LOGO_TYPES:
+        raise HTTPException(status_code=422, detail="image files only (png, jpg, webp, svg)")
+    data = await file.read()
+    if not data:
+        raise HTTPException(status_code=422, detail="empty file")
+    if len(data) > MAX_LOGO_BYTES:
+        raise HTTPException(status_code=413, detail="image too large (max 2 MB)")
+    if org.site_logo_key:
+        storage.delete_file(org.site_logo_key)
+    org.site_logo_key = storage.save_file(org_id, file.filename or "logo", data)
+    org.site_logo_content_type = file.content_type
+    db.commit()
+    db.refresh(org)
+    return org
+
+
+@router.delete("/orgs/{org_id}/site/logo", status_code=204)
+def delete_site_logo(
+    org_id: str,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> None:
+    require_org(user, org_id)
+    org = db.get(Organization, org_id)
+    if org is None:
+        raise HTTPException(status_code=404, detail="organization not found")
+    if org.site_logo_key:
+        storage.delete_file(org.site_logo_key)
+        org.site_logo_key = None
+        org.site_logo_content_type = None
+        db.commit()
+
+
+@router.get("/orgs/{org_id}/site/logo")
+def get_site_logo(org_id: str, db: Session = Depends(get_db)) -> Response:
+    """PUBLIC: serve the broker's site logo for their landing page."""
+    org = db.get(Organization, org_id)
+    if org is None or not org.site_logo_key:
+        raise HTTPException(status_code=404, detail="no logo")
+    try:
+        data = storage.read_file(org.site_logo_key)
+    except Exception as err:
+        raise HTTPException(status_code=404, detail="no logo") from err
+    return Response(
+        content=data,
+        media_type=org.site_logo_content_type or "image/png",
+        headers={"Cache-Control": "public, max-age=300"},
+    )
+
+
 @router.get("/orgs/{org_id}/booking/slots", response_model=BookingSlots)
 def booking_slots(
     org_id: str,
