@@ -95,6 +95,9 @@ class Organization(AuditMixin, Base):
     site_cta: Mapped[str | None] = mapped_column(String, nullable=True)  # button label
     site_logo_key: Mapped[str | None] = mapped_column(String, nullable=True)  # storage key
     site_logo_content_type: Mapped[str | None] = mapped_column(String, nullable=True)
+    # Default email signature (may contain {{merge_fields}}); appended to emails
+    # via the {{signature}} placeholder. None => a sensible built-in default.
+    email_signature: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     users: Mapped[list[User]] = relationship(
         back_populates="organization", foreign_keys="User.organization_id"

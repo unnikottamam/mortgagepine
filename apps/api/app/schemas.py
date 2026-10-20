@@ -698,6 +698,7 @@ class OrgSettings(BaseModel):
     workdays: str
     reminder_lead_minutes: int
     commission_rate: float  # org default finder's-fee rate, fraction (0.01 = 1%)
+    email_signature: str | None = None
 
 
 class OrgSettingsUpdate(BaseModel):
@@ -708,6 +709,7 @@ class OrgSettingsUpdate(BaseModel):
     workdays: str | None = None
     reminder_lead_minutes: int | None = None
     commission_rate: float | None = None
+    email_signature: str | None = None
 
     @field_validator("work_start_hour", "work_end_hour")
     @classmethod

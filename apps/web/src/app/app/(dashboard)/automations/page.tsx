@@ -1,12 +1,18 @@
+import Link from "next/link";
 import { revalidatePath } from "next/cache";
 import type { SequenceSavePayload } from "@/lib/api";
 import { api } from "@/lib/api";
 import { getCurrentUser } from "@/lib/session";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { cn } from "@/lib/utils";
 import TemplatesManager from "./TemplatesManager";
 import SequencesManager from "./SequencesManager";
 
 export const dynamic = "force-dynamic";
+
+const TABS = [
+  { key: "templates", label: "Templates" },
+  { key: "sequences", label: "Sequences" },
+] as const;
 
 type Draft = {
   id: string | null;
@@ -17,9 +23,11 @@ type Draft = {
   steps: { template_id: string; delay_hours: number }[];
 };
 
-export default async function AutomationsPage() {
+export default async function AutomationsPage({ searchParams }: PageProps<"/app/automations">) {
   const user = await getCurrentUser();
   const orgId = user?.organizationId ?? "";
+  const sp = await searchParams;
+  const tab = sp?.tab === "sequences" ? "sequences" : "templates";
   const [templates, sequences] = await Promise.all([
     api.getTemplates(orgId),
     api.getSequences(orgId),
@@ -96,15 +104,27 @@ export default async function AutomationsPage() {
         </p>
       </div>
 
-      <Tabs defaultValue="templates">
-        <TabsList>
-          <TabsTrigger value="templates">Templates</TabsTrigger>
-          <TabsTrigger value="sequences">Sequences</TabsTrigger>
-        </TabsList>
-        <TabsContent value="templates" className="pt-4">
+      <div className="flex flex-wrap gap-4 border-b text-sm">
+        {TABS.map((t) => (
+          <Link
+            key={t.key}
+            href={`/automations?tab=${t.key}`}
+            className={cn(
+              "-mb-px border-b-2 px-1 pb-2 font-medium transition-colors",
+              t.key === tab
+                ? "border-primary text-foreground"
+                : "border-transparent text-muted-foreground hover:text-foreground",
+            )}
+          >
+            {t.label}
+          </Link>
+        ))}
+      </div>
+
+      <div className="pt-1">
+        {tab === "templates" ? (
           <TemplatesManager templates={templates} save={saveTemplate} remove={deleteTemplate} />
-        </TabsContent>
-        <TabsContent value="sequences" className="pt-4">
+        ) : (
           <SequencesManager
             sequences={sequences}
             templates={templates}
@@ -112,8 +132,8 @@ export default async function AutomationsPage() {
             save={saveSequence}
             remove={deleteSequence}
           />
-        </TabsContent>
-      </Tabs>
+        )}
+      </div>
     </div>
   );
 }

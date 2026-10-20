@@ -5,8 +5,21 @@ import { Dialog as DialogPrimitive } from "@base-ui/react/dialog"
 import { X } from "lucide-react"
 import { cn } from "cn"
 
-function Dialog({ ...props }: DialogPrimitive.Root.Props) {
-  return <DialogPrimitive.Root data-slot="dialog" {...props} />
+// App-wide policy: dialogs close only via the close button (or programmatically),
+// never by clicking the backdrop or pressing Esc.
+const BLOCKED_CLOSE_REASONS = new Set(["outside-press", "escape-key", "close-watcher"])
+
+function Dialog({ onOpenChange, ...props }: DialogPrimitive.Root.Props) {
+  return (
+    <DialogPrimitive.Root
+      data-slot="dialog"
+      onOpenChange={(open, eventDetails) => {
+        if (!open && BLOCKED_CLOSE_REASONS.has(eventDetails?.reason as string)) return
+        onOpenChange?.(open, eventDetails)
+      }}
+      {...props}
+    />
+  )
 }
 
 function DialogTrigger({ ...props }: DialogPrimitive.Trigger.Props) {

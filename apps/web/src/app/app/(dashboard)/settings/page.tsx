@@ -1,19 +1,32 @@
+import Link from "next/link";
 import { revalidatePath } from "next/cache";
 import { api, type AvailabilityBlock, type OrgSettings, type SiteContent } from "@/lib/api";
 import { getCurrentUser } from "@/lib/session";
+import { cn } from "@/lib/utils";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import SettingsForm from "./SettingsForm";
 import SiteForm from "./SiteForm";
 import CommissionForm from "./CommissionForm";
+import SignatureForm from "./SignatureForm";
 import AvailabilityCalendar from "./AvailabilityCalendar";
 import { SecretField } from "@/components/secret-field";
 
 export const dynamic = "force-dynamic";
 
-export default async function SettingsPage() {
+const TABS = [
+  { key: "website", label: "Public website" },
+  { key: "calendar", label: "Calendar & booking" },
+  { key: "commission", label: "Commission" },
+  { key: "signature", label: "Email signature" },
+  { key: "webhook", label: "Lead capture" },
+] as const;
+
+export default async function SettingsPage({ searchParams }: PageProps<"/app/settings">) {
   const user = await getCurrentUser();
   const orgId = user?.organizationId ?? "";
+  const sp = await searchParams;
+  const tab = TABS.some((t) => t.key === sp?.tab) ? (sp!.tab as string) : "website";
   const [settings, webhook, site, blocks] = await Promise.all([
     api.getOrgSettings(orgId),
     api.getWebhookInfo(orgId),
@@ -81,88 +94,106 @@ export default async function SettingsPage() {
 
   const fullUrl = webhook.url ? `${webhook.url}?token=${webhook.token}` : "";
 
+  const active = TABS.find((t) => t.key === tab) ?? TABS[0];
+
   return (
     <div className="flex max-w-7xl flex-col gap-6">
       <div>
         <h1 className="text-2xl font-bold tracking-tight">Settings</h1>
         <p className="text-muted-foreground text-sm">
-          Availability and scheduling preferences for your organization.
+          Your organization&apos;s preferences, grouped by area.
         </p>
+      </div>
+
+      {/* URL-driven sub-tabs (?tab=…). */}
+      <div className="flex flex-wrap gap-4 border-b text-sm">
+        {TABS.map((t) => (
+          <Link
+            key={t.key}
+            href={`/settings?tab=${t.key}`}
+            className={cn(
+              "-mb-px border-b-2 px-1 pb-2 font-medium transition-colors",
+              t.key === active.key
+                ? "border-primary text-foreground"
+                : "border-transparent text-muted-foreground hover:text-foreground",
+            )}
+          >
+            {t.label}
+          </Link>
+        ))}
       </div>
 
       <Card>
         <CardHeader>
-          <CardTitle className="text-base">Public website</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <SiteForm
-            site={site}
-            save={saveSite}
-            orgId={orgId}
-            uploadLogo={uploadLogo}
-            removeLogo={removeLogo}
-          />
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Calendar &amp; booking</CardTitle>
+          <CardTitle className="text-base">{active.label}</CardTitle>
         </CardHeader>
         <CardContent className="flex flex-col gap-6">
-          <SettingsForm settings={settings} save={save} />
-          <div className="flex flex-col gap-3 border-t pt-5">
-            <div>
-              <h3 className="text-sm font-semibold">Availability calendar</h3>
-              <p className="text-muted-foreground text-sm">
-                Booking is offered 6:00am–9:00pm on your working days for the next month. Pick a
-                date to block the whole day or individual timeslots — blocked times are removed
-                from your public booking page.
-              </p>
-            </div>
-            <AvailabilityCalendar
-              workdays={settings.workdays}
-              slotMinutes={settings.slot_minutes}
-              initialBlocks={blocks}
-              addBlock={addBlock}
-              removeBlock={removeBlock}
+          {active.key === "website" && (
+            <SiteForm
+              site={site}
+              save={saveSite}
+              orgId={orgId}
+              uploadLogo={uploadLogo}
+              removeLogo={removeLogo}
             />
-          </div>
+          )}
+
+          {active.key === "calendar" && (
+            <>
+              <SettingsForm settings={settings} save={save} />
+              <div className="flex flex-col gap-3 border-t pt-5">
+                <div>
+                  <h3 className="text-sm font-semibold">Availability calendar</h3>
+                  <p className="text-muted-foreground text-sm">
+                    Booking is offered 6:00am–9:00pm on your working days for the next month. Pick
+                    a date to block the whole day or individual timeslots — blocked times are
+                    removed from your public booking page.
+                  </p>
+                </div>
+                <AvailabilityCalendar
+                  workdays={settings.workdays}
+                  slotMinutes={settings.slot_minutes}
+                  initialBlocks={blocks}
+                  addBlock={addBlock}
+                  removeBlock={removeBlock}
+                />
+              </div>
+            </>
+          )}
+
+          {active.key === "commission" && (
+            <CommissionForm rate={settings.commission_rate} save={save} />
+          )}
+
+          {active.key === "signature" && (
+            <SignatureForm signature={settings.email_signature} save={save} />
+          )}
+
+          {active.key === "webhook" &&
+            (webhook.url ? (
+              <>
+                <p className="text-muted-foreground text-sm">
+                  Send leads from Meta Lead Ads, Google Lead Forms, or any tool (Zapier/Make)
+                  straight into your inbox. Add <code className="text-xs">&amp;platform=meta</code>{" "}
+                  or <code className="text-xs">google</code> for those platforms&apos; native
+                  payloads. Keep the token secret — anyone with it can submit leads.
+                </p>
+                <div className="flex flex-col gap-1.5">
+                  <Label>Endpoint URL (token included)</Label>
+                  <SecretField value={fullUrl} label="Webhook endpoint URL" />
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  <Label>Token</Label>
+                  <SecretField value={webhook.token} label="Webhook token" />
+                </div>
+              </>
+            ) : (
+              <p className="text-muted-foreground text-sm">
+                Lead-capture webhook isn&apos;t available in this environment.
+              </p>
+            ))}
         </CardContent>
       </Card>
-
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Commission</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <CommissionForm rate={settings.commission_rate} save={save} />
-        </CardContent>
-      </Card>
-
-      {webhook.url && (
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base">Lead capture webhook</CardTitle>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-4">
-            <p className="text-muted-foreground text-sm">
-              Send leads from Meta Lead Ads, Google Lead Forms, or any tool (Zapier/Make)
-              straight into your inbox. Add <code className="text-xs">&amp;platform=meta</code>{" "}
-              or <code className="text-xs">google</code> for those platforms&apos; native payloads.
-              Keep the token secret — anyone with it can submit leads.
-            </p>
-            <div className="flex flex-col gap-1.5">
-              <Label>Endpoint URL (token included)</Label>
-              <SecretField value={fullUrl} label="Webhook endpoint URL" />
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <Label>Token</Label>
-              <SecretField value={webhook.token} label="Webhook token" />
-            </div>
-          </CardContent>
-        </Card>
-      )}
     </div>
   );
 }

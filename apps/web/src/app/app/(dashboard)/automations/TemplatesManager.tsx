@@ -13,9 +13,20 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+
+const MERGE_FIELDS = [
+  "{{first_name}}", "{{last_name}}", "{{full_name}}", "{{email}}",
+  "{{broker}}", "{{agent}}", "{{signature}}",
+];
+const SIG = "{{signature}}";
+const SUBJECT_PH = "e.g. {{first_name}}, your mortgage pre-approval next steps";
+const BODY_PH =
+  "Hi {{first_name}},\n\nThanks for reaching out to {{broker}}. I'm {{agent}} and I'll help "
+  + "with your mortgage — when's a good time for a quick call?\n\n{{signature}}";
 
 type Draft = { name: string; subject: string; body: string };
 const EMPTY: Draft = { name: "", subject: "", body: "" };
@@ -33,13 +44,16 @@ export default function TemplatesManager({
   const [pending, start] = useTransition();
   const [editing, setEditing] = useState<string | "new" | null>(null);
   const [draft, setDraft] = useState<Draft>(EMPTY);
+  const [withSignature, setWithSignature] = useState(true);
 
   function openNew() {
     setDraft(EMPTY);
+    setWithSignature(true); // new templates attach the signature by default
     setEditing("new");
   }
   function openEdit(t: EmailTemplate) {
     setDraft({ name: t.name, subject: t.subject, body: t.body });
+    setWithSignature(t.body.includes(SIG));
     setEditing(t.id);
   }
   function onSave() {
@@ -47,8 +61,11 @@ export default function TemplatesManager({
       toast.error("Name, subject and body are required.");
       return;
     }
+    // Normalize: strip any trailing {{signature}}, then re-add if the box is checked.
+    let body = draft.body.trim().replace(/\n*\{\{\s*signature\s*\}\}\s*$/, "").trimEnd();
+    if (withSignature) body = `${body}\n\n${SIG}`;
     start(async () => {
-      const ok = await save(editing === "new" ? null : editing, draft);
+      const ok = await save(editing === "new" ? null : editing, { ...draft, body });
       if (ok) {
         toast.success("Template saved");
         setEditing(null);
@@ -70,10 +87,7 @@ export default function TemplatesManager({
     <div className="flex flex-col gap-4">
       <div className="flex items-center justify-between">
         <p className="text-muted-foreground text-sm">
-          Reusable emails. Merge fields:{" "}
-          <code className="text-xs">
-            {"{{first_name}} {{last_name}} {{full_name}} {{email}} {{broker}} {{agent}}"}
-          </code>
+          Reusable emails sent manually or via sequences.
         </p>
         <Button size="sm" onClick={openNew}>
           <Plus className="h-4 w-4" /> New template
@@ -81,23 +95,34 @@ export default function TemplatesManager({
       </div>
 
       <Dialog open={editing !== null} onOpenChange={(o) => !o && setEditing(null)}>
-        <DialogContent>
+        <DialogContent className="max-w-2xl">
           <DialogHeader>
             <DialogTitle>{editing === "new" ? "New template" : "Edit template"}</DialogTitle>
           </DialogHeader>
           <div className="flex flex-col gap-3">
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="tpl-name">Name</Label>
-              <Input id="tpl-name" value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
+              <Input id="tpl-name" placeholder="e.g. Welcome / intro" value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
             </div>
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="tpl-subject">Subject</Label>
-              <Input id="tpl-subject" value={draft.subject} onChange={(e) => setDraft({ ...draft, subject: e.target.value })} />
+              <Input id="tpl-subject" placeholder={SUBJECT_PH} value={draft.subject} onChange={(e) => setDraft({ ...draft, subject: e.target.value })} />
             </div>
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="tpl-body">Body</Label>
-              <Textarea id="tpl-body" rows={6} value={draft.body} onChange={(e) => setDraft({ ...draft, body: e.target.value })} />
+              <Textarea id="tpl-body" rows={12} className="min-h-56 resize-y" placeholder={BODY_PH} value={draft.body} onChange={(e) => setDraft({ ...draft, body: e.target.value })} />
+              <div className="text-muted-foreground flex flex-wrap items-center gap-1 text-xs">
+                <span>Merge fields:</span>
+                {MERGE_FIELDS.map((f) => (
+                  <code key={f} className="bg-muted rounded px-1 py-0.5">{f}</code>
+                ))}
+              </div>
             </div>
+            <label className="flex items-center gap-2 text-sm">
+              <Checkbox checked={withSignature} onCheckedChange={(c) => setWithSignature(c === true)} />
+              Attach my signature at the bottom
+              <span className="text-muted-foreground text-xs">(edit it in Settings → Email signature)</span>
+            </label>
           </div>
           <DialogFooter>
             <Button size="sm" variant="ghost" onClick={() => setEditing(null)} disabled={pending}>

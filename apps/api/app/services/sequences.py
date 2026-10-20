@@ -63,14 +63,17 @@ def _send_step(db: Session, enrollment: SequenceEnrollment, step: SequenceStep) 
         return
     org = db.get(Organization, enrollment.organization_id)
     owner = db.get(User, contact.owner_id) if contact.owner_id else None
-    ctx = {
-        "first_name": contact.first_name or "",
-        "last_name": contact.last_name or "",
-        "full_name": " ".join(filter(None, [contact.first_name, contact.last_name])),
-        "email": contact.email or "",
-        "broker": org.name if org else "",
-        "agent": (owner.name or owner.email) if owner else (org.name if org else ""),
-    }
+    ctx = templating.signature_context(
+        {
+            "first_name": contact.first_name or "",
+            "last_name": contact.last_name or "",
+            "full_name": " ".join(filter(None, [contact.first_name, contact.last_name])),
+            "email": contact.email or "",
+            "broker": org.name if org else "",
+            "agent": (owner.name or owner.email) if owner else (org.name if org else ""),
+        },
+        org.email_signature if org else None,
+    )
     subject = templating.render(tpl.subject, ctx)
     body = templating.render(tpl.body, ctx)
     paragraphs = [p for p in body.split("\n\n") if p.strip()]

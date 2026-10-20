@@ -65,7 +65,10 @@ def main() -> None:
         db.commit()
 
         # 2) Org + owner (the account we keep). created_by left NULL = system/signup.
-        org = Organization(id="dev-org", name="Acme Mortgage", slug="acme")
+        org = Organization(
+            id="dev-org", name="Acme Mortgage", slug="acme",
+            email_signature="Warm regards,\n{{agent}}\n{{broker}}",
+        )
         db.add(org)
         db.flush()
         owner = User(

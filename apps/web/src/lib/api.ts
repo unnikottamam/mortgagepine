@@ -319,6 +319,7 @@ export type OrgSettings = {
   workdays: string;
   reminder_lead_minutes: number;
   commission_rate: number; // org default finder's-fee rate, fraction (0.01 = 1%)
+  email_signature: string | null;
 };
 
 export type AvailabilityBlock = {
@@ -858,6 +859,7 @@ export const api = {
         workdays: "0,1,2,3,4",
         reminder_lead_minutes: 60,
         commission_rate: 0.01,
+        email_signature: null,
       },
       { auth: true },
     ),
