@@ -118,6 +118,10 @@ class Lead(Base):
     source: Mapped[str | None] = mapped_column(String, nullable=True)
     message: Mapped[str | None] = mapped_column(Text, nullable=True)
     status: Mapped[LeadStatus] = mapped_column(SAEnum(LeadStatus), default=LeadStatus.NEW)
+    # Optional co-applicant captured on the public form ("applying with someone").
+    co_name: Mapped[str | None] = mapped_column(String, nullable=True)
+    co_email: Mapped[str | None] = mapped_column(String, nullable=True)
+    co_phone: Mapped[str | None] = mapped_column(String, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
     organization_id: Mapped[str] = mapped_column(

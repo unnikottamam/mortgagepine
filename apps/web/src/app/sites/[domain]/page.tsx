@@ -20,23 +20,23 @@ export default async function TenantSite({ params }: PageProps<"/sites/[domain]"
     return api.qualify(input);
   }
 
-  async function captureEstimatorLead(lead: {
+  type LeadInput = {
     name: string;
     email?: string;
     phone?: string;
     message?: string;
-  }): Promise<boolean> {
+    co_name?: string;
+    co_email?: string;
+    co_phone?: string;
+  };
+
+  async function captureEstimatorLead(lead: LeadInput): Promise<boolean> {
     "use server";
     const res = await api.createLead(orgId, { ...lead, source: "estimator" });
     return res !== null;
   }
 
-  async function requestCallback(lead: {
-    name: string;
-    email?: string;
-    phone?: string;
-    message?: string;
-  }): Promise<boolean> {
+  async function requestCallback(lead: LeadInput): Promise<boolean> {
     "use server";
     if (!lead.name?.trim()) return false;
     const res = await api.createLead(orgId, { ...lead, source: "website" });

@@ -343,6 +343,9 @@ def create_lead(org_id: str, payload: LeadCreate, db: Session = Depends(get_db))
         phone=payload.phone,
         message=payload.message,
         source=payload.source,
+        co_name=payload.co_name,
+        co_email=payload.co_email,
+        co_phone=payload.co_phone,
         assignee_id=routing.pick_assignee(db, org_id),  # auto-route to an agent
     )
     db.add(lead)
@@ -368,6 +371,7 @@ def _lead_row(db: Session, lead: Lead) -> LeadRow:
         contact_id=lead.contact_id,
         assignee_id=lead.assignee_id,
         assignee_name=(assignee.name or assignee.email) if assignee else None,
+        co_name=lead.co_name,
         created_at=lead.created_at,
     )
 
@@ -498,8 +502,35 @@ def convert_lead(
         action="lead.converted", entity_type="contact", entity_id=contact.id,
         summary=f"Lead “{lead.name or lead.email or lead.id}” converted to a contact",
     )
+
+    # A co-applicant on the lead → start the application with both borrowers.
+    deal_id: str | None = None
+    if lead.co_name:
+        co_first, _, co_last = lead.co_name.partition(" ")
+        co_contact = Contact(
+            first_name=co_first or lead.co_name,
+            last_name=co_last or None,
+            email=lead.co_email,
+            phone=lead.co_phone,
+            organization_id=org_id,
+            owner_id=lead.assignee_id or user.id,
+        )
+        db.add(co_contact)
+        db.flush()
+        deal = Deal(organization_id=org_id, contact_id=contact.id, stage=DealStage.INQUIRY)
+        db.add(deal)
+        db.flush()
+        db.add(DealApplicant(organization_id=org_id, deal_id=deal.id, contact_id=contact.id, role=ApplicantRole.PRIMARY, order=0))
+        db.add(DealApplicant(organization_id=org_id, deal_id=deal.id, contact_id=co_contact.id, role=ApplicantRole.CO_BORROWER, order=1))
+        deal_id = deal.id
+        audit.record(
+            db, org_id=org_id, actor=user, request=request,
+            action="deal.created", entity_type="deal", entity_id=deal.id,
+            summary=f"Application started from lead with co-applicant {lead.co_name}",
+        )
+
     db.commit()
-    return LeadConvertOut(contact_id=contact.id)
+    return LeadConvertOut(contact_id=contact.id, deal_id=deal_id)
 
 
 def _deal_out(deal: Deal, contact: Contact) -> DealOut:

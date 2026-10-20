@@ -93,6 +93,7 @@ export type Lead = {
   contact_id: string | null;
   assignee_id: string | null;
   assignee_name: string | null;
+  co_name: string | null;
   created_at: string;
 };
 
@@ -412,6 +413,9 @@ export const api = {
       phone?: string;
       message?: string;
       source?: string;
+      co_name?: string;
+      co_email?: string;
+      co_phone?: string;
     },
   ) =>
     apiPost<{ id: string }>(`/v1/orgs/${orgId}/leads`, {
@@ -442,7 +446,10 @@ export const api = {
     apiGet<OrgUser[]>(`/v1/orgs/${orgId}/users`, [], { auth: true }),
 
   convertLead: (orgId: string, leadId: string) =>
-    apiPostAuth<{ contact_id: string }>(`/v1/orgs/${orgId}/leads/${leadId}/convert`, {}),
+    apiPostAuth<{ contact_id: string; deal_id: string | null }>(
+      `/v1/orgs/${orgId}/leads/${leadId}/convert`,
+      {},
+    ),
 
   getContacts: (orgId: string) =>
     apiGet<ContactRow[]>(`/v1/orgs/${orgId}/contacts`, [], { auth: true }),

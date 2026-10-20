@@ -135,8 +135,12 @@ class LeadCreate(BaseModel):
     phone: str | None = None
     message: str | None = None
     source: str | None = "website"
+    # Optional co-applicant ("applying with someone").
+    co_name: str | None = None
+    co_email: str | None = None
+    co_phone: str | None = None
 
-    @field_validator("email")
+    @field_validator("email", "co_email")
     @classmethod
     def _email(cls, v: str | None) -> str | None:
         # Lenient for public leads: normalize if present, don't reject the lead.
@@ -144,10 +148,15 @@ class LeadCreate(BaseModel):
             return None
         return v.strip().lower()
 
-    @field_validator("phone")
+    @field_validator("phone", "co_phone")
     @classmethod
     def _phone(cls, v: str | None) -> str | None:
         return normalize_phone_lenient(v)
+
+    @field_validator("co_name")
+    @classmethod
+    def _co_name(cls, v: str | None) -> str | None:
+        return (v or "").strip() or None
 
 
 class LeadOut(BaseModel):
@@ -167,6 +176,7 @@ class LeadRow(BaseModel):
     contact_id: str | None = None
     assignee_id: str | None = None
     assignee_name: str | None = None
+    co_name: str | None = None  # co-applicant captured on the form, if any
     created_at: datetime
 
 
@@ -189,6 +199,7 @@ class LeadStatusUpdate(BaseModel):
 
 class LeadConvertOut(BaseModel):
     contact_id: str
+    deal_id: str | None = None  # set when a co-applicant triggered an application
 
 
 class DealOut(BaseModel):

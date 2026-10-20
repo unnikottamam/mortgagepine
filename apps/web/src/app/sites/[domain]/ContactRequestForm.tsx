@@ -11,7 +11,15 @@ import { PhoneInput } from "@/components/phone-input";
 import { FieldError } from "@/components/field-error";
 import { isValidEmail, isValidPhoneCA } from "@/lib/format";
 
-type Lead = { name: string; email?: string; phone?: string; message?: string };
+type Lead = {
+  name: string;
+  email?: string;
+  phone?: string;
+  message?: string;
+  co_name?: string;
+  co_email?: string;
+  co_phone?: string;
+};
 type Errors = { name?: string; email?: string; phone?: string };
 
 export default function ContactRequestForm({
@@ -22,6 +30,8 @@ export default function ContactRequestForm({
   ctaLabel?: string;
 }) {
   const [form, setForm] = useState({ name: "", email: "", phone: "", message: "" });
+  const [withCo, setWithCo] = useState(false);
+  const [co, setCo] = useState({ name: "", email: "", phone: "" });
   const [errors, setErrors] = useState<Errors>({});
   const [sent, setSent] = useState(false);
   const [pending, start] = useTransition();
@@ -47,12 +57,16 @@ export default function ContactRequestForm({
     const e = validate();
     setErrors(e);
     if (Object.keys(e).length > 0) return;
+    const coName = withCo ? co.name.trim() : "";
     start(async () => {
       const ok = await submit({
         name: form.name.trim(),
         email: form.email.trim() || undefined,
         phone: form.phone.trim() || undefined,
         message: form.message.trim() || undefined,
+        co_name: coName || undefined,
+        co_email: coName ? co.email.trim() || undefined : undefined,
+        co_phone: coName ? co.phone.trim() || undefined : undefined,
       });
       if (ok) setSent(true);
       else toast.error("Could not send. Please try again.");
@@ -119,6 +133,33 @@ export default function ContactRequestForm({
           onChange={(e) => set("message", e.target.value)}
         />
       </div>
+
+      <label className="flex items-center gap-2 text-sm">
+        <input
+          type="checkbox"
+          className="accent-primary h-4 w-4"
+          checked={withCo}
+          onChange={(e) => setWithCo(e.target.checked)}
+        />
+        I&apos;m applying with someone (co-applicant)
+      </label>
+      {withCo && (
+        <div className="border-border flex flex-col gap-2 rounded-lg border p-3">
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="co-name">Co-applicant name</Label>
+            <Input id="co-name" placeholder="Their full name" value={co.name} onChange={(e) => setCo({ ...co, name: e.target.value })} />
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="co-email">Co-applicant email</Label>
+            <Input id="co-email" type="email" placeholder="their@email.com" value={co.email} onChange={(e) => setCo({ ...co, email: e.target.value })} />
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor="co-phone">Co-applicant phone</Label>
+            <PhoneInput id="co-phone" value={co.phone} onChange={(v) => setCo({ ...co, phone: v })} />
+          </div>
+        </div>
+      )}
+
       <Button type="button" size="lg" onClick={onSubmit} disabled={pending}>
         {ctaLabel || "Request a call back"}
       </Button>

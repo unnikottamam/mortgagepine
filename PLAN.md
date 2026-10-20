@@ -441,7 +441,7 @@ privacy/mortgage compliance advisor **before** building the credit/lender path.
   (suggestions offered; defaults to "Supporting document").
 - ⏭ Per-agent landing pages (editable), calculator/affordability widgets, SEO.
 
-### Multi-applicant mortgage applications 🔄 (cross-cutting; decided 2026-10-20)
+### Multi-applicant mortgage applications ✅ (cross-cutting; decided 2026-10-20)
 
 A real mortgage application has **one or more borrowers**. We model an application
 (`Deal`) as having many **applicants**, each a real `Contact`, linked by a role.
@@ -466,7 +466,11 @@ A real mortgage application has **one or more borrowers**. We model an applicati
   aggregation (`GET /v1/orgs/{org}/deals/{deal}/income` sums PRIMARY + CO_BORROWER
   confirmed-doc income into a combined household figure; guarantor listed but not
   counted; the contact affordability card prefills the combined income + shows
-  the per-borrower breakdown); (5) ⏭ lead-form co-applicant capture.
+  the per-borrower breakdown); (5) ✅ lead-form co-applicant capture — public
+  forms offer an optional "applying with someone" (co name/email/phone) stored on
+  the Lead; converting a lead that has a co-applicant creates both contacts AND an
+  INQUIRY deal with PRIMARY + CO_BORROWER applicants. Leads inbox flags
+  "+1 co-applicant".
 
 ### Phase 4 — Reporting, integrations, scale 🔄
 - ✅ **Reports / analytics** (`/app/reports`, `GET /v1/orgs/{org}/reports`):

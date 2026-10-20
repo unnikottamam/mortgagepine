@@ -8,6 +8,7 @@ import { ArrowUpRight, UserPlus } from "lucide-react";
 import type { Lead, OrgUser } from "@/lib/api";
 import { formatPhoneCA } from "@/lib/format";
 import { leadStatusLabel } from "@/lib/labels";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import {
@@ -101,7 +102,14 @@ export default function LeadsInbox({
             return (
               <TableRow key={lead.id} className={busy ? "opacity-50" : ""}>
                 <TableCell>
-                  <div className="font-medium">{lead.name ?? "—"}</div>
+                  <div className="flex items-center gap-1.5 font-medium">
+                    {lead.name ?? "—"}
+                    {lead.co_name && (
+                      <Badge variant="secondary" className="text-[10px]" title={`Co-applicant: ${lead.co_name}`}>
+                        +1 co-applicant
+                      </Badge>
+                    )}
+                  </div>
                   {lead.message && (
                     <div
                       className="text-muted-foreground max-w-xs truncate text-xs"
