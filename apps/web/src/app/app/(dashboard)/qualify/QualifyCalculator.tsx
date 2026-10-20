@@ -23,6 +23,12 @@ const PROVINCES = [
   { value: "BC", label: "British Columbia" },
   { value: "AB", label: "Alberta" },
   { value: "QC", label: "Quebec" },
+  { value: "MB", label: "Manitoba" },
+  { value: "SK", label: "Saskatchewan" },
+  { value: "NB", label: "New Brunswick" },
+  { value: "NS", label: "Nova Scotia" },
+  { value: "PE", label: "Prince Edward Island" },
+  { value: "NL", label: "Newfoundland & Labrador" },
   { value: "OTHER", label: "Other" },
 ];
 
@@ -77,6 +83,7 @@ export default function QualifyCalculator({
   const [province, setProvince] = useState("ON");
   const [firstTime, setFirstTime] = useState(false);
   const [toronto, setToronto] = useState(false);
+  const [newBuild, setNewBuild] = useState(false);
   const [result, setResult] = useState<QualificationResult | null>(null);
   const [pending, start] = useTransition();
 
@@ -99,6 +106,7 @@ export default function QualifyCalculator({
       province,
       first_time_buyer: firstTime,
       toronto: province === "ON" ? toronto : false,
+      new_build: newBuild,
     };
     if (input.annual_income <= 0) {
       toast.error("Enter an annual income.");
@@ -154,6 +162,10 @@ export default function QualifyCalculator({
             <label className="flex items-center gap-2 text-sm">
               <Checkbox checked={firstTime} onCheckedChange={(c) => setFirstTime(c === true)} />
               First-time home buyer
+            </label>
+            <label className="flex items-center gap-2 text-sm">
+              <Checkbox checked={newBuild} onCheckedChange={(c) => setNewBuild(c === true)} />
+              Newly built home
             </label>
             {province === "ON" && (
               <label className="flex items-center gap-2 text-sm">

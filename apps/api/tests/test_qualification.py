@@ -119,3 +119,68 @@ def test_cash_to_close_includes_ltt_and_closing():
     assert result.land_transfer_tax is not None
     # cash to close is more than the bare down payment
     assert result.cash_to_close > 120_000
+
+
+def test_30yr_insured_clamps_to_25_without_ftb_or_newbuild():
+    # <20% down (insured) at 30yr, not first-time, not new build -> clamp to 25yr.
+    base = QualificationInput(annual_income=140_000, down_payment=40_000, amortization_years=30)
+    clamped = qualify(base)
+    assert clamped.amortization_years == 25
+    assert any("30-year" in n for n in clamped.notes)
+    # First-time buyer keeps the 30yr amortization (and buys more).
+    ftb = qualify(
+        QualificationInput(
+            annual_income=140_000, down_payment=40_000, amortization_years=30,
+            first_time_buyer=True,
+        )
+    )
+    assert ftb.amortization_years == 30
+    assert ftb.max_mortgage > clamped.max_mortgage
+
+
+def test_30yr_newbuild_allowed():
+    r = qualify(
+        QualificationInput(
+            annual_income=140_000, down_payment=40_000, amortization_years=30, new_build=True
+        )
+    )
+    assert r.amortization_years == 30
+
+
+def test_30yr_conventional_down_not_clamped():
+    # 20%+ down is uninsured; 30yr is fine even without FTB/new build.
+    r = qualify(
+        QualificationInput(annual_income=200_000, down_payment=400_000, amortization_years=30)
+    )
+    assert r.amortization_years == 30
+    assert r.insured is False
+
+
+def test_manitoba_ltt_brackets_no_rebate():
+    # 300k: 0 on first 30k, .5% on 30-90k, 1% on 90-150k, 1.5% on 150-200k, 2% on 200-300k
+    gross, rebate, net = compute_ltt(300_000, "MB", first_time=True, toronto=False)
+    expected = 0 + 60_000 * 0.005 + 60_000 * 0.01 + 50_000 * 0.015 + 100_000 * 0.02
+    assert gross == round(expected, 2)
+    assert rebate == 0.0  # Manitoba has no first-time buyer rebate
+    assert net == gross
+
+
+def test_flat_provinces_and_pei_ftb_exemption():
+    # New Brunswick flat 1%.
+    _g_nb, _r, net_nb = compute_ltt(400_000, "NB", first_time=False, toronto=False)
+    assert net_nb == round(400_000 * 0.01, 2)
+    # PEI first-time buyer under the ceiling -> fully exempt.
+    _g, reb_pe, net_pe = compute_ltt(180_000, "PE", first_time=True, toronto=False)
+    assert net_pe == 0.0 and reb_pe > 0
+    # PEI over the ceiling -> taxed.
+    _g2, _r2, net_pe2 = compute_ltt(300_000, "PE", first_time=True, toronto=False)
+    assert net_pe2 == round(300_000 * 0.01, 2)
+
+
+def test_saskatchewan_title_fee_in_closing_costs():
+    r = qualify(
+        QualificationInput(annual_income=160_000, down_payment=120_000, province="SK")
+    )
+    assert r.land_transfer_tax == 0.0  # SK has no LTT
+    assert r.closing_costs is not None and "title_transfer_fee" in r.closing_costs
+    assert r.closing_costs["title_transfer_fee"] > 0

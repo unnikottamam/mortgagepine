@@ -25,6 +25,12 @@ const PROVINCES = [
   { value: "BC", label: "British Columbia" },
   { value: "AB", label: "Alberta" },
   { value: "QC", label: "Quebec" },
+  { value: "MB", label: "Manitoba" },
+  { value: "SK", label: "Saskatchewan" },
+  { value: "NB", label: "New Brunswick" },
+  { value: "NS", label: "Nova Scotia" },
+  { value: "PE", label: "Prince Edward Island" },
+  { value: "NL", label: "Newfoundland & Labrador" },
   { value: "OTHER", label: "Other" },
 ];
 

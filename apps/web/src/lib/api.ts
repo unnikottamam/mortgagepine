@@ -350,9 +350,10 @@ export type QualificationInput = {
   amortization_years: number;
   down_payment: number;
   credit_score?: number | null; // self-reported (estimate only)
-  province?: string | null; // ON | BC | AB | QC | OTHER
+  province?: string | null; // ON | BC | AB | QC | MB | SK | NB | NS | PE | NL | OTHER
   first_time_buyer?: boolean;
   toronto?: boolean;
+  new_build?: boolean; // new build → 30yr insured amortization w/ first-time buyer
 };
 
 export type QualificationResult = {
@@ -363,6 +364,7 @@ export type QualificationResult = {
   tds_limited_payment: number;
   max_mortgage: number;
   is_estimate: boolean;
+  amortization_years: number;
   down_payment: number | null;
   purchase_price: number | null;
   ltv: number | null;

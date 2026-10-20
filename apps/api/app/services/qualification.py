@@ -13,8 +13,10 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-# --- Versioned rule set. Verified against CMHC / Ratehub, Oct 2026. ---
-RULES_VERSION = "ca-2026-10"
+# --- Versioned rule set. Verified against CMHC / OSFI / provincial sources,
+# Oct 2026. Adds MB/SK/NB/NS/PE/NL land-transfer handling and 30-year insured
+# amortization eligibility (first-time buyers / new builds). ---
+RULES_VERSION = "ca-2026-11"
 
 # GDS/TDS ceilings (insured, CMHC).
 MAX_GDS = 0.39
@@ -43,21 +45,32 @@ CMHC_30YR_SURCHARGE = 0.0020  # +0.20% when amortization >= 30yr (insured)
 
 # --- Land transfer tax (LTT/PTT) + closing costs. Verified vs provincial
 # sources Oct 2026. Municipal variations (Toronto luxury >$3M tiers, Quebec
-# municipalities) are simplified; treat as an estimate. ---
+# and Nova Scotia municipalities) are simplified; treat as an estimate. ---
 PROVINCIAL_LTT_BRACKETS: dict[str, list[tuple[float | None, float]]] = {
     # (upper bound of band or None, marginal rate)
     "ON": [(55_000, 0.005), (250_000, 0.01), (400_000, 0.015), (2_000_000, 0.02), (None, 0.025)],
     "BC": [(200_000, 0.01), (2_000_000, 0.02), (3_000_000, 0.03), (None, 0.05)],
     "QC": [(58_900, 0.005), (294_600, 0.01), (None, 0.015)],
+    "MB": [(30_000, 0.0), (90_000, 0.005), (150_000, 0.01), (200_000, 0.015), (None, 0.02)],
 }
 # Toronto municipal LTT mirrors the provincial lower bands (luxury tiers omitted).
 TORONTO_MLTT_BRACKETS = PROVINCIAL_LTT_BRACKETS["ON"]
+# Flat-rate provinces (marginal brackets not used); indicative, municipally varying.
+FLAT_LTT_RATES = {
+    "NB": 0.01,   # New Brunswick — 1% of assessed value/price
+    "PE": 0.01,   # Prince Edward Island — 1% (FTB exemption below)
+    "NS": 0.015,  # Nova Scotia — municipal deed transfer tax; Halifax ~1.5%
+    "NL": 0.004,  # Newfoundland & Labrador — indicative ~0.4%
+}
+# No land-transfer tax; only title-registration fees (counted in closing costs).
+NO_LTT_PROVINCES = {"AB", "SK"}
 OTHER_LTT_FLAT_RATE = 0.01  # indicative fallback for unmodelled provinces
 
 ON_FTB_MAX_REBATE = 4_000.0
 TORONTO_FTB_MAX_REBATE = 4_475.0
 BC_FTB_FULL_THRESHOLD = 835_000.0
 BC_FTB_PARTIAL_CEILING = 860_000.0
+PE_FTB_EXEMPT_CEILING = 200_000.0  # PEI first-time buyers exempt up to this price
 
 CLOSING_COSTS = {
     "legal": 1_500.0,
@@ -66,6 +79,7 @@ CLOSING_COSTS = {
     "appraisal": 400.0,
 }
 AB_LAND_TITLE_FEES = 300.0  # Alberta has no LTT; indicative registration fees
+SK_TITLE_FEE_RATE = 0.003  # Saskatchewan ISC land-title transfer fee (~0.3%)
 
 
 def _marginal(amount: float, brackets: list[tuple[float | None, float]]) -> float:
@@ -86,7 +100,7 @@ def compute_ltt(
 ) -> tuple[float, float, float]:
     """Return (gross_ltt, rebate, net_ltt) for a purchase price."""
     p = (province or "OTHER").upper()
-    if p == "AB":
+    if p in NO_LTT_PROVINCES:
         return 0.0, 0.0, 0.0  # no LTT; title fees counted in closing costs
     if p == "BC":
         gross = _marginal(price, PROVINCIAL_LTT_BRACKETS["BC"])
@@ -98,24 +112,31 @@ def compute_ltt(
                 span = BC_FTB_PARTIAL_CEILING - BC_FTB_FULL_THRESHOLD
                 rebate = gross * (BC_FTB_PARTIAL_CEILING - price) / span
         return round(gross, 2), round(rebate, 2), round(gross - rebate, 2)
-    if p in ("ON", "QC"):
+    if p in PROVINCIAL_LTT_BRACKETS:  # ON, QC, MB
         prov = _marginal(price, PROVINCIAL_LTT_BRACKETS[p])
         muni = _marginal(price, TORONTO_MLTT_BRACKETS) if (p == "ON" and toronto) else 0.0
         gross = prov + muni
         rebate = 0.0
-        if first_time and p == "ON":
+        if first_time and p == "ON":  # ON is the only bracketed province with a FTB rebate
             rebate += min(prov, ON_FTB_MAX_REBATE)
             if toronto:
                 rebate += min(muni, TORONTO_FTB_MAX_REBATE)
+        return round(gross, 2), round(rebate, 2), round(gross - rebate, 2)
+    if p in FLAT_LTT_RATES:
+        gross = price * FLAT_LTT_RATES[p]
+        rebate = gross if (p == "PE" and first_time and price <= PE_FTB_EXEMPT_CEILING) else 0.0
         return round(gross, 2), round(rebate, 2), round(gross - rebate, 2)
     gross = price * OTHER_LTT_FLAT_RATE
     return round(gross, 2), 0.0, round(gross, 2)
 
 
-def closing_cost_items(province: str) -> dict[str, float]:
+def closing_cost_items(province: str, price: float = 0.0) -> dict[str, float]:
     items = dict(CLOSING_COSTS)
-    if (province or "").upper() == "AB":
+    p = (province or "").upper()
+    if p == "AB":
         items["land_title_fees"] = AB_LAND_TITLE_FEES
+    elif p == "SK":
+        items["title_transfer_fee"] = round(price * SK_TITLE_FEE_RATE, 2)
     return items
 
 
@@ -133,9 +154,11 @@ class QualificationInput:
     # A verified hard credit check happens at application (Phase 7).
     credit_score: int | None = None
     # Optional closing-cost estimate (needs a down payment to have a price):
-    province: str | None = None  # ON | BC | AB | QC | OTHER
+    province: str | None = None  # ON | BC | AB | QC | MB | SK | NB | NS | PE | NL | OTHER
     first_time_buyer: bool = False
     toronto: bool = False
+    # A newly built home: with a first-time buyer, enables 30yr insured amortization.
+    new_build: bool = False
 
 
 @dataclass
@@ -147,6 +170,7 @@ class QualificationResult:
     tds_limited_payment: float
     max_mortgage: float
     is_estimate: bool = True
+    amortization_years: int = 25  # the amortization actually used in the estimate
     # Down-payment-derived (only populated when down_payment > 0):
     down_payment: float | None = None
     purchase_price: float | None = None
@@ -249,13 +273,38 @@ def qualify(data: QualificationInput) -> QualificationResult:
     gds_payment = MAX_GDS * monthly_income - housing_costs
     tds_payment = MAX_TDS * monthly_income - housing_costs - data.monthly_debts
     max_payment = max(0.0, min(gds_payment, tds_payment))
-    max_mortgage = _payment_to_principal(max_payment, qualifying_rate, data.amortization_years)
-    max_mortgage = round(max(0.0, max_mortgage), 2)
+
+    def mortgage_at(amort: int) -> float:
+        return round(max(0.0, _payment_to_principal(max_payment, qualifying_rate, amort)), 2)
 
     notes = [
         "ESTIMATE ONLY — not a lender approval.",
         f"Qualified at stress rate {round(qualifying_rate * 100, 2)}%.",
     ]
+
+    down = data.down_payment
+    thirty_plus = data.amortization_years >= 30
+    ftb_or_new = data.first_time_buyer or data.new_build
+    # 30-year amortization on an INSURED mortgage (<20% down) is only available to
+    # first-time buyers or new builds. Clamp to 25yr when it would be insured but
+    # isn't eligible, so the estimate doesn't overstate buying power.
+    effective_amort = data.amortization_years
+    if thirty_plus and not ftb_or_new:
+        tentative = mortgage_at(data.amortization_years)
+        tentative_insured = down and down > 0 and tentative > 0 and (tentative / (tentative + down)) > 0.80
+        if tentative_insured:
+            effective_amort = 25
+            notes.append(
+                "30-year amortization on an insured mortgage (<20% down) is only "
+                "available to first-time buyers or new builds — estimated at 25 years."
+            )
+        elif not (down and down > 0):
+            notes.append(
+                "A 30-year amortization needs 20%+ down unless you're a first-time "
+                "buyer or buying a new build."
+            )
+
+    max_mortgage = mortgage_at(effective_amort)
 
     result = QualificationResult(
         rules_version=RULES_VERSION,
@@ -264,15 +313,15 @@ def qualify(data: QualificationInput) -> QualificationResult:
         gds_limited_payment=round(max(0.0, gds_payment), 2),
         tds_limited_payment=round(max(0.0, tds_payment), 2),
         max_mortgage=max_mortgage,
+        amortization_years=effective_amort,
         notes=notes,
     )
 
-    down = data.down_payment
     if down and down > 0 and max_mortgage > 0:
         purchase_price = max_mortgage + down
         ltv = max_mortgage / purchase_price
         insured = ltv > 0.80
-        premium_rate = cmhc_premium_rate(ltv, data.amortization_years)
+        premium_rate = cmhc_premium_rate(ltv, effective_amort)
         premium = round(premium_rate * max_mortgage, 2)
         min_dp = round(min_down_payment(purchase_price), 2)
         eligible = True
@@ -308,7 +357,7 @@ def qualify(data: QualificationInput) -> QualificationResult:
             _gross, rebate, net_ltt = compute_ltt(
                 purchase_price, data.province, data.first_time_buyer, data.toronto
             )
-            items = closing_cost_items(data.province)
+            items = closing_cost_items(data.province, purchase_price)
             other = round(sum(items.values()), 2)
             result.province = data.province.upper()
             result.land_transfer_tax = net_ltt
