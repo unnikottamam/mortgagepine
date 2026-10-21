@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { FieldError } from "@/components/field-error";
 import { DatePicker } from "@/components/date-picker";
+import ContactPicker, { type NewContactInput, type PickerContact } from "@/components/contact-picker";
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
@@ -34,6 +35,7 @@ export function NewDealForm({
   onDone,
   contacts,
   contactId,
+  createContact,
 }: {
   create: (data: DealCreateInput) => Promise<boolean>;
   onDone: () => void;
@@ -41,6 +43,8 @@ export function NewDealForm({
   // contact (the contact page).
   contacts?: { id: string; name: string }[];
   contactId?: string;
+  // When provided alongside `contacts`, the picker can also create a new contact.
+  createContact?: (data: NewContactInput) => Promise<PickerContact | null>;
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
@@ -107,23 +111,34 @@ export function NewDealForm({
         {contacts && (
           <div className="flex flex-col gap-1.5 sm:col-span-2">
             <Label>Contact</Label>
-            <Select
-              value={form.contact_id}
-              onValueChange={(v) => {
-                if (v) set("contact_id", String(v));
-              }}
-            >
-              <SelectTrigger aria-invalid={!!errors.contact_id}>
-                <SelectValue placeholder="Pick a contact" />
-              </SelectTrigger>
-              <SelectContent>
-                {contacts.map((c) => (
-                  <SelectItem key={c.id} value={c.id}>
-                    {c.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            {createContact ? (
+              <ContactPicker
+                contacts={contacts}
+                value={form.contact_id}
+                onChange={(id) => set("contact_id", id)}
+                createContact={createContact}
+                invalid={!!errors.contact_id}
+                errorId={errors.contact_id ? "new-deal-contact-err" : undefined}
+              />
+            ) : (
+              <Select
+                value={form.contact_id}
+                onValueChange={(v) => {
+                  if (v) set("contact_id", String(v));
+                }}
+              >
+                <SelectTrigger aria-invalid={!!errors.contact_id}>
+                  <SelectValue placeholder="Pick a contact" />
+                </SelectTrigger>
+                <SelectContent>
+                  {contacts.map((c) => (
+                    <SelectItem key={c.id} value={c.id}>
+                      {c.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
             <FieldError id="new-deal-contact-err" message={errors.contact_id} />
           </div>
         )}

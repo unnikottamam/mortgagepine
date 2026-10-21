@@ -22,6 +22,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { DateTimePicker } from "@/components/date-time-picker";
 import { FieldError } from "@/components/field-error";
+import ContactPicker, { type NewContactInput, type PickerContact } from "@/components/contact-picker";
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
@@ -52,6 +53,7 @@ export default function CalendarView({
   schedule,
   reschedule,
   remove,
+  createContact,
 }: {
   view: "agenda" | "month";
   scope: "upcoming" | "past";
@@ -65,6 +67,7 @@ export default function CalendarView({
   ) => Promise<boolean>;
   reschedule: (id: string, data: { start_at: string; duration_minutes: number }) => Promise<boolean>;
   remove: (id: string) => Promise<boolean>;
+  createContact: (data: NewContactInput) => Promise<PickerContact | null>;
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
@@ -159,22 +162,20 @@ export default function CalendarView({
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="flex flex-col gap-1.5">
           <Label>Contact</Label>
-          <Select
+          <ContactPicker
+            contacts={contacts.map((c) => ({
+              id: c.id,
+              name: [c.first_name, c.last_name].filter(Boolean).join(" "),
+            }))}
             value={form.contact_id}
-            onValueChange={(v) => {
-              if (v) setForm({ ...form, contact_id: String(v) });
+            onChange={(id) => {
+              setForm((f) => ({ ...f, contact_id: id }));
               setErrors((x) => ({ ...x, contact_id: undefined }));
             }}
-          >
-            <SelectTrigger aria-invalid={!!errors.contact_id}><SelectValue placeholder="Pick a contact" /></SelectTrigger>
-            <SelectContent>
-              {contacts.map((c) => (
-                <SelectItem key={c.id} value={c.id}>
-                  {[c.first_name, c.last_name].filter(Boolean).join(" ")}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+            createContact={createContact}
+            invalid={!!errors.contact_id}
+            errorId={errors.contact_id ? "cal-contact-err" : undefined}
+          />
           <FieldError id="cal-contact-err" message={errors.contact_id} />
         </div>
         <div className="flex flex-col gap-1.5">

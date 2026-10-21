@@ -73,6 +73,7 @@ from app.schemas import (
     CalendarFeed,
     ChecklistItemCreate,
     ChecklistItemOut,
+    ContactCreate,
     ContactDetail,
     ContactIncomeOut,
     ContactRow,
@@ -1322,6 +1323,46 @@ def list_contacts(
         stmt = stmt.where(Contact.owner_id == user.id)
     stmt = stmt.order_by(Contact.created_at.desc())
     return list(db.execute(stmt).scalars().all())
+
+
+@router.post("/orgs/{org_id}/contacts", response_model=ContactRow, status_code=201)
+def create_contact(
+    org_id: str,
+    payload: ContactCreate,
+    request: Request,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> Contact:
+    """Create a contact directly (e.g. inline from the lead/appointment/deal forms).
+    Defaults the owner to the acting user; only admins may assign another owner."""
+    require_org(user, org_id)
+    owner_id = user.id
+    if payload.owner_id and payload.owner_id != user.id:
+        if not is_admin(user):
+            raise HTTPException(status_code=403, detail="only an admin can assign another owner")
+        owner = db.get(User, payload.owner_id)
+        if owner is None or owner.organization_id != org_id:
+            raise HTTPException(status_code=404, detail="owner not found")
+        owner_id = owner.id
+    contact = Contact(
+        organization_id=org_id,
+        first_name=payload.first_name,
+        last_name=(payload.last_name or "").strip() or None,
+        email=payload.email,
+        phone=payload.phone,
+        address=(payload.address or "").strip() or None,
+        owner_id=owner_id,
+    )
+    db.add(contact)
+    db.flush()
+    audit.record(
+        db, org_id=org_id, actor=user, request=request,
+        action="contact.created", entity_type="contact", entity_id=contact.id,
+        summary=f"Created contact {contact.first_name} {contact.last_name or ''}".strip(),
+    )
+    db.commit()
+    db.refresh(contact)
+    return contact
 
 
 @router.get("/orgs/{org_id}/contacts/{contact_id}", response_model=ContactDetail)

@@ -32,6 +32,18 @@ export default async function PipelinePage() {
     return created !== null;
   }
 
+  async function createContact(
+    data: { first_name: string; last_name?: string; email?: string; phone?: string },
+  ): Promise<{ id: string; name: string } | null> {
+    "use server";
+    const u = await getCurrentUser();
+    if (!u) return null;
+    const c = await api.createContact(u.organizationId, data);
+    if (!c) return null;
+    revalidatePath("/pipeline");
+    return { id: c.id, name: [c.first_name, c.last_name].filter(Boolean).join(" ") };
+  }
+
   return (
     <div className="flex flex-col gap-6">
       <div>
@@ -46,6 +58,7 @@ export default async function PipelinePage() {
         moveDeal={moveDeal}
         createDeal={createDeal}
         contacts={contactOpts}
+        createContact={createContact}
       />
     </div>
   );

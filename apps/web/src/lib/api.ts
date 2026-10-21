@@ -557,6 +557,11 @@ export const api = {
   getContacts: (orgId: string) =>
     apiGet<ContactRow[]>(`/v1/orgs/${orgId}/contacts`, [], { auth: true }),
 
+  createContact: (
+    orgId: string,
+    data: { first_name: string; last_name?: string; email?: string; phone?: string; owner_id?: string },
+  ) => apiPostAuth<ContactRow>(`/v1/orgs/${orgId}/contacts`, data),
+
   getContact: (orgId: string, contactId: string) =>
     apiGet<ContactDetail | null>(
       `/v1/orgs/${orgId}/contacts/${contactId}`,

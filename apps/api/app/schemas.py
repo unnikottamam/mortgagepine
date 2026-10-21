@@ -473,6 +473,38 @@ class ContactUpdate(BaseModel):
         return normalize_phone_ca(v)
 
 
+class ContactCreate(BaseModel):
+    """Create a contact (e.g. inline from the lead / appointment / deal forms).
+    Only a first name is required; email/phone are validated when provided."""
+
+    first_name: str
+    last_name: str | None = None
+    email: str | None = None
+    phone: str | None = None
+    address: str | None = None
+    owner_id: str | None = None  # admins may assign; otherwise the acting user
+
+    @field_validator("first_name")
+    @classmethod
+    def _required(cls, v: str) -> str:
+        v = (v or "").strip()
+        if not v:
+            raise ValueError("first name is required")
+        return v
+
+    @field_validator("email")
+    @classmethod
+    def _email(cls, v: str | None) -> str | None:
+        v = (v or "").strip()
+        return validate_email(v) if v else None
+
+    @field_validator("phone")
+    @classmethod
+    def _phone(cls, v: str | None) -> str | None:
+        v = (v or "").strip()
+        return normalize_phone_ca(v) if v else None
+
+
 class ActivityOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 

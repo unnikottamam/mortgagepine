@@ -45,11 +45,15 @@ export default function PipelineBoard({
   moveDeal,
   createDeal,
   contacts,
+  createContact,
 }: {
   initialDeals: Deal[];
   moveDeal: (dealId: string, stage: string) => Promise<boolean>;
   createDeal: (data: DealCreateInput) => Promise<boolean>;
   contacts: { id: string; name: string }[];
+  createContact: (
+    data: { first_name: string; last_name?: string; email?: string; phone?: string },
+  ) => Promise<{ id: string; name: string } | null>;
 }) {
   const [deals, setDeals] = useState<Deal[]>(initialDeals);
   const [dragId, setDragId] = useState<string | null>(null);
@@ -101,7 +105,12 @@ export default function PipelineBoard({
             <DialogTitle>New deal</DialogTitle>
             <DialogDescription>Start a mortgage application for a contact.</DialogDescription>
           </DialogHeader>
-          <NewDealForm create={createDeal} onDone={() => setCreating(false)} contacts={contacts} />
+          <NewDealForm
+            create={createDeal}
+            onDone={() => setCreating(false)}
+            contacts={contacts}
+            createContact={createContact}
+          />
         </DialogContent>
       </Dialog>
       <div className="grid grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] gap-3">

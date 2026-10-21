@@ -56,6 +56,18 @@ export default async function CalendarPage({ searchParams }: PageProps<"/app/cal
     return ok;
   }
 
+  async function createContact(
+    data: { first_name: string; last_name?: string; email?: string; phone?: string },
+  ): Promise<{ id: string; name: string } | null> {
+    "use server";
+    const u = await getCurrentUser();
+    if (!u) return null;
+    const c = await api.createContact(u.organizationId, data);
+    if (!c) return null;
+    revalidatePath("/calendar");
+    return { id: c.id, name: [c.first_name, c.last_name].filter(Boolean).join(" ") };
+  }
+
   return (
     <div className="flex max-w-7xl flex-col gap-6">
       <div>
@@ -73,6 +85,7 @@ export default async function CalendarPage({ searchParams }: PageProps<"/app/cal
         schedule={schedule}
         reschedule={reschedule}
         remove={remove}
+        createContact={createContact}
       />
     </div>
   );
