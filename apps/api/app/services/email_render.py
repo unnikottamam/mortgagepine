@@ -63,13 +63,13 @@ def _glyph(key: str, size: int = 18) -> str:
         return (
             f'<svg xmlns="http://www.w3.org/2000/svg" width="{size}" height="{size}" '
             'viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2" '
-            'stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;">'
+            'stroke-linecap="round" stroke-linejoin="round" style="display:block;">'
             '<circle cx="12" cy="12" r="9"/><path d="M3 12h18"/>'
             '<path d="M12 3a15 15 0 0 1 0 18a15 15 0 0 1 0-18"/></svg>'
         )
     return (
         f'<svg xmlns="http://www.w3.org/2000/svg" width="{size}" height="{size}" '
-        f'viewBox="0 0 24 24" fill="#ffffff" style="vertical-align:middle;">'
+        f'viewBox="0 0 24 24" fill="#ffffff" style="display:block;">'
         f'<path d="{_PATHS[key]}"/></svg>'
     )
 
@@ -109,9 +109,9 @@ def _social_chips(org) -> str:
             continue
         chips.append(
             f'<a href="{html_lib.escape(url)}" title="{html_lib.escape(label)}" '
-            f'style="display:inline-block;width:30px;height:30px;line-height:30px;margin:0 6px 0 0;'
-            f'border-radius:9999px;background:{color};text-align:center;text-decoration:none;'
-            f'vertical-align:middle;">{_glyph(key, 15)}</a>'
+            f'style="display:inline-block;padding:8px;line-height:0;margin:0 6px 0 0;'
+            f'border-radius:9999px;background:{color};text-decoration:none;'
+            f'vertical-align:middle;">{_glyph(key, 16)}</a>'
         )
     return "".join(chips)
 
