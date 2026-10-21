@@ -1,0 +1,61 @@
+import { api } from "@/lib/api";
+import type {
+  AmortizationResult,
+  LandTransferResult,
+  PaymentInput,
+  PaymentResult,
+  PrepaymentPenaltyResult,
+} from "@/lib/api";
+import ToolsSuite from "./ToolsSuite";
+
+export const dynamic = "force-dynamic";
+
+export default function ToolsPage() {
+  async function payment(input: PaymentInput): Promise<PaymentResult | null> {
+    "use server";
+    return api.calcPayment(input);
+  }
+  async function amortization(
+    input: PaymentInput & { extra_payment?: number },
+  ): Promise<AmortizationResult | null> {
+    "use server";
+    return api.calcAmortization(input);
+  }
+  async function prepayment(input: {
+    balance: number;
+    annual_rate: number;
+    months_remaining: number;
+    rate_type: string;
+    comparison_rate?: number | null;
+  }): Promise<PrepaymentPenaltyResult | null> {
+    "use server";
+    return api.calcPrepaymentPenalty(input);
+  }
+  async function landTransfer(input: {
+    price: number;
+    province?: string;
+    first_time_buyer?: boolean;
+    toronto?: boolean;
+  }): Promise<LandTransferResult | null> {
+    "use server";
+    return api.calcLandTransfer(input);
+  }
+
+  return (
+    <div className="flex max-w-5xl flex-col gap-6">
+      <div>
+        <h1 className="text-2xl font-bold tracking-tight">Mortgage calculators</h1>
+        <p className="text-muted-foreground text-sm">
+          Payment, amortization, prepayment penalty and land-transfer tax — Canadian conventions
+          (semi-annual compounding). Estimates, not lender approvals.
+        </p>
+      </div>
+      <ToolsSuite
+        payment={payment}
+        amortization={amortization}
+        prepayment={prepayment}
+        landTransfer={landTransfer}
+      />
+    </div>
+  );
+}

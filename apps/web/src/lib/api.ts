@@ -75,6 +75,56 @@ export type Me = {
   is_platform_admin: boolean;
 };
 
+export type PaymentInput = {
+  principal: number;
+  annual_rate: number; // fraction, 0.0499 = 4.99%
+  amortization_years: number;
+  frequency: string;
+};
+
+export type PaymentResult = {
+  frequency: string;
+  payments_per_year: number;
+  payment: number;
+  periodic_rate: number;
+  n_payments: number;
+  total_paid: number;
+  total_interest: number;
+  effective_amortization_months: number;
+};
+
+export type ScheduleYear = { year: number; interest: number; principal: number; balance: number };
+
+export type AmortizationResult = {
+  frequency: string;
+  payment: number;
+  n_payments: number;
+  total_interest: number;
+  payoff_months: number;
+  years: ScheduleYear[];
+  baseline_total_interest: number | null;
+  baseline_payoff_months: number | null;
+  interest_saved: number | null;
+  months_saved: number | null;
+};
+
+export type PrepaymentPenaltyResult = {
+  rate_type: string;
+  three_month_interest: number;
+  ird: number;
+  penalty: number;
+  method: string;
+  notes: string[];
+};
+
+export type LandTransferResult = {
+  province: string;
+  price: number;
+  gross_ltt: number;
+  rebate: number;
+  net_ltt: number;
+};
+
 export type PlatformOrg = {
   id: string;
   name: string;
@@ -670,6 +720,27 @@ export const api = {
 
   qualify: (input: QualificationInput) =>
     apiPost<QualificationResult>(`/v1/qualify`, input),
+
+  calcPayment: (input: PaymentInput) =>
+    apiPost<PaymentResult>(`/v1/calc/payment`, input),
+
+  calcAmortization: (input: PaymentInput & { extra_payment?: number }) =>
+    apiPost<AmortizationResult>(`/v1/calc/amortization`, input),
+
+  calcPrepaymentPenalty: (input: {
+    balance: number;
+    annual_rate: number;
+    months_remaining: number;
+    rate_type: string;
+    comparison_rate?: number | null;
+  }) => apiPost<PrepaymentPenaltyResult>(`/v1/calc/prepayment-penalty`, input),
+
+  calcLandTransfer: (input: {
+    price: number;
+    province?: string;
+    first_time_buyer?: boolean;
+    toronto?: boolean;
+  }) => apiPost<LandTransferResult>(`/v1/calc/land-transfer-tax`, input),
 
   getDocuments: (orgId: string, contactId: string) =>
     apiGet<Document[]>(`/v1/orgs/${orgId}/contacts/${contactId}/documents`, [], {
