@@ -37,6 +37,24 @@ def decode_access_token(token: str) -> dict | None:
         return None
 
 
+# --- Teammate invite tokens (emailed set-password link) --------------------
+
+def create_invite_token(user_id: str, days: int = 7) -> str:
+    now = datetime.now(UTC)
+    payload = {"sub": user_id, "typ": "invite", "iat": now, "exp": now + timedelta(days=days)}
+    return jwt.encode(payload, settings.jwt_secret, algorithm=settings.jwt_algorithm)
+
+
+def decode_invite_token(token: str) -> str | None:
+    try:
+        payload = jwt.decode(token, settings.jwt_secret, algorithms=[settings.jwt_algorithm])
+    except jwt.PyJWTError:
+        return None
+    if payload.get("typ") != "invite":
+        return None
+    return payload.get("sub")
+
+
 # --- Client-portal tokens (email magic link + short-lived session) ---------
 
 def create_portal_token(contact_id: str, typ: str, minutes: int) -> str:

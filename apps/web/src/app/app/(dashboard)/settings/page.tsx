@@ -67,16 +67,15 @@ export default async function SettingsPage({ searchParams }: PageProps<"/app/set
   async function addAgent(data: {
     name: string;
     email: string;
-    password: string;
     role: string;
     nmls_id?: string;
-  }): Promise<boolean> {
+  }): Promise<string | null> {
     "use server";
     const u = await getCurrentUser();
-    if (!u) return false;
+    if (!u) return null;
     const res = await api.createUser(u.organizationId, data);
     revalidatePath("/settings");
-    return res !== null;
+    return res?.invite_link ?? null;
   }
 
   async function saveSite(data: Partial<SiteContent>): Promise<boolean> {

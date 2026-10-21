@@ -2,7 +2,9 @@ from __future__ import annotations
 
 import base64
 import csv
+import html as html_lib
 import io
+import logging
 from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from uuid import uuid4
@@ -14,7 +16,7 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user, is_admin, require_admin, require_org
 from app.core.config import settings
-from app.core.security import hash_password
+from app.core.security import create_invite_token
 from app.db.base import get_db
 from app.models import (
     Activity,
@@ -112,6 +114,7 @@ from app.schemas import (
     TemplateOut,
     TenantOut,
     UserCreate,
+    UserInviteOut,
     UserOut,
     WebhookInfo,
     normalize_phone_ca,
@@ -688,15 +691,16 @@ def list_users(
     )
 
 
-@router.post("/orgs/{org_id}/users", response_model=UserOut, status_code=201)
+@router.post("/orgs/{org_id}/users", response_model=UserInviteOut, status_code=201)
 def create_user(
     org_id: str,
     payload: UserCreate,
     request: Request,
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
-) -> User:
-    """Add a teammate (agent/admin) to the brokerage. Admin/owner only."""
+) -> UserInviteOut:
+    """Add a teammate (agent/admin) to the brokerage and email them a link to set
+    their password. Admin/owner only."""
     require_admin(user, org_id)
     existing = db.execute(
         select(User).where(User.email == payload.email)
@@ -707,19 +711,40 @@ def create_user(
         organization_id=org_id,
         email=payload.email,
         name=payload.name,
-        password_hash=hash_password(payload.password),
+        password_hash=None,  # set by the invitee via the emailed link
         role=Role(payload.role),
         nmls_id=payload.nmls_id,
     )
     db.add(new_user)
+    db.flush()
+    org = db.get(Organization, org_id)
+    token = create_invite_token(new_user.id)
+    link = f"{settings.web_base_url}/app/accept-invite?token={token}"
+    brand = (org.name if org else "your brokerage")
+    if not settings.resend_api_key:  # dev: surface the invite link (not PII)
+        logging.getLogger("mortgagepine.email").info(
+            "[invite] %s set-password link: %s", new_user.email, link
+        )
+    email_service.send_email(
+        new_user.email,
+        f"You've been invited to {brand} on MortgagePine",
+        f"<p>Hi {html_lib.escape(payload.name)},</p>"
+        f"<p>{html_lib.escape(user.name or user.email)} added you to "
+        f"<strong>{html_lib.escape(brand)}</strong>. Set your password to get started:</p>"
+        f'<p><a href="{link}">Set your password</a></p>'
+        "<p>This link expires in 7 days.</p>",
+    )
     audit.record(
         db, org_id=org_id, actor=user, request=request,
-        action="user.created", entity_type="user", entity_id=new_user.id,
-        summary=f"Added {payload.role.lower()} {payload.email} to the brokerage",
+        action="user.invited", entity_type="user", entity_id=new_user.id,
+        summary=f"Invited {payload.role.lower()} {payload.email} to the brokerage",
     )
     db.commit()
     db.refresh(new_user)
-    return new_user
+    return UserInviteOut(
+        id=new_user.id, name=new_user.name, email=new_user.email,
+        role=new_user.role.value, nmls_id=new_user.nmls_id, invite_link=link,
+    )
 
 
 @router.post("/orgs/{org_id}/leads/{lead_id}/convert", response_model=LeadConvertOut)

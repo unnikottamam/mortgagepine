@@ -5,10 +5,15 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user
-from app.core.security import create_access_token, hash_password, verify_password
+from app.core.security import (
+    create_access_token,
+    decode_invite_token,
+    hash_password,
+    verify_password,
+)
 from app.db.base import get_db
 from app.models import Organization, Role, User
-from app.schemas import LoginIn, MeOut, RegisterIn, TokenOut
+from app.schemas import AcceptInviteIn, LoginIn, MeOut, RegisterIn, TokenOut
 from app.services import audit
 
 router = APIRouter(prefix="/v1/auth", tags=["auth"])
@@ -42,6 +47,23 @@ def me(user: User = Depends(get_current_user)) -> MeOut:
         role=user.role.value,
         organization_id=user.organization_id,
     )
+
+
+@router.post("/accept-invite", response_model=TokenOut)
+def accept_invite(payload: AcceptInviteIn, request: Request, db: Session = Depends(get_db)) -> TokenOut:
+    """Set a password from an emailed invite link, then sign in."""
+    user_id = decode_invite_token(payload.token)
+    user = db.get(User, user_id) if user_id else None
+    if user is None:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="invalid or expired invite")
+    user.password_hash = hash_password(payload.password)
+    audit.record(
+        db, org_id=user.organization_id, actor=user, request=request,
+        action="auth.invite_accepted", entity_type="user", entity_id=user.id,
+        summary=f"{user.email} set a password from an invite",
+    )
+    db.commit()
+    return TokenOut(access_token=create_access_token(user.id, user.organization_id))
 
 
 @router.post("/register", response_model=TokenOut, status_code=201)

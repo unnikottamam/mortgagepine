@@ -245,11 +245,11 @@ class UserOut(BaseModel):
 
 
 class UserCreate(BaseModel):
-    """An admin adding a teammate (agent) account to the brokerage."""
+    """An admin adding a teammate to the brokerage. They receive an emailed link
+    to set their own password (no password is set here)."""
 
     name: str
     email: str
-    password: str
     role: str = "AGENT"  # AGENT or ADMIN (never OWNER via this path)
     nmls_id: str | None = None
 
@@ -269,19 +269,33 @@ class UserCreate(BaseModel):
             raise ValueError("name is required")
         return v
 
-    @field_validator("password")
-    @classmethod
-    def _password(cls, v: str) -> str:
-        if len(v or "") < 8:
-            raise ValueError("password must be at least 8 characters")
-        return v
-
     @field_validator("role")
     @classmethod
     def _role(cls, v: str) -> str:
         v = (v or "AGENT").upper()
         if v not in {"AGENT", "ADMIN"}:
             raise ValueError("role must be AGENT or ADMIN")
+        return v
+
+
+class UserInviteOut(BaseModel):
+    id: str
+    name: str | None = None
+    email: str
+    role: str
+    nmls_id: str | None = None
+    invite_link: str  # share with the invitee to set their password
+
+
+class AcceptInviteIn(BaseModel):
+    token: str
+    password: str
+
+    @field_validator("password")
+    @classmethod
+    def _password(cls, v: str) -> str:
+        if len(v or "") < 8:
+            raise ValueError("password must be at least 8 characters")
         return v
 
 

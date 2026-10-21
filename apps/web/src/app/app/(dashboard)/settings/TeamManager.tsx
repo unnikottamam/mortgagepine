@@ -18,7 +18,7 @@ import {
 } from "@/components/ui/select";
 import { FieldError } from "@/components/field-error";
 
-type Errors = { name?: string; email?: string; password?: string };
+type Errors = { name?: string; email?: string };
 
 export default function TeamManager({
   users,
@@ -28,16 +28,16 @@ export default function TeamManager({
   create: (data: {
     name: string;
     email: string;
-    password: string;
     role: string;
     nmls_id?: string;
-  }) => Promise<boolean>;
+  }) => Promise<string | null>;
 }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [pending, start] = useTransition();
-  const [form, setForm] = useState({ name: "", email: "", password: "", role: "AGENT", nmls_id: "" });
+  const [form, setForm] = useState({ name: "", email: "", role: "AGENT", nmls_id: "" });
   const [errors, setErrors] = useState<Errors>({});
+  const [inviteLink, setInviteLink] = useState<string | null>(null);
 
   function set<K extends keyof typeof form>(k: K, v: string) {
     setForm((f) => ({ ...f, [k]: v }));
@@ -48,24 +48,28 @@ export default function TeamManager({
     const e: Errors = {};
     if (!form.name.trim()) e.name = "Required.";
     if (!form.email.trim() || !isValidEmail(form.email)) e.email = "Enter a valid email.";
-    if (form.password.length < 8) e.password = "At least 8 characters.";
     setErrors(e);
     if (Object.keys(e).length > 0) return;
     start(async () => {
-      const ok = await create({
+      const link = await create({
         name: form.name.trim(),
         email: form.email.trim(),
-        password: form.password,
         role: form.role,
         nmls_id: form.nmls_id.trim() || undefined,
       });
-      if (ok) {
-        toast.success("Agent added");
-        setForm({ name: "", email: "", password: "", role: "AGENT", nmls_id: "" });
-        setOpen(false);
+      if (link) {
+        toast.success("Invite sent");
+        setForm({ name: "", email: "", role: "AGENT", nmls_id: "" });
+        setInviteLink(link);
         router.refresh();
       } else toast.error("Could not add — the email may already be in use.");
     });
+  }
+
+  function closeDialog() {
+    setOpen(false);
+    setInviteLink(null);
+    setErrors({});
   }
 
   return (
@@ -99,30 +103,45 @@ export default function TeamManager({
         ))}
       </ul>
 
-      <Dialog open={open} onOpenChange={setOpen}>
+      <Dialog open={open} onOpenChange={(o) => (o ? setOpen(true) : closeDialog())}>
         <DialogContent>
           <DialogHeader>
             <DialogTitle>Add agent</DialogTitle>
             <DialogDescription>
-              Create a login for a teammate. Share the password with them to sign in.
+              We&apos;ll email them a link to set their own password and sign in.
             </DialogDescription>
           </DialogHeader>
-          <div className="flex flex-col gap-3">
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="ag-name">Full name</Label>
-              <Input id="ag-name" value={form.name} onChange={(e) => set("name", e.target.value)} aria-invalid={!!errors.name} />
-              <FieldError message={errors.name} />
+          {inviteLink ? (
+            <div className="flex flex-col gap-3">
+              <p className="text-sm">
+                Invite sent. If email isn&apos;t set up yet, share this set-password link directly:
+              </p>
+              <div className="flex items-center gap-2">
+                <Input readOnly value={inviteLink} onFocus={(e) => e.currentTarget.select()} />
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => {
+                    navigator.clipboard?.writeText(inviteLink);
+                    toast.success("Link copied");
+                  }}
+                >
+                  Copy
+                </Button>
+              </div>
             </div>
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="ag-email">Email</Label>
-              <Input id="ag-email" type="email" value={form.email} onChange={(e) => set("email", e.target.value)} aria-invalid={!!errors.email} />
-              <FieldError message={errors.email} />
-            </div>
-            <div className="grid gap-3 sm:grid-cols-2">
+          ) : (
+            <div className="flex flex-col gap-3">
               <div className="flex flex-col gap-1.5">
-                <Label htmlFor="ag-password">Temporary password</Label>
-                <Input id="ag-password" type="text" value={form.password} onChange={(e) => set("password", e.target.value)} aria-invalid={!!errors.password} />
-                <FieldError message={errors.password} />
+                <Label htmlFor="ag-name">Full name</Label>
+                <Input id="ag-name" value={form.name} onChange={(e) => set("name", e.target.value)} aria-invalid={!!errors.name} />
+                <FieldError message={errors.name} />
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="ag-email">Email</Label>
+                <Input id="ag-email" type="email" value={form.email} onChange={(e) => set("email", e.target.value)} aria-invalid={!!errors.email} />
+                <FieldError message={errors.email} />
               </div>
               <div className="flex flex-col gap-1.5">
                 <Label>Role</Label>
@@ -134,15 +153,21 @@ export default function TeamManager({
                   </SelectContent>
                 </Select>
               </div>
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="ag-nmls">Agent licence # (optional)</Label>
+                <Input id="ag-nmls" value={form.nmls_id} onChange={(e) => set("nmls_id", e.target.value)} />
+              </div>
             </div>
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="ag-nmls">Agent licence # (optional)</Label>
-              <Input id="ag-nmls" value={form.nmls_id} onChange={(e) => set("nmls_id", e.target.value)} />
-            </div>
-          </div>
+          )}
           <DialogFooter>
-            <Button size="sm" variant="ghost" onClick={() => setOpen(false)} disabled={pending}>Cancel</Button>
-            <Button size="sm" onClick={submit} disabled={pending}>Add agent</Button>
+            {inviteLink ? (
+              <Button size="sm" onClick={closeDialog}>Done</Button>
+            ) : (
+              <>
+                <Button size="sm" variant="ghost" onClick={closeDialog} disabled={pending}>Cancel</Button>
+                <Button size="sm" onClick={submit} disabled={pending}>Add agent</Button>
+              </>
+            )}
           </DialogFooter>
         </DialogContent>
       </Dialog>

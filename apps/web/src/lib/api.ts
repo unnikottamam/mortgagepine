@@ -525,8 +525,12 @@ export const api = {
 
   createUser: (
     orgId: string,
-    data: { name: string; email: string; password: string; role: string; nmls_id?: string },
-  ) => apiPostAuth<OrgUser>(`/v1/orgs/${orgId}/users`, data),
+    data: { name: string; email: string; role: string; nmls_id?: string },
+  ) =>
+    apiPostAuth<OrgUser & { invite_link: string }>(`/v1/orgs/${orgId}/users`, data),
+
+  acceptInvite: (token: string, password: string) =>
+    apiPost<{ access_token: string }>(`/v1/auth/accept-invite`, { token, password }),
 
   convertLead: (orgId: string, leadId: string) =>
     apiPostAuth<{ contact_id: string; deal_id: string | null }>(
