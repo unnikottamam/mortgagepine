@@ -780,10 +780,12 @@ class RsvpOut(BaseModel):
 
 
 class EmailPreviewIn(BaseModel):
-    """Lenient input for the live template preview (fields may be mid-edit)."""
+    """Lenient input for the live template preview (fields may be mid-edit).
+    `signature` overrides the org's saved signature (for the signature editor)."""
 
     subject: str = ""
     body: str = ""
+    signature: str | None = None
 
 
 class EmailSend(BaseModel):

@@ -1347,6 +1347,27 @@ def _org_person_url(org_id: str, org) -> str | None:
     return None
 
 
+def _render_email(
+    org, org_id: str, subject_tpl: str, body_tpl: str, base_ctx: dict,
+    signature_override: str | None,
+) -> tuple[str, str]:
+    """Render (subject, html) for an email. The signature becomes a styled block
+    (not inline body text) when the body opts in via {{signature}}; the block uses
+    `signature_override` if given, else the org's saved signature."""
+    subject = templating.render(subject_tpl, base_ctx)
+    body = templating.render(body_tpl, {**base_ctx, "signature": ""})
+    sig_text = None
+    if templating.has_signature(body_tpl):
+        src = signature_override if signature_override is not None else (
+            org.email_signature if org else None
+        )
+        sig_text = templating.render(src or templating.DEFAULT_SIGNATURE, base_ctx)
+    html = email_render.render_email_html(
+        body, org, _org_logo_url(org_id, org), _org_person_url(org_id, org), sig_text
+    )
+    return subject, html
+
+
 @router.post("/orgs/{org_id}/email/preview")
 def preview_email(
     org_id: str,
@@ -1358,22 +1379,15 @@ def preview_email(
     in-app preview — same layout + merge fields + signature as a real send)."""
     require_org(user, org_id)
     org = db.get(Organization, org_id)
-    ctx = templating.signature_context(
-        {
-            **templating.org_context(org),
-            "first_name": "Jordan",
-            "last_name": "Rivera",
-            "full_name": "Jordan Rivera",
-            "email": "jordan@example.com",
-            "agent": user.name or user.email,
-        },
-        org.email_signature if org else None,
-    )
-    subject = templating.render(payload.subject, ctx)
-    body = templating.render(payload.body, ctx)
-    html = email_render.render_email_html(
-        body, org, _org_logo_url(org_id, org), _org_person_url(org_id, org)
-    )
+    base = {
+        **templating.org_context(org),
+        "first_name": "Jordan",
+        "last_name": "Rivera",
+        "full_name": "Jordan Rivera",
+        "email": "jordan@example.com",
+        "agent": user.name or user.email,
+    }
+    subject, html = _render_email(org, org_id, payload.subject, payload.body, base, payload.signature)
     return {"subject": subject, "html": html}
 
 
@@ -1399,20 +1413,15 @@ def send_contact_email(
         raise HTTPException(status_code=422, detail="contact has no email address")
 
     org = db.get(Organization, org_id)
-    ctx = templating.signature_context(
-        {
-            **templating.org_context(org),
-            "first_name": contact.first_name or "",
-            "last_name": contact.last_name or "",
-            "full_name": " ".join(filter(None, [contact.first_name, contact.last_name])),
-            "email": contact.email or "",
-            "agent": user.name or user.email,
-        },
-        org.email_signature if org else None,
-    )
-    subject = templating.render(payload.subject, ctx)
-    body = templating.render(payload.body, ctx)
-    html_body = email_render.render_email_html(body, org, _org_logo_url(org_id, org), _org_person_url(org_id, org))
+    base = {
+        **templating.org_context(org),
+        "first_name": contact.first_name or "",
+        "last_name": contact.last_name or "",
+        "full_name": " ".join(filter(None, [contact.first_name, contact.last_name])),
+        "email": contact.email or "",
+        "agent": user.name or user.email,
+    }
+    subject, html_body = _render_email(org, org_id, payload.subject, payload.body, base, None)
     if not email_service.send_email(contact.email, subject, html_body):
         raise HTTPException(status_code=502, detail="email send failed")
 

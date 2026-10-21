@@ -58,21 +58,19 @@ _PATHS = {
     ),
 }
 
-_GLOBE = (
-    '<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" '
-    'fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" '
-    'style="vertical-align:middle;">'
-    '<circle cx="12" cy="12" r="9"/><path d="M3 12h18"/>'
-    '<path d="M12 3a15 15 0 0 1 0 18a15 15 0 0 1 0-18"/></svg>'
-)
-
-
-def _glyph(key: str) -> str:
+def _glyph(key: str, size: int = 18) -> str:
     if key == "website":
-        return _GLOBE
+        return (
+            f'<svg xmlns="http://www.w3.org/2000/svg" width="{size}" height="{size}" '
+            'viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2" '
+            'stroke-linecap="round" stroke-linejoin="round" style="vertical-align:middle;">'
+            '<circle cx="12" cy="12" r="9"/><path d="M3 12h18"/>'
+            '<path d="M12 3a15 15 0 0 1 0 18a15 15 0 0 1 0-18"/></svg>'
+        )
     return (
-        '<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" '
-        f'fill="#ffffff" style="vertical-align:middle;"><path d="{_PATHS[key]}"/></svg>'
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="{size}" height="{size}" '
+        f'viewBox="0 0 24 24" fill="#ffffff" style="vertical-align:middle;">'
+        f'<path d="{_PATHS[key]}"/></svg>'
     )
 
 
@@ -86,6 +84,9 @@ _SOCIALS = [
 ]
 
 
+_FONT = "-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,Helvetica,Arial,sans-serif"
+
+
 def _paragraphs(body_text: str) -> str:
     blocks = [b for b in (body_text or "").split("\n\n") if b.strip()]
     return "".join(
@@ -95,7 +96,12 @@ def _paragraphs(body_text: str) -> str:
     )
 
 
-def _social_row(org) -> str:
+def _display_url(u: str) -> str:
+    return u.replace("https://", "").replace("http://", "").rstrip("/")
+
+
+def _social_chips(org) -> str:
+    """Left-aligned round social buttons (icons)."""
     chips = []
     for attr, label, key, color in _SOCIALS:
         url = (getattr(org, attr, None) or "").strip() if org else ""
@@ -103,21 +109,91 @@ def _social_row(org) -> str:
             continue
         chips.append(
             f'<a href="{html_lib.escape(url)}" title="{html_lib.escape(label)}" '
-            f'style="display:inline-block;width:36px;height:36px;line-height:36px;margin:0 4px;'
+            f'style="display:inline-block;width:30px;height:30px;line-height:30px;margin:0 6px 0 0;'
             f'border-radius:9999px;background:{color};text-align:center;text-decoration:none;'
-            f'vertical-align:middle;">{_glyph(key)}</a>'
+            f'vertical-align:middle;">{_glyph(key, 15)}</a>'
         )
-    if not chips:
-        return ""
-    return f'<div style="margin-top:14px;text-align:center;">{"".join(chips)}</div>'
+    return "".join(chips)
+
+
+def _signature_text_html(signature_text: str) -> str:
+    """Typeset the signature: a muted sign-off line, a bold name, then brokerage/
+    details in a lighter weight."""
+    lines = [ln for ln in (signature_text or "").split("\n")]
+    # drop leading/trailing blanks
+    while lines and not lines[0].strip():
+        lines.pop(0)
+    while lines and not lines[-1].strip():
+        lines.pop()
+    out = []
+    for i, ln in enumerate(lines):
+        text = html_lib.escape(ln) if ln.strip() else "&nbsp;"
+        if i == 0:
+            out.append(
+                f'<div style="font-size:13px;color:#64748b;margin-bottom:6px;">{text}</div>'
+            )
+        elif i == 1:
+            out.append(
+                f'<div style="font-size:16px;font-weight:700;color:#0f172a;'
+                f'letter-spacing:-0.01em;">{text}</div>'
+            )
+        else:
+            out.append(
+                f'<div style="font-size:13.5px;color:#475569;line-height:1.5;">{text}</div>'
+            )
+    return "".join(out)
+
+
+def _signature_block(org, signature_text: str, person_url: str | None) -> str:
+    chips = _social_chips(org)
+    website = (getattr(org, "social_website", None) or "").strip() if org else ""
+    website_html = (
+        f'<a href="{html_lib.escape(website)}" '
+        f'style="color:#2563eb;font-size:13px;text-decoration:none;">'
+        f'{html_lib.escape(_display_url(website))}</a>'
+        if website
+        else ""
+    )
+    social = ""
+    if chips or website_html:
+        parts = []
+        if chips:
+            parts.append(f'<div style="margin-bottom:6px;">{chips}</div>')
+        if website_html:
+            parts.append(f'<div>{website_html}</div>')
+        social = f'<div style="margin-top:12px;">{"".join(parts)}</div>'
+
+    text_col = f'<div>{_signature_text_html(signature_text)}{social}</div>'
+    if person_url:
+        avatar = (
+            f'<img src="{html_lib.escape(person_url)}" alt="" width="60" height="60" '
+            'style="width:60px;height:60px;border-radius:9999px;object-fit:cover;display:block;'
+            'border:0;" />'
+        )
+        inner = (
+            '<table cellpadding="0" cellspacing="0" border="0"><tr>'
+            f'<td valign="top" style="padding-right:16px;">{avatar}</td>'
+            f'<td valign="top">{text_col}</td>'
+            '</tr></table>'
+        )
+    else:
+        inner = text_col
+    return (
+        '<div style="border-top:1px solid #eef2f7;padding:22px 32px 26px;'
+        f'font-family:{_FONT};">{inner}</div>'
+    )
 
 
 def render_email_html(
-    body_text: str, org, logo_url: str | None = None, person_url: str | None = None
+    body_text: str,
+    org,
+    logo_url: str | None = None,
+    person_url: str | None = None,
+    signature_text: str | None = None,
 ) -> str:
-    """Full HTML document for an email whose plain-text (merge-rendered) body is
-    `body_text`. `org` supplies the brokerage name + social links; `logo_url` and
-    `person_url` (absolute) show the brand logo and the person's photo."""
+    """Full HTML document for an email. `body_text` is the merge-rendered message
+    body. `signature_text` (merge-rendered) becomes a styled signature block with
+    the person's photo and social links; omit it for no signature."""
     name = html_lib.escape(org.name if org else "")
     header = (
         f'<img src="{html_lib.escape(logo_url)}" alt="{name}" '
@@ -126,24 +202,16 @@ def render_email_html(
         else f'<div style="font-size:20px;font-weight:700;letter-spacing:-0.01em;'
         f'color:#0f172a;">{name}</div>'
     )
-    avatar = (
-        f'<img src="{html_lib.escape(person_url)}" alt="" width="64" height="64" '
-        'style="width:64px;height:64px;border-radius:9999px;object-fit:cover;display:inline-block;'
-        'border:0;margin-bottom:8px;" />'
-        if person_url
-        else ""
+    signature = (
+        _signature_block(org, signature_text, person_url) if (signature_text or "").strip() else ""
     )
     return (
         '<!doctype html><html><body style="margin:0;padding:0;background:#f1f5f9;">'
         '<div style="background:#f1f5f9;padding:24px 12px;">'
         '<div style="max-width:560px;margin:0 auto;background:#ffffff;border-radius:16px;'
-        'overflow:hidden;border:1px solid #e2e8f0;'
-        'font-family:-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,Helvetica,Arial,sans-serif;">'
+        f'overflow:hidden;border:1px solid #e2e8f0;font-family:{_FONT};">'
         f'<div style="padding:28px 32px 10px;text-align:center;">{header}</div>'
         f'<div style="padding:8px 32px 20px;">{_paragraphs(body_text)}</div>'
-        '<div style="border-top:1px solid #eef2f7;padding:22px 32px 26px;text-align:center;">'
-        f'{avatar}'
-        f'<div style="font-size:15px;font-weight:700;color:#0f172a;">{name}</div>'
-        f'{_social_row(org)}'
-        '</div></div></div></body></html>'
+        f'{signature}'
+        '</div></div></body></html>'
     )

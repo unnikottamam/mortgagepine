@@ -21,7 +21,11 @@ export default function SignatureForm({
 }: {
   signature: string | null;
   save: (data: Partial<OrgSettings>) => Promise<boolean>;
-  preview: (data: { subject: string; body: string }) => Promise<{ subject: string; html: string } | null>;
+  preview: (data: {
+    subject: string;
+    body: string;
+    signature?: string;
+  }) => Promise<{ subject: string; html: string } | null>;
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
@@ -34,7 +38,8 @@ export default function SignatureForm({
   useEffect(() => {
     const t = setTimeout(() => {
       startPreview(async () => {
-        const r = await preview({ subject: "", body: value || " " });
+        // Render the signature as the styled block, using the in-progress value.
+        const r = await preview({ subject: "", body: "{{signature}}", signature: value });
         setHtml(r?.html ?? null);
       });
     }, 400);

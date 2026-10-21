@@ -15,6 +15,11 @@ def render(text: str, context: dict[str, str]) -> str:
     return _FIELD.sub(lambda m: str(context.get(m.group(1), "")), text or "")
 
 
+def has_signature(text: str | None) -> bool:
+    """Whether the text opts into the signature block via {{signature}}."""
+    return bool(re.search(r"\{\{\s*signature\s*\}\}", text or ""))
+
+
 # Merge fields available everywhere templates render (for UI hints / docs).
 MERGE_FIELDS = [
     "first_name", "last_name", "full_name", "email", "broker", "agent",

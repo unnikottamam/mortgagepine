@@ -46,7 +46,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/app/set
   }
 
   async function previewEmail(
-    data: { subject: string; body: string },
+    data: { subject: string; body: string; signature?: string },
   ): Promise<{ subject: string; html: string } | null> {
     "use server";
     const u = await getCurrentUser();

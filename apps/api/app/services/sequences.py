@@ -63,24 +63,26 @@ def _send_step(db: Session, enrollment: SequenceEnrollment, step: SequenceStep) 
         return
     org = db.get(Organization, enrollment.organization_id)
     owner = db.get(User, contact.owner_id) if contact.owner_id else None
-    ctx = templating.signature_context(
-        {
-            **templating.org_context(org),
-            "first_name": contact.first_name or "",
-            "last_name": contact.last_name or "",
-            "full_name": " ".join(filter(None, [contact.first_name, contact.last_name])),
-            "email": contact.email or "",
-            "agent": (owner.name or owner.email) if owner else (org.name if org else ""),
-        },
-        org.email_signature if org else None,
+    base_ctx = {
+        **templating.org_context(org),
+        "first_name": contact.first_name or "",
+        "last_name": contact.last_name or "",
+        "full_name": " ".join(filter(None, [contact.first_name, contact.last_name])),
+        "email": contact.email or "",
+        "agent": (owner.name or owner.email) if owner else (org.name if org else ""),
+    }
+    subject = templating.render(tpl.subject, base_ctx)
+    body = templating.render(tpl.body, {**base_ctx, "signature": ""})
+    sig_text = (
+        templating.render(org.email_signature or templating.DEFAULT_SIGNATURE, base_ctx)
+        if templating.has_signature(tpl.body)
+        else None
     )
-    subject = templating.render(tpl.subject, ctx)
-    body = templating.render(tpl.body, ctx)
     base = settings.web_base_url
     oid = enrollment.organization_id
     logo_url = f"{base}/api/org-logo/{oid}" if (org and org.has_logo) else None
     person_url = f"{base}/api/org-photo/{oid}" if (org and org.has_person_image) else None
-    html_body = email_render.render_email_html(body, org, logo_url, person_url)
+    html_body = email_render.render_email_html(body, org, logo_url, person_url, sig_text)
     if email_service.send_email(contact.email, subject, html_body):
         db.add(
             Activity(
