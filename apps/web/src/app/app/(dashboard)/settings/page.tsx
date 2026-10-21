@@ -45,7 +45,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/app/set
   const isAdmin = user?.role === "OWNER" || user?.role === "ADMIN";
   const TABS = isAdmin ? [...BASE_TABS, ...ADMIN_TABS] : [...BASE_TABS];
   const sp = await searchParams;
-  const tab = TABS.some((t) => t.key === sp?.tab) ? (sp!.tab as string) : "website";
+  const tab = TABS.some((t) => t.key === sp?.tab) ? (sp!.tab as string) : "profile";
   const [settings, webhook, site, blocks, users, profile] = await Promise.all([
     api.getOrgSettings(orgId),
     api.getWebhookInfo(orgId),
