@@ -14,7 +14,13 @@ from fastapi.responses import RedirectResponse, Response
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session
 
-from app.api.deps import get_current_user, is_admin, require_admin, require_org
+from app.api.deps import (
+    agent_sees_all,
+    get_current_user,
+    is_admin,
+    require_admin,
+    require_org,
+)
 from app.core.config import settings
 from app.core.security import create_invite_token
 from app.db.base import get_db
@@ -529,7 +535,10 @@ def _run_conversion(
 
     deal_id: str | None = None
     if co_people:
-        deal = Deal(organization_id=org_id, contact_id=contact.id, stage=DealStage.INQUIRY)
+        deal = Deal(
+            organization_id=org_id, contact_id=contact.id, stage=DealStage.INQUIRY,
+            owner_id=lead.assignee_id or user.id,
+        )
         db.add(deal)
         db.flush()
         db.add(DealApplicant(
@@ -816,12 +825,15 @@ def list_deals(
     user: User = Depends(get_current_user),
 ) -> list[DealOut]:
     require_org(user, org_id)
-    rows = db.execute(
+    deals_stmt = (
         select(Deal, Contact)
         .join(Contact, Deal.contact_id == Contact.id)
         .where(Deal.organization_id == org_id)
-        .order_by(Deal.created_at)
-    ).all()
+    )
+    # Agents see only their own deals unless the brokerage opens visibility.
+    if not agent_sees_all(user, db.get(Organization, org_id)):
+        deals_stmt = deals_stmt.where(Deal.owner_id == user.id)
+    rows = db.execute(deals_stmt.order_by(Deal.created_at)).all()
     # All applicants per deal (primary first), in one query.
     app_rows = db.execute(
         select(DealApplicant, Contact)
@@ -935,6 +947,9 @@ def create_deal(
     contact = db.get(Contact, payload.contact_id)
     if contact is None or contact.organization_id != org_id:
         raise HTTPException(status_code=404, detail="contact not found")
+    # Can't start a deal on a client you can't see.
+    if not agent_sees_all(user, db.get(Organization, org_id)) and contact.owner_id != user.id:
+        raise HTTPException(status_code=404, detail="contact not found")
     try:
         stage = DealStage(payload.stage)
     except ValueError as err:
@@ -943,6 +958,7 @@ def create_deal(
     deal = Deal(
         organization_id=org_id,
         contact_id=payload.contact_id,
+        owner_id=contact.owner_id or user.id,
         stage=stage,
         product=(payload.product or "").strip() or None,
         loan_amount=payload.loan_amount,
@@ -1300,11 +1316,11 @@ def list_contacts(
     user: User = Depends(get_current_user),
 ) -> list[Contact]:
     require_org(user, org_id)
-    stmt = (
-        select(Contact)
-        .where(Contact.organization_id == org_id)
-        .order_by(Contact.created_at.desc())
-    )
+    stmt = select(Contact).where(Contact.organization_id == org_id)
+    # Agents see only their own clients unless the brokerage opens visibility.
+    if not agent_sees_all(user, db.get(Organization, org_id)):
+        stmt = stmt.where(Contact.owner_id == user.id)
+    stmt = stmt.order_by(Contact.created_at.desc())
     return list(db.execute(stmt).scalars().all())
 
 
@@ -1318,6 +1334,9 @@ def get_contact(
     require_org(user, org_id)
     contact = db.get(Contact, contact_id)
     if contact is None or contact.organization_id != org_id:
+        raise HTTPException(status_code=404, detail="contact not found")
+    # Scope: an agent may only open their own clients unless visibility is open.
+    if not agent_sees_all(user, db.get(Organization, org_id)) and contact.owner_id != user.id:
         raise HTTPException(status_code=404, detail="contact not found")
 
     # Every deal this person is on — as the primary (Deal.contact_id) OR as any
@@ -2276,13 +2295,12 @@ def list_meetings(
     user: User = Depends(get_current_user),
 ) -> list[Meeting]:
     require_org(user, org_id)
-    return list(
-        db.execute(
-            select(Meeting)
-            .where(Meeting.organization_id == org_id, Meeting.contact_id == contact_id)
-            .order_by(Meeting.start_at)
-        ).scalars().all()
+    stmt = select(Meeting).where(
+        Meeting.organization_id == org_id, Meeting.contact_id == contact_id
     )
+    if not agent_sees_all(user, db.get(Organization, org_id)):
+        stmt = stmt.where(Meeting.owner_id == user.id)
+    return list(db.execute(stmt.order_by(Meeting.start_at)).scalars().all())
 
 
 @router.get("/orgs/{org_id}/meetings", response_model=list[MeetingRow])
@@ -2299,6 +2317,8 @@ def list_org_meetings(
         .join(Contact, Meeting.contact_id == Contact.id)
         .where(Meeting.organization_id == org_id)
     )
+    if not agent_sees_all(user, db.get(Organization, org_id)):
+        stmt = stmt.where(Meeting.owner_id == user.id)
     if scope == "upcoming":
         stmt = stmt.where(Meeting.end_at >= datetime.now())
     elif scope == "past":
@@ -2399,7 +2419,8 @@ def update_org_settings(
     data = payload.model_dump(exclude_unset=True)
 
     # Brokerage regulatory identity + the agent-branding policy are admin-only.
-    brokerage_fields = {"legal_name", "license_number", "province", "allow_agent_branding"}
+    brokerage_fields = {"legal_name", "license_number", "province",
+                        "allow_agent_branding", "agent_data_scope"}
     branding_fields = {"email_signature", "social_website", "social_linkedin",
                        "social_facebook", "social_instagram", "social_twitter"}
     if brokerage_fields & data.keys() and not is_admin(user):
@@ -2419,6 +2440,11 @@ def update_org_settings(
         org.commission_rate = Decimal(str(data["commission_rate"]))
     if "allow_agent_branding" in data and data["allow_agent_branding"] is not None:
         org.allow_agent_branding = bool(data["allow_agent_branding"])
+    if data.get("agent_data_scope") is not None:
+        scope = str(data["agent_data_scope"]).strip().lower()
+        if scope not in ("own", "org"):
+            raise HTTPException(status_code=422, detail="agent_data_scope must be 'own' or 'org'")
+        org.agent_data_scope = scope
     for f in ("legal_name", "license_number", "province"):
         if f in data:
             setattr(org, f, (data[f] or "").strip() or None)

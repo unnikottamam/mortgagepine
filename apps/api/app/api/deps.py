@@ -35,8 +35,20 @@ def require_org(user: User, organization_id: str) -> None:
 
 
 def is_admin(user: User) -> bool:
-    """OWNER/ADMIN are 'super admins': they see all leads, including unowned ones."""
+    """OWNER/ADMIN see all leads, including unowned ones. (Not to be confused with
+    a platform admin — that's a cross-tenant operator, handled separately.)"""
     return user.role in (Role.OWNER, Role.ADMIN)
+
+
+def agent_sees_all(user: User, org) -> bool:
+    """Whether this user may see the whole brokerage's book (leads/contacts/deals/
+    meetings) rather than only records they own. Admins always may — the brokerage
+    and its principal broker are legally required to supervise every agent's files.
+    A plain agent may only when the brokerage's policy is `agent_data_scope == "org"`.
+    """
+    if is_admin(user):
+        return True
+    return bool(org is not None and getattr(org, "agent_data_scope", "own") == "org")
 
 
 def require_admin(user: User, organization_id: str) -> None:

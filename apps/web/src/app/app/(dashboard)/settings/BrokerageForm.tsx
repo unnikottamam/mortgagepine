@@ -32,6 +32,7 @@ export default function BrokerageForm({
   const [licenseNumber, setLicenseNumber] = useState(settings.license_number ?? "");
   const [province, setProvince] = useState(settings.province ?? "");
   const [allowBranding, setAllowBranding] = useState(settings.allow_agent_branding);
+  const [shareData, setShareData] = useState(settings.agent_data_scope === "org");
 
   function submit() {
     start(async () => {
@@ -40,6 +41,7 @@ export default function BrokerageForm({
         license_number: licenseNumber.trim() || null,
         province: province || null,
         allow_agent_branding: allowBranding,
+        agent_data_scope: shareData ? "org" : "own",
       });
       if (ok) {
         toast.success("Brokerage settings saved");
@@ -98,6 +100,25 @@ export default function BrokerageForm({
             <span className="text-muted-foreground block text-xs">
               When off, only admins can edit the brokerage&apos;s website, social links and
               signature — agents use the brokerage branding.
+            </span>
+          </span>
+        </label>
+      </div>
+
+      <div className="flex flex-col gap-2 border-t pt-4">
+        <h3 className="text-sm font-semibold">Client data visibility</h3>
+        <label className="flex items-start gap-2 text-sm">
+          <Checkbox
+            checked={shareData}
+            onCheckedChange={(c) => setShareData(c === true)}
+            className="mt-0.5"
+          />
+          <span>
+            Let agents see the whole brokerage&apos;s leads, clients and deals.
+            <span className="text-muted-foreground block text-xs">
+              When off (default), each agent sees only the leads and clients they own; turn it on
+              to run a shared book. Owners and admins always see everything either way — Canadian
+              brokerages are required to supervise all agents&apos; files.
             </span>
           </span>
         </label>

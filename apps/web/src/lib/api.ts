@@ -341,6 +341,7 @@ export type OrgSettings = {
   license_number: string | null;
   province: string | null;
   allow_agent_branding: boolean;
+  agent_data_scope: string; // "own" | "org" — agent record visibility
   email_signature: string | null;
   social_website: string | null;
   social_linkedin: string | null;
@@ -944,6 +945,7 @@ export const api = {
         license_number: null,
         province: null,
         allow_agent_branding: true,
+        agent_data_scope: "own",
         email_signature: null,
         social_website: null,
         social_linkedin: null,

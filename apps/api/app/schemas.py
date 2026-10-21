@@ -796,6 +796,7 @@ class OrgSettings(BaseModel):
     license_number: str | None = None
     province: str | None = None
     allow_agent_branding: bool = True
+    agent_data_scope: str = "own"  # "own" | "org" — agent record visibility
 
 
 class OrgSettingsUpdate(BaseModel):
@@ -816,6 +817,7 @@ class OrgSettingsUpdate(BaseModel):
     license_number: str | None = None
     province: str | None = None
     allow_agent_branding: bool | None = None
+    agent_data_scope: str | None = None
 
     @field_validator("work_start_hour", "work_end_hour")
     @classmethod

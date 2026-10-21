@@ -111,6 +111,7 @@ def main() -> None:
         # Primary deal with TWO applicants (multi-applicant demo), full financials.
         dev_deal = Deal(
             id="dev-deal", organization_id="dev-org", contact_id=jordan.id,
+            owner_id=jordan.owner_id,
             stage=DealStage.PRE_APPROVAL, loan_amount=620_000, interest_rate=0.0479,
             product="5yr Fixed · 25yr amortization", lender="RBC",
             closing_date=now + timedelta(days=45),
@@ -140,6 +141,7 @@ def main() -> None:
             db.add(c)
             db.flush()
             d = Deal(id=f"dev-deal-{i}", organization_id="dev-org", contact_id=c.id,
+                     owner_id=c.owner_id,
                      stage=stage, loan_amount=amount, product=product, lender=lender,
                      interest_rate=0.0499, commission_rate=comm,
                      closing_date=(now + timedelta(days=20 + i * 5) if stage == DealStage.FUNDED else None))

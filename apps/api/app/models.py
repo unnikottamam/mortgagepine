@@ -117,6 +117,13 @@ class Organization(AuditMixin, Base):
     allow_agent_branding: Mapped[bool] = mapped_column(
         Boolean, default=True, server_default="true"
     )
+    # Agent data-visibility policy: "own" => agents see only the leads/clients/
+    # deals they own; "org" => every member sees the whole brokerage's book.
+    # Owners/admins always see everything either way (regulatory supervision duty
+    # — FSRA/BCFSA/RECA/AMF), so this only governs non-admin agents.
+    agent_data_scope: Mapped[str] = mapped_column(
+        String, default="own", server_default="own"
+    )
 
     users: Mapped[list[User]] = relationship(
         back_populates="organization", foreign_keys="User.organization_id"
@@ -271,6 +278,8 @@ class Deal(AuditMixin, Base):
     )
     # Primary applicant (back-compat pointer); the full set lives in DealApplicant.
     contact_id: Mapped[str] = mapped_column(ForeignKey("contacts.id", ondelete="CASCADE"))
+    # Owning agent — drives agent-level visibility (see Organization.agent_data_scope).
+    owner_id: Mapped[str | None] = mapped_column(ForeignKey("users.id"), nullable=True)
 
 
 class ApplicantRole(str, enum.Enum):
