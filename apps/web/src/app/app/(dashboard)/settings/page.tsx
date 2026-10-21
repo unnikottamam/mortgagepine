@@ -10,30 +10,40 @@ import SiteForm from "./SiteForm";
 import CommissionForm from "./CommissionForm";
 import SignatureForm from "./SignatureForm";
 import SocialForm from "./SocialForm";
+import BrokerageForm from "./BrokerageForm";
+import TeamManager from "./TeamManager";
 import AvailabilityCalendar from "./AvailabilityCalendar";
 import { SecretField } from "@/components/secret-field";
 
 export const dynamic = "force-dynamic";
 
-const TABS = [
+const BASE_TABS = [
   { key: "website", label: "Public website" },
   { key: "calendar", label: "Calendar & booking" },
   { key: "commission", label: "Commission" },
   { key: "social", label: "Social & links" },
   { key: "signature", label: "Email signature" },
+] as const;
+// Admin/owner-only tabs.
+const ADMIN_TABS = [
+  { key: "brokerage", label: "Brokerage" },
+  { key: "team", label: "Team" },
   { key: "webhook", label: "Lead capture" },
 ] as const;
 
 export default async function SettingsPage({ searchParams }: PageProps<"/app/settings">) {
   const user = await getCurrentUser();
   const orgId = user?.organizationId ?? "";
+  const isAdmin = user?.role === "OWNER" || user?.role === "ADMIN";
+  const TABS = isAdmin ? [...BASE_TABS, ...ADMIN_TABS] : [...BASE_TABS];
   const sp = await searchParams;
   const tab = TABS.some((t) => t.key === sp?.tab) ? (sp!.tab as string) : "website";
-  const [settings, webhook, site, blocks] = await Promise.all([
+  const [settings, webhook, site, blocks, users] = await Promise.all([
     api.getOrgSettings(orgId),
     api.getWebhookInfo(orgId),
     api.getSite(orgId),
     api.getAvailabilityBlocks(orgId),
+    isAdmin ? api.getUsers(orgId) : Promise.resolve([]),
   ]);
 
   async function save(data: Partial<OrgSettings>): Promise<boolean> {
@@ -52,6 +62,21 @@ export default async function SettingsPage({ searchParams }: PageProps<"/app/set
     const u = await getCurrentUser();
     if (!u) return null;
     return api.previewEmail(u.organizationId, data);
+  }
+
+  async function addAgent(data: {
+    name: string;
+    email: string;
+    password: string;
+    role: string;
+    nmls_id?: string;
+  }): Promise<boolean> {
+    "use server";
+    const u = await getCurrentUser();
+    if (!u) return false;
+    const res = await api.createUser(u.organizationId, data);
+    revalidatePath("/settings");
+    return res !== null;
   }
 
   async function saveSite(data: Partial<SiteContent>): Promise<boolean> {
@@ -201,6 +226,10 @@ export default async function SettingsPage({ searchParams }: PageProps<"/app/set
           )}
 
           {active.key === "social" && <SocialForm settings={settings} save={save} />}
+
+          {active.key === "brokerage" && <BrokerageForm settings={settings} save={save} />}
+
+          {active.key === "team" && <TeamManager users={users} create={addAgent} />}
 
           {active.key === "webhook" &&
             (webhook.url ? (

@@ -107,6 +107,16 @@ class Organization(AuditMixin, Base):
     social_facebook: Mapped[str | None] = mapped_column(String, nullable=True)
     social_instagram: Mapped[str | None] = mapped_column(String, nullable=True)
     social_twitter: Mapped[str | None] = mapped_column(String, nullable=True)
+    # Brokerage regulatory identity (Canada: advertising must disclose the
+    # authorized brokerage name + licence number — e.g. FSRA/BCFSA/RECA rules).
+    legal_name: Mapped[str | None] = mapped_column(String, nullable=True)  # authorized name
+    license_number: Mapped[str | None] = mapped_column(String, nullable=True)
+    province: Mapped[str | None] = mapped_column(String, nullable=True)  # home province
+    # Brokerage policy: may individual agents use their own website/social/
+    # signature branding, or is branding brokerage-controlled? Admins set this.
+    allow_agent_branding: Mapped[bool] = mapped_column(
+        Boolean, default=True, server_default="true"
+    )
 
     users: Mapped[list[User]] = relationship(
         back_populates="organization", foreign_keys="User.organization_id"

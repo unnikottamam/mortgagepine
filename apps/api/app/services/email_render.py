@@ -184,6 +184,23 @@ def _signature_block(org, signature_text: str, person_url: str | None) -> str:
     )
 
 
+def _compliance(org) -> str:
+    """A small regulatory footer: the authorized brokerage name + licence number
+    (+ province). Canadian mortgage advertising must disclose these."""
+    if org is None:
+        return ""
+    license_number = (getattr(org, "license_number", None) or "").strip()
+    if not license_number:
+        return ""
+    name = (getattr(org, "legal_name", None) or getattr(org, "name", "") or "").strip()
+    province = (getattr(org, "province", None) or "").strip()
+    bits = [b for b in [name, f"Licence #{license_number}", province] if b]
+    return (
+        '<div style="padding:14px 32px 20px;text-align:center;color:#94a3b8;font-size:11px;'
+        f'line-height:1.5;">{html_lib.escape(" · ".join(bits))}</div>'
+    )
+
+
 def render_email_html(
     body_text: str,
     org,
@@ -213,5 +230,6 @@ def render_email_html(
         f'<div style="padding:28px 32px 10px;text-align:center;">{header}</div>'
         f'<div style="padding:8px 32px 20px;">{_paragraphs(body_text)}</div>'
         f'{signature}'
+        f'{_compliance(org)}'
         '</div></div></body></html>'
     )

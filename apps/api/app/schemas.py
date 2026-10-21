@@ -241,6 +241,48 @@ class UserOut(BaseModel):
     name: str | None = None
     email: str
     role: str
+    nmls_id: str | None = None
+
+
+class UserCreate(BaseModel):
+    """An admin adding a teammate (agent) account to the brokerage."""
+
+    name: str
+    email: str
+    password: str
+    role: str = "AGENT"  # AGENT or ADMIN (never OWNER via this path)
+    nmls_id: str | None = None
+
+    @field_validator("email")
+    @classmethod
+    def _email(cls, v: str) -> str:
+        v = (v or "").strip().lower()
+        if not _EMAIL_RE.match(v):
+            raise ValueError("a valid email is required")
+        return v
+
+    @field_validator("name")
+    @classmethod
+    def _name(cls, v: str) -> str:
+        v = (v or "").strip()
+        if not v:
+            raise ValueError("name is required")
+        return v
+
+    @field_validator("password")
+    @classmethod
+    def _password(cls, v: str) -> str:
+        if len(v or "") < 8:
+            raise ValueError("password must be at least 8 characters")
+        return v
+
+    @field_validator("role")
+    @classmethod
+    def _role(cls, v: str) -> str:
+        v = (v or "AGENT").upper()
+        if v not in {"AGENT", "ADMIN"}:
+            raise ValueError("role must be AGENT or ADMIN")
+        return v
 
 
 class LeadStatusUpdate(BaseModel):
@@ -707,6 +749,10 @@ class OrgSettings(BaseModel):
     social_facebook: str | None = None
     social_instagram: str | None = None
     social_twitter: str | None = None
+    legal_name: str | None = None
+    license_number: str | None = None
+    province: str | None = None
+    allow_agent_branding: bool = True
 
 
 class OrgSettingsUpdate(BaseModel):
@@ -723,6 +769,10 @@ class OrgSettingsUpdate(BaseModel):
     social_facebook: str | None = None
     social_instagram: str | None = None
     social_twitter: str | None = None
+    legal_name: str | None = None
+    license_number: str | None = None
+    province: str | None = None
+    allow_agent_branding: bool | None = None
 
     @field_validator("work_start_hour", "work_end_hour")
     @classmethod

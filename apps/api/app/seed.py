@@ -72,6 +72,10 @@ def main() -> None:
             social_linkedin="https://linkedin.com/company/acme-mortgage",
             social_facebook="https://facebook.com/acmemortgage",
             social_instagram="https://instagram.com/acmemortgage",
+            legal_name="Acme Mortgage Inc.",
+            license_number="M12345678",
+            province="ON",
+            allow_agent_branding=True,
         )
         db.add(org)
         db.flush()

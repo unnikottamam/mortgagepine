@@ -132,6 +132,7 @@ export type OrgUser = {
   name: string | null;
   email: string;
   role: string;
+  nmls_id?: string | null;
 };
 
 export type ContactRow = {
@@ -321,6 +322,10 @@ export type OrgSettings = {
   workdays: string;
   reminder_lead_minutes: number;
   commission_rate: number; // org default finder's-fee rate, fraction (0.01 = 1%)
+  legal_name: string | null;
+  license_number: string | null;
+  province: string | null;
+  allow_agent_branding: boolean;
   email_signature: string | null;
   social_website: string | null;
   social_linkedin: string | null;
@@ -517,6 +522,11 @@ export const api = {
 
   getUsers: (orgId: string) =>
     apiGet<OrgUser[]>(`/v1/orgs/${orgId}/users`, [], { auth: true }),
+
+  createUser: (
+    orgId: string,
+    data: { name: string; email: string; password: string; role: string; nmls_id?: string },
+  ) => apiPostAuth<OrgUser>(`/v1/orgs/${orgId}/users`, data),
 
   convertLead: (orgId: string, leadId: string) =>
     apiPostAuth<{ contact_id: string; deal_id: string | null }>(
@@ -890,6 +900,10 @@ export const api = {
         workdays: "0,1,2,3,4",
         reminder_lead_minutes: 60,
         commission_rate: 0.01,
+        legal_name: null,
+        license_number: null,
+        province: null,
+        allow_agent_branding: true,
         email_signature: null,
         social_website: null,
         social_linkedin: null,

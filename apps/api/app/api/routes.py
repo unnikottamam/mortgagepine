@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_user, is_admin, require_admin, require_org
 from app.core.config import settings
+from app.core.security import hash_password
 from app.db.base import get_db
 from app.models import (
     Activity,
@@ -36,6 +37,7 @@ from app.models import (
     Meeting,
     MeetingAttendee,
     Organization,
+    Role,
     RsvpStatus,
     Sequence,
     SequenceEnrollment,
@@ -109,6 +111,7 @@ from app.schemas import (
     TemplateCreate,
     TemplateOut,
     TenantOut,
+    UserCreate,
     UserOut,
     WebhookInfo,
     normalize_phone_ca,
@@ -683,6 +686,40 @@ def list_users(
             select(User).where(User.organization_id == org_id).order_by(User.name)
         ).scalars().all()
     )
+
+
+@router.post("/orgs/{org_id}/users", response_model=UserOut, status_code=201)
+def create_user(
+    org_id: str,
+    payload: UserCreate,
+    request: Request,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> User:
+    """Add a teammate (agent/admin) to the brokerage. Admin/owner only."""
+    require_admin(user, org_id)
+    existing = db.execute(
+        select(User).where(User.email == payload.email)
+    ).scalar_one_or_none()
+    if existing is not None:
+        raise HTTPException(status_code=409, detail="that email is already in use")
+    new_user = User(
+        organization_id=org_id,
+        email=payload.email,
+        name=payload.name,
+        password_hash=hash_password(payload.password),
+        role=Role(payload.role),
+        nmls_id=payload.nmls_id,
+    )
+    db.add(new_user)
+    audit.record(
+        db, org_id=org_id, actor=user, request=request,
+        action="user.created", entity_type="user", entity_id=new_user.id,
+        summary=f"Added {payload.role.lower()} {payload.email} to the brokerage",
+    )
+    db.commit()
+    db.refresh(new_user)
+    return new_user
 
 
 @router.post("/orgs/{org_id}/leads/{lead_id}/convert", response_model=LeadConvertOut)
@@ -2324,6 +2361,19 @@ def update_org_settings(
     if org is None:
         raise HTTPException(status_code=404, detail="organization not found")
     data = payload.model_dump(exclude_unset=True)
+
+    # Brokerage regulatory identity + the agent-branding policy are admin-only.
+    brokerage_fields = {"legal_name", "license_number", "province", "allow_agent_branding"}
+    branding_fields = {"email_signature", "social_website", "social_linkedin",
+                       "social_facebook", "social_instagram", "social_twitter"}
+    if brokerage_fields & data.keys() and not is_admin(user):
+        raise HTTPException(status_code=403, detail="only an admin can change brokerage settings")
+    # When the brokerage disallows personal branding, only admins edit branding.
+    if branding_fields & data.keys() and not is_admin(user) and not org.allow_agent_branding:
+        raise HTTPException(
+            status_code=403, detail="your brokerage controls website/social/signature branding"
+        )
+
     if data.get("timezone"):
         org.timezone = data["timezone"].strip()
     for field in ("work_start_hour", "work_end_hour", "slot_minutes", "reminder_lead_minutes"):
@@ -2331,6 +2381,11 @@ def update_org_settings(
             setattr(org, field, data[field])
     if data.get("commission_rate") is not None:
         org.commission_rate = Decimal(str(data["commission_rate"]))
+    if "allow_agent_branding" in data and data["allow_agent_branding"] is not None:
+        org.allow_agent_branding = bool(data["allow_agent_branding"])
+    for f in ("legal_name", "license_number", "province"):
+        if f in data:
+            setattr(org, f, (data[f] or "").strip() or None)
     if "email_signature" in data:
         org.email_signature = (data["email_signature"] or "").strip() or None
     for f in ("social_website", "social_linkedin", "social_facebook",
