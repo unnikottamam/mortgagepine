@@ -167,6 +167,21 @@ class User(AuditMixin, Base):
     password_hash: Mapped[str | None] = mapped_column(String, nullable=True)
     role: Mapped[Role] = mapped_column(SAEnum(Role), default=Role.AGENT)
     nmls_id: Mapped[str | None] = mapped_column(String, nullable=True)
+    # Personal branding — used in this agent's emails when the brokerage allows
+    # it (org.allow_agent_branding), otherwise the brokerage's branding is used.
+    title: Mapped[str | None] = mapped_column(String, nullable=True)  # e.g. "Mortgage Agent"
+    signature: Mapped[str | None] = mapped_column(Text, nullable=True)
+    social_website: Mapped[str | None] = mapped_column(String, nullable=True)
+    social_linkedin: Mapped[str | None] = mapped_column(String, nullable=True)
+    social_facebook: Mapped[str | None] = mapped_column(String, nullable=True)
+    social_instagram: Mapped[str | None] = mapped_column(String, nullable=True)
+    social_twitter: Mapped[str | None] = mapped_column(String, nullable=True)
+    photo_key: Mapped[str | None] = mapped_column(String, nullable=True)
+    photo_content_type: Mapped[str | None] = mapped_column(String, nullable=True)
+
+    @property
+    def has_photo(self) -> bool:
+        return bool(self.photo_key)
 
     organization_id: Mapped[str] = mapped_column(
         ForeignKey("organizations.id", ondelete="CASCADE"), index=True

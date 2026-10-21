@@ -52,6 +52,8 @@ from app.schemas import (
     ActivityCreate,
     ActivityFeedRow,
     ActivityOut,
+    AgentProfileOut,
+    AgentProfileUpdate,
     ApplicantAdd,
     ApplicantOut,
     ApplicantUpdate,
@@ -1409,24 +1411,33 @@ def _org_person_url(org_id: str, org) -> str | None:
     return None
 
 
+def _agent_photo_url(user_id: str) -> str:
+    return f"{settings.web_base_url}/api/agent-photo/{user_id}"
+
+
 def _render_email(
-    org, org_id: str, subject_tpl: str, body_tpl: str, base_ctx: dict,
-    signature_override: str | None,
+    org, org_id: str, acting_user, subject_tpl: str, body_tpl: str, recipient_ctx: dict,
+    signature_override: str | None = None,
 ) -> tuple[str, str]:
-    """Render (subject, html) for an email. The signature becomes a styled block
-    (not inline body text) when the body opts in via {{signature}}; the block uses
-    `signature_override` if given, else the org's saved signature."""
-    subject = templating.render(subject_tpl, base_ctx)
-    body = templating.render(body_tpl, {**base_ctx, "signature": ""})
+    """Render (subject, html). Branding is resolved from the acting agent + the
+    brokerage (agent's own when the brokerage allows it, else the brokerage's).
+    The signature becomes a styled block when the body opts in via {{signature}}."""
+    allow = bool(org and org.allow_agent_branding)
+    brand, sig_src, use_agent_photo = email_render.resolve_brand(org, acting_user, allow)
+    base = {**templating.org_context(brand), **recipient_ctx}
+    subject = templating.render(subject_tpl, base)
+    body = templating.render(body_tpl, {**base, "signature": ""})
     sig_text = None
     if templating.has_signature(body_tpl):
-        src = signature_override if signature_override is not None else (
-            org.email_signature if org else None
-        )
-        sig_text = templating.render(src or templating.DEFAULT_SIGNATURE, base_ctx)
-    html = email_render.render_email_html(
-        body, org, _org_logo_url(org_id, org), _org_person_url(org_id, org), sig_text
+        src = signature_override if signature_override is not None else sig_src
+        sig_text = templating.render(src or templating.DEFAULT_SIGNATURE, base)
+    logo_url = _org_logo_url(org_id, org)
+    person_url = (
+        _agent_photo_url(acting_user.id)
+        if (use_agent_photo and acting_user is not None)
+        else _org_person_url(org_id, org)
     )
+    html = email_render.render_email_html(body, brand, logo_url, person_url, sig_text)
     return subject, html
 
 
@@ -1441,15 +1452,16 @@ def preview_email(
     in-app preview — same layout + merge fields + signature as a real send)."""
     require_org(user, org_id)
     org = db.get(Organization, org_id)
-    base = {
-        **templating.org_context(org),
+    recipient = {
         "first_name": "Jordan",
         "last_name": "Rivera",
         "full_name": "Jordan Rivera",
         "email": "jordan@example.com",
         "agent": user.name or user.email,
     }
-    subject, html = _render_email(org, org_id, payload.subject, payload.body, base, payload.signature)
+    subject, html = _render_email(
+        org, org_id, user, payload.subject, payload.body, recipient, payload.signature
+    )
     return {"subject": subject, "html": html}
 
 
@@ -1475,15 +1487,14 @@ def send_contact_email(
         raise HTTPException(status_code=422, detail="contact has no email address")
 
     org = db.get(Organization, org_id)
-    base = {
-        **templating.org_context(org),
+    recipient = {
         "first_name": contact.first_name or "",
         "last_name": contact.last_name or "",
         "full_name": " ".join(filter(None, [contact.first_name, contact.last_name])),
         "email": contact.email or "",
         "agent": user.name or user.email,
     }
-    subject, html_body = _render_email(org, org_id, payload.subject, payload.body, base, None)
+    subject, html_body = _render_email(org, org_id, user, payload.subject, payload.body, recipient)
     if not email_service.send_email(contact.email, subject, html_body):
         raise HTTPException(status_code=502, detail="email send failed")
 
@@ -2714,6 +2725,99 @@ def get_person_image(org_id: str, db: Session = Depends(get_db)) -> Response:
     return Response(
         content=data,
         media_type=org.person_image_content_type or "image/png",
+        headers={"Cache-Control": "public, max-age=300"},
+    )
+
+
+def _agent_profile_out(user: User, org: Organization | None) -> AgentProfileOut:
+    out = AgentProfileOut.model_validate(user)
+    out.branding_enabled = bool(org and org.allow_agent_branding)
+    return out
+
+
+@router.get("/users/me/profile", response_model=AgentProfileOut)
+def get_my_profile(
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> AgentProfileOut:
+    """The signed-in agent's personal branding (signature, socials, headshot)."""
+    org = db.get(Organization, user.organization_id)
+    return _agent_profile_out(user, org)
+
+
+@router.patch("/users/me/profile", response_model=AgentProfileOut)
+def update_my_profile(
+    payload: AgentProfileUpdate,
+    request: Request,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> AgentProfileOut:
+    """Update the signed-in agent's own branding. Social/signature fields only
+    take effect in emails when the brokerage permits agent branding."""
+    data = payload.model_dump(exclude_unset=True)
+    for field, value in data.items():
+        setattr(user, field, value)
+    audit.record(
+        db, org_id=user.organization_id, actor=user, request=request,
+        action="profile.updated", entity_type="user", entity_id=user.id,
+        summary="Updated personal branding profile",
+    )
+    db.commit()
+    db.refresh(user)
+    org = db.get(Organization, user.organization_id)
+    return _agent_profile_out(user, org)
+
+
+@router.post("/users/me/photo", response_model=AgentProfileOut)
+async def upload_my_photo(
+    request: Request,
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> AgentProfileOut:
+    """Upload the agent's own headshot (shown in their email signature)."""
+    if (file.content_type or "") not in _LOGO_TYPES:
+        raise HTTPException(status_code=422, detail="image files only (png, jpg, webp)")
+    data = await file.read()
+    if not data:
+        raise HTTPException(status_code=422, detail="empty file")
+    if len(data) > MAX_LOGO_BYTES:
+        raise HTTPException(status_code=413, detail="image too large (max 2 MB)")
+    if user.photo_key:
+        storage.delete_file(user.photo_key)
+    user.photo_key = storage.save_file(user.organization_id, file.filename or "photo", data)
+    user.photo_content_type = file.content_type
+    db.commit()
+    db.refresh(user)
+    org = db.get(Organization, user.organization_id)
+    return _agent_profile_out(user, org)
+
+
+@router.delete("/users/me/photo", status_code=204)
+def delete_my_photo(
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> None:
+    if user.photo_key:
+        storage.delete_file(user.photo_key)
+        user.photo_key = None
+        user.photo_content_type = None
+        db.commit()
+
+
+@router.get("/users/{user_id}/photo")
+def get_agent_photo(user_id: str, db: Session = Depends(get_db)) -> Response:
+    """PUBLIC: serve an agent's headshot (used in rendered email signatures)."""
+    target = db.get(User, user_id)
+    if target is None or not target.photo_key:
+        raise HTTPException(status_code=404, detail="no image")
+    try:
+        data = storage.read_file(target.photo_key)
+    except Exception as err:
+        raise HTTPException(status_code=404, detail="no image") from err
+    return Response(
+        content=data,
+        media_type=target.photo_content_type or "image/png",
         headers={"Cache-Control": "public, max-age=300"},
     )
 

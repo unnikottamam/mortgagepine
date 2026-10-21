@@ -12,6 +12,42 @@ Icons (LinkedIn uses the standard mark, which Simple Icons no longer ships).
 from __future__ import annotations
 
 import html as html_lib
+from types import SimpleNamespace
+
+
+def resolve_brand(org, user, allow_agent_branding: bool):
+    """Pick the effective branding for an email from `user` (the agent) and `org`
+    (the brokerage). When the brokerage allows agent branding and the agent has
+    set a value, the agent's wins; otherwise the brokerage's is used. The
+    brokerage name + regulatory identity always come from the org.
+
+    Returns (brand, signature_src, use_agent_photo): `brand` is passed to
+    render_email_html in place of the org; `signature_src` is the signature
+    template to render; `use_agent_photo` says whether to use the agent's photo.
+    """
+    allow = bool(allow_agent_branding and user is not None)
+
+    def pick(attr: str):
+        agent_val = getattr(user, attr, None) if allow else None
+        return agent_val or getattr(org, attr, None)
+
+    brand = SimpleNamespace(
+        name=getattr(org, "name", None),
+        legal_name=getattr(org, "legal_name", None),
+        license_number=getattr(org, "license_number", None),
+        province=getattr(org, "province", None),
+        social_website=pick("social_website"),
+        social_linkedin=pick("social_linkedin"),
+        social_facebook=pick("social_facebook"),
+        social_instagram=pick("social_instagram"),
+        social_twitter=pick("social_twitter"),
+    )
+    signature_src = (
+        user.signature if (allow and getattr(user, "signature", None))
+        else getattr(org, "email_signature", None)
+    )
+    use_agent_photo = bool(allow and getattr(user, "photo_key", None))
+    return brand, signature_src, use_agent_photo
 
 # 24x24 single-path brand glyphs (filled). White fill is applied by the wrapper.
 _PATHS = {

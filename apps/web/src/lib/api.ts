@@ -135,6 +135,21 @@ export type OrgUser = {
   nmls_id?: string | null;
 };
 
+export type AgentProfile = {
+  name: string | null;
+  email: string;
+  title: string | null;
+  nmls_id: string | null;
+  signature: string | null;
+  social_website: string | null;
+  social_linkedin: string | null;
+  social_facebook: string | null;
+  social_instagram: string | null;
+  social_twitter: string | null;
+  has_photo: boolean;
+  branding_enabled: boolean;
+};
+
 export type ContactRow = {
   id: string;
   first_name: string;
@@ -891,6 +906,27 @@ export const api = {
   },
 
   deletePersonImage: (orgId: string) => apiDelete(`/v1/orgs/${orgId}/site/person-image`),
+
+  getMyProfile: () =>
+    apiGet<AgentProfile | null>(`/v1/users/me/profile`, null, { auth: true }),
+
+  updateMyProfile: (data: Partial<Omit<AgentProfile, "email" | "has_photo" | "branding_enabled">>) =>
+    apiPatch<AgentProfile>(`/v1/users/me/profile`, data),
+
+  uploadMyPhoto: async (formData: FormData): Promise<boolean> => {
+    try {
+      const res = await fetch(`${API_URL}/v1/users/me/photo`, {
+        method: "POST",
+        headers: { ...(await authHeader()) },
+        body: formData,
+      });
+      return res.ok;
+    } catch {
+      return false;
+    }
+  },
+
+  deleteMyPhoto: () => apiDelete(`/v1/users/me/photo`),
 
   getOrgSettings: (orgId: string) =>
     apiGet<OrgSettings>(

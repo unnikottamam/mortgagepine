@@ -287,6 +287,35 @@ class UserInviteOut(BaseModel):
     invite_link: str  # share with the invitee to set their password
 
 
+class AgentProfileOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    name: str | None = None
+    email: str
+    title: str | None = None
+    nmls_id: str | None = None
+    signature: str | None = None
+    social_website: str | None = None
+    social_linkedin: str | None = None
+    social_facebook: str | None = None
+    social_instagram: str | None = None
+    social_twitter: str | None = None
+    has_photo: bool = False
+    branding_enabled: bool = True  # whether the brokerage lets agents use their own
+
+
+class AgentProfileUpdate(BaseModel):
+    name: str | None = None
+    title: str | None = None
+    nmls_id: str | None = None
+    signature: str | None = None
+    social_website: str | None = None
+    social_linkedin: str | None = None
+    social_facebook: str | None = None
+    social_instagram: str | None = None
+    social_twitter: str | None = None
+
+
 class AcceptInviteIn(BaseModel):
     token: str
     password: str

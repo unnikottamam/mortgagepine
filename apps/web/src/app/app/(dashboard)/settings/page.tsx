@@ -1,6 +1,12 @@
 import Link from "next/link";
 import { revalidatePath } from "next/cache";
-import { api, type AvailabilityBlock, type OrgSettings, type SiteContent } from "@/lib/api";
+import {
+  api,
+  type AgentProfile,
+  type AvailabilityBlock,
+  type OrgSettings,
+  type SiteContent,
+} from "@/lib/api";
 import { getCurrentUser } from "@/lib/session";
 import { cn } from "@/lib/utils";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -10,6 +16,7 @@ import SiteForm from "./SiteForm";
 import CommissionForm from "./CommissionForm";
 import SignatureForm from "./SignatureForm";
 import SocialForm from "./SocialForm";
+import ProfileForm from "./ProfileForm";
 import BrokerageForm from "./BrokerageForm";
 import TeamManager from "./TeamManager";
 import AvailabilityCalendar from "./AvailabilityCalendar";
@@ -18,6 +25,7 @@ import { SecretField } from "@/components/secret-field";
 export const dynamic = "force-dynamic";
 
 const BASE_TABS = [
+  { key: "profile", label: "My profile" },
   { key: "website", label: "Public website" },
   { key: "calendar", label: "Calendar & booking" },
   { key: "commission", label: "Commission" },
@@ -38,12 +46,13 @@ export default async function SettingsPage({ searchParams }: PageProps<"/app/set
   const TABS = isAdmin ? [...BASE_TABS, ...ADMIN_TABS] : [...BASE_TABS];
   const sp = await searchParams;
   const tab = TABS.some((t) => t.key === sp?.tab) ? (sp!.tab as string) : "website";
-  const [settings, webhook, site, blocks, users] = await Promise.all([
+  const [settings, webhook, site, blocks, users, profile] = await Promise.all([
     api.getOrgSettings(orgId),
     api.getWebhookInfo(orgId),
     api.getSite(orgId),
     api.getAvailabilityBlocks(orgId),
     isAdmin ? api.getUsers(orgId) : Promise.resolve([]),
+    api.getMyProfile(),
   ]);
 
   async function save(data: Partial<OrgSettings>): Promise<boolean> {
@@ -76,6 +85,35 @@ export default async function SettingsPage({ searchParams }: PageProps<"/app/set
     const res = await api.createUser(u.organizationId, data);
     revalidatePath("/settings");
     return res?.invite_link ?? null;
+  }
+
+  async function saveProfile(
+    data: Partial<Omit<AgentProfile, "email" | "has_photo" | "branding_enabled">>,
+  ): Promise<boolean> {
+    "use server";
+    const u = await getCurrentUser();
+    if (!u) return false;
+    const res = await api.updateMyProfile(data);
+    revalidatePath("/settings");
+    return res !== null;
+  }
+
+  async function uploadMyPhoto(formData: FormData): Promise<boolean> {
+    "use server";
+    const u = await getCurrentUser();
+    if (!u) return false;
+    const ok = await api.uploadMyPhoto(formData);
+    revalidatePath("/settings");
+    return ok;
+  }
+
+  async function removeMyPhoto(): Promise<boolean> {
+    "use server";
+    const u = await getCurrentUser();
+    if (!u) return false;
+    const ok = await api.deleteMyPhoto();
+    revalidatePath("/settings");
+    return ok;
   }
 
   async function saveSite(data: Partial<SiteContent>): Promise<boolean> {
@@ -181,6 +219,20 @@ export default async function SettingsPage({ searchParams }: PageProps<"/app/set
           <CardTitle className="text-base">{active.label}</CardTitle>
         </CardHeader>
         <CardContent className="flex flex-col gap-6">
+          {active.key === "profile" &&
+            (profile ? (
+              <ProfileForm
+                profile={profile}
+                userId={user?.id ?? ""}
+                save={saveProfile}
+                preview={previewEmail}
+                uploadPhoto={uploadMyPhoto}
+                removePhoto={removeMyPhoto}
+              />
+            ) : (
+              <p className="text-muted-foreground text-sm">Could not load your profile.</p>
+            ))}
+
           {active.key === "website" && (
             <SiteForm
               site={site}
