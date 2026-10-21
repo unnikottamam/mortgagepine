@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import base64
 import csv
+import dataclasses
 import html as html_lib
 import io
 import logging
@@ -91,6 +92,7 @@ from app.schemas import (
     EmailSend,
     EnrollmentOut,
     EnrollRequest,
+    LandTransferIn,
     LeadApplicantInfo,
     LeadAssign,
     LeadConvertOut,
@@ -130,9 +132,11 @@ from app.schemas import (
 )
 from app.services import (
     audit,
+    calculators,
     checklist,
     email_render,
     ics,
+    qualification,
     routing,
     scheduling,
     storage,
@@ -3081,3 +3085,66 @@ def rsvp(
 def qualify_estimate(data: QualificationInput) -> dict:
     """Deterministic pre-qualification ESTIMATE (Phase 5). Not a lender approval."""
     return qualify(data).__dict__
+
+
+# --- Public calculator tools (Phase 2). Pure math, no auth — the same engines
+# power the public broker site and the in-app tools. ---
+@router.post("/calc/payment")
+def calc_payment(data: calculators.PaymentIn) -> dict:
+    """Periodic mortgage payment (Canadian semi-annual compounding)."""
+    if data.principal <= 0 or data.amortization_years <= 0:
+        raise HTTPException(status_code=422, detail="principal and amortization must be positive")
+    try:
+        return dataclasses.asdict(
+            calculators.payment(
+                data.principal, data.annual_rate, data.amortization_years, data.frequency
+            )
+        )
+    except ValueError as err:
+        raise HTTPException(status_code=422, detail=str(err)) from err
+
+
+@router.post("/calc/amortization")
+def calc_amortization(data: calculators.AmortizationIn) -> dict:
+    """Amortization schedule (yearly), optionally with a recurring extra payment."""
+    if data.principal <= 0 or data.amortization_years <= 0:
+        raise HTTPException(status_code=422, detail="principal and amortization must be positive")
+    try:
+        return dataclasses.asdict(
+            calculators.amortization(
+                data.principal, data.annual_rate, data.amortization_years,
+                data.frequency, max(0.0, data.extra_payment),
+            )
+        )
+    except ValueError as err:
+        raise HTTPException(status_code=422, detail=str(err)) from err
+
+
+@router.post("/calc/prepayment-penalty")
+def calc_prepayment_penalty(data: calculators.PrepaymentPenaltyIn) -> dict:
+    """Estimate the penalty to break a closed mortgage early (3-month vs IRD)."""
+    if data.balance <= 0 or data.months_remaining <= 0:
+        raise HTTPException(status_code=422, detail="balance and months remaining must be positive")
+    return dataclasses.asdict(
+        calculators.prepayment_penalty(
+            data.balance, data.annual_rate, data.months_remaining,
+            data.rate_type, data.comparison_rate,
+        )
+    )
+
+
+@router.post("/calc/land-transfer-tax")
+def calc_land_transfer_tax(data: LandTransferIn) -> dict:
+    """Land-transfer tax + first-time-buyer rebate for a purchase price."""
+    if data.price <= 0:
+        raise HTTPException(status_code=422, detail="price must be positive")
+    gross, rebate, net = qualification.compute_ltt(
+        data.price, data.province or "OTHER", data.first_time_buyer, data.toronto
+    )
+    return {
+        "province": (data.province or "OTHER").upper(),
+        "price": round(data.price, 2),
+        "gross_ltt": gross,
+        "rebate": rebate,
+        "net_ltt": net,
+    }

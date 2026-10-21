@@ -1011,6 +1011,13 @@ class EnrollRequest(BaseModel):
     sequence_id: str
 
 
+class LandTransferIn(BaseModel):
+    price: float
+    province: str | None = None  # ON | BC | AB | QC | MB | SK | NB | NS | PE | NL | OTHER
+    first_time_buyer: bool = False
+    toronto: bool = False
+
+
 class LoginIn(BaseModel):
     email: str
     password: str

@@ -1,0 +1,279 @@
+"""Deterministic mortgage calculators (Canadian conventions).
+
+Pure, testable functions — the payment-side companions to the affordability
+engine in `qualification.py` (which owns GDS/TDS, the stress test, CMHC premiums,
+land-transfer tax and closing costs; reused here, not duplicated).
+
+Canadian fixed-rate mortgages compound interest SEMI-ANNUALLY, not in advance.
+So the periodic rate for a payment frequency with m payments/year is
+    i = (1 + j/2) ** (2/m) - 1
+where j is the nominal annual rate. This differs from the US monthly-compounding
+convention and materially changes the payment — get it right.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+
+# Payment frequencies: label -> (payments per year, accelerated?). Accelerated
+# options derive the payment from the MONTHLY payment (so you pay the equivalent
+# of 13 monthly payments a year), which shortens the amortization.
+FREQUENCIES: dict[str, tuple[int, bool]] = {
+    "monthly": (12, False),
+    "semimonthly": (24, False),
+    "biweekly": (26, False),
+    "accelerated_biweekly": (26, True),
+    "weekly": (52, False),
+    "accelerated_weekly": (52, True),
+}
+
+SEMI_ANNUAL_COMPOUNDING = 2
+
+
+# --- Request dataclasses (used directly as FastAPI request bodies, like
+# QualificationInput). Rates are fractions, e.g. 0.0499 = 4.99%. ---
+@dataclass
+class PaymentIn:
+    principal: float
+    annual_rate: float = 0.05
+    amortization_years: int = 25
+    frequency: str = "monthly"
+
+
+@dataclass
+class AmortizationIn:
+    principal: float
+    annual_rate: float = 0.05
+    amortization_years: int = 25
+    frequency: str = "monthly"
+    extra_payment: float = 0.0
+
+
+@dataclass
+class PrepaymentPenaltyIn:
+    balance: float
+    annual_rate: float
+    months_remaining: int
+    rate_type: str = "fixed"
+    comparison_rate: float | None = None
+
+
+def periodic_rate(annual_nominal: float, payments_per_year: int) -> float:
+    """Per-period rate under Canadian semi-annual compounding."""
+    if annual_nominal <= 0:
+        return 0.0
+    base = 1 + annual_nominal / SEMI_ANNUAL_COMPOUNDING
+    return base ** (SEMI_ANNUAL_COMPOUNDING / payments_per_year) - 1
+
+
+def level_payment(principal: float, periodic: float, n_payments: int) -> float:
+    """Blended payment that amortizes `principal` over `n_payments` periods."""
+    if n_payments <= 0:
+        return 0.0
+    if periodic == 0:
+        return principal / n_payments
+    return principal * periodic / (1 - (1 + periodic) ** -n_payments)
+
+
+@dataclass
+class PaymentResult:
+    frequency: str
+    payments_per_year: int
+    payment: float
+    periodic_rate: float
+    n_payments: int  # scheduled payments over the amortization
+    total_paid: float
+    total_interest: float
+    effective_amortization_months: int  # may be < nominal for accelerated plans
+
+
+def payment(
+    principal: float, annual_rate: float, amortization_years: int, frequency: str = "monthly"
+) -> PaymentResult:
+    """Periodic payment for a mortgage, honouring accelerated plans."""
+    if frequency not in FREQUENCIES:
+        raise ValueError(f"unknown frequency: {frequency}")
+    ppy, accelerated = FREQUENCIES[frequency]
+    nominal_n = amortization_years * ppy
+    per = periodic_rate(annual_rate, ppy)
+
+    if accelerated:
+        # Accelerated = the matching monthly payment, split across the period.
+        monthly_per = periodic_rate(annual_rate, 12)
+        monthly_pmt = level_payment(principal, monthly_per, amortization_years * 12)
+        pmt = monthly_pmt / (2 if ppy == 26 else 4)
+        n = _payoff_periods(principal, per, pmt)
+    else:
+        pmt = level_payment(principal, per, nominal_n)
+        n = nominal_n
+
+    total_paid = pmt * n
+    return PaymentResult(
+        frequency=frequency,
+        payments_per_year=ppy,
+        payment=round(pmt, 2),
+        periodic_rate=round(per, 8),
+        n_payments=n,
+        total_paid=round(total_paid, 2),
+        total_interest=round(total_paid - principal, 2),
+        effective_amortization_months=round(n / ppy * 12),
+    )
+
+
+def _payoff_periods(principal: float, periodic: float, pmt: float) -> int:
+    """How many periods a fixed payment takes to clear a balance (ceil)."""
+    if pmt <= 0:
+        return 0
+    bal = principal
+    n = 0
+    # Cap the loop so a too-small payment can't spin forever.
+    while bal > 0 and n < 100_000:
+        bal = bal * (1 + periodic) - pmt
+        n += 1
+    return n
+
+
+@dataclass
+class ScheduleYear:
+    year: int
+    interest: float
+    principal: float
+    balance: float  # at year end
+
+
+@dataclass
+class AmortizationResult:
+    frequency: str
+    payment: float
+    n_payments: int
+    total_interest: float
+    payoff_months: int
+    years: list[ScheduleYear]
+    # Only when an extra payment is applied — the baseline (no-extra) comparison:
+    baseline_total_interest: float | None = None
+    baseline_payoff_months: int | None = None
+    interest_saved: float | None = None
+    months_saved: int | None = None
+
+
+def _run_schedule(
+    principal: float, periodic: float, pmt: float, ppy: int, extra: float = 0.0
+) -> tuple[list[ScheduleYear], float, int]:
+    """Amortize to zero; return (yearly rows, total interest, payoff periods)."""
+    bal = principal
+    total_interest = 0.0
+    years: list[ScheduleYear] = []
+    yr_int = yr_prin = 0.0
+    n = 0
+    while bal > 0 and n < 100_000:
+        interest = bal * periodic
+        pay = min(pmt + extra, bal + interest)
+        principal_paid = pay - interest
+        bal = bal - principal_paid
+        total_interest += interest
+        yr_int += interest
+        yr_prin += principal_paid
+        n += 1
+        if n % ppy == 0 or bal <= 0:
+            years.append(ScheduleYear(
+                year=(n + ppy - 1) // ppy,
+                interest=round(yr_int, 2),
+                principal=round(yr_prin, 2),
+                balance=round(max(bal, 0.0), 2),
+            ))
+            yr_int = yr_prin = 0.0
+    return years, round(total_interest, 2), n
+
+
+def amortization(
+    principal: float,
+    annual_rate: float,
+    amortization_years: int,
+    frequency: str = "monthly",
+    extra_payment: float = 0.0,
+) -> AmortizationResult:
+    """Full amortization, optionally with a recurring extra payment per period.
+
+    When `extra_payment` > 0 the result also reports the interest and time saved
+    versus the same mortgage with no extra payment.
+    """
+    base = payment(principal, annual_rate, amortization_years, frequency)
+    ppy, accelerated = FREQUENCIES[frequency]
+    per = periodic_rate(annual_rate, ppy)
+    # Amortize with the UNROUNDED payment so a level mortgage clears in exactly its
+    # term (rounding the payment to cents would otherwise add a tiny final period).
+    if accelerated:
+        sched_pmt = (level_payment(principal, periodic_rate(annual_rate, 12),
+                                   amortization_years * 12) / (2 if ppy == 26 else 4))
+    else:
+        sched_pmt = level_payment(principal, per, amortization_years * ppy)
+
+    years, total_interest, n = _run_schedule(principal, per, sched_pmt, ppy, extra_payment)
+    result = AmortizationResult(
+        frequency=frequency,
+        payment=base.payment,
+        n_payments=n,
+        total_interest=total_interest,
+        payoff_months=round(n / ppy * 12),
+        years=years,
+    )
+    if extra_payment > 0:
+        _b_years, b_interest, b_n = _run_schedule(principal, per, sched_pmt, ppy, 0.0)
+        result.baseline_total_interest = b_interest
+        result.baseline_payoff_months = round(b_n / ppy * 12)
+        result.interest_saved = round(b_interest - total_interest, 2)
+        result.months_saved = result.baseline_payoff_months - result.payoff_months
+    return result
+
+
+@dataclass
+class PrepaymentPenaltyResult:
+    rate_type: str
+    three_month_interest: float
+    ird: float
+    penalty: float
+    method: str  # which one applied
+    notes: list[str] = field(default_factory=list)
+
+
+def prepayment_penalty(
+    balance: float,
+    annual_rate: float,
+    months_remaining: int,
+    rate_type: str = "fixed",
+    comparison_rate: float | None = None,
+) -> PrepaymentPenaltyResult:
+    """Estimate the penalty to break a closed mortgage early.
+
+    - Variable: typically 3 months' interest.
+    - Fixed: the GREATER of 3 months' interest and the interest-rate differential
+      (IRD). IRD here uses the common broker approximation
+      `balance * (rate - comparison_rate) * months_remaining/12`, where
+      `comparison_rate` is the lender's current rate for a term matching the time
+      left. Big-bank posted-rate IRD can be materially higher — an estimate only.
+    """
+    rate_type = (rate_type or "fixed").lower()
+    three_month = balance * annual_rate * 3 / 12
+    ird = 0.0
+    notes = ["ESTIMATE ONLY — your lender's actual method (esp. posted-rate IRD) may differ."]
+    if rate_type == "fixed":
+        cmp_rate = comparison_rate if comparison_rate is not None else annual_rate
+        diff = annual_rate - cmp_rate
+        ird = max(0.0, balance * diff * months_remaining / 12)
+        if diff <= 0:
+            notes.append("Current rates are at/above your rate, so IRD is zero; 3-month interest applies.")
+        penalty = max(three_month, ird)
+        method = "ird" if ird >= three_month else "three_month_interest"
+    else:
+        penalty = three_month
+        method = "three_month_interest"
+        notes.append("Variable-rate mortgages are typically a flat 3 months' interest.")
+
+    return PrepaymentPenaltyResult(
+        rate_type=rate_type,
+        three_month_interest=round(three_month, 2),
+        ird=round(ird, 2),
+        penalty=round(penalty, 2),
+        method=method,
+        notes=notes,
+    )
