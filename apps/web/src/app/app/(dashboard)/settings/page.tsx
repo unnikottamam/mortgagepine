@@ -225,7 +225,6 @@ export default async function SettingsPage({ searchParams }: PageProps<"/app/set
                 profile={profile}
                 userId={user?.id ?? ""}
                 save={saveProfile}
-                preview={previewEmail}
                 uploadPhoto={uploadMyPhoto}
                 removePhoto={removeMyPhoto}
               />

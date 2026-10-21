@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Globe, Link2 } from "lucide-react";
@@ -24,7 +24,6 @@ export default function ProfileForm({
   profile,
   userId,
   save,
-  preview,
   uploadPhoto,
   removePhoto,
 }: {
@@ -33,11 +32,6 @@ export default function ProfileForm({
   save: (
     data: Partial<Omit<AgentProfile, "email" | "has_photo" | "branding_enabled">>,
   ) => Promise<boolean>;
-  preview: (data: {
-    subject: string;
-    body: string;
-    signature?: string;
-  }) => Promise<{ subject: string; html: string } | null>;
   uploadPhoto: (formData: FormData) => Promise<boolean>;
   removePhoto: () => Promise<boolean>;
 }) {
@@ -52,30 +46,11 @@ export default function ProfileForm({
       SOCIAL_FIELDS.map((f) => [f.key, profile[f.key] ?? ""]),
     ),
   });
-  const [, startPreview] = useTransition();
-  const [html, setHtml] = useState<string | null>(null);
   const enabled = profile.branding_enabled;
 
   function set(k: string, v: string) {
     setForm((f) => ({ ...f, [k]: v }));
   }
-
-  // Live signature preview — rendered as the acting agent, so it reflects the
-  // agent's own branding exactly as a real send will (when the brokerage allows).
-  useEffect(() => {
-    if (!enabled) return;
-    const t = setTimeout(() => {
-      startPreview(async () => {
-        const r = await preview({
-          subject: "",
-          body: "{{signature}}",
-          signature: form.signature || undefined,
-        });
-        setHtml(r?.html ?? null);
-      });
-    }, 400);
-    return () => clearTimeout(t);
-  }, [form.signature, preview, enabled]);
 
   function submit() {
     start(async () => {
@@ -242,24 +217,10 @@ export default function ProfileForm({
           <p className="text-muted-foreground text-xs">
             Leave blank to use the brokerage default. Merge fields like{" "}
             <code className="text-xs">{"{{agent}}"}</code> and{" "}
-            <code className="text-xs">{"{{broker}}"}</code> work here too.
+            <code className="text-xs">{"{{broker}}"}</code> work here too. See it rendered in the{" "}
+            <strong>Email signature</strong> tab.
           </p>
         </div>
-        {enabled && (
-          <div className="flex flex-col gap-1.5">
-            <p className="text-muted-foreground text-xs font-medium">
-              Preview — your signature in a sent email
-            </p>
-            <div className="overflow-hidden rounded-lg border">
-              <iframe
-                title="Signature preview"
-                className="h-80 w-full bg-white"
-                sandbox=""
-                srcDoc={html ?? ""}
-              />
-            </div>
-          </div>
-        )}
       </div>
 
       <Button type="button" className="w-fit" onClick={submit} disabled={pending}>
