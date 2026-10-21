@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Plus } from "lucide-react";
-import type { Deal, DealCreateInput, DealDetailsUpdate } from "@/lib/api";
+import type { Deal, DealCreateInput, DealDetailsUpdate, MortgageSegment } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
@@ -20,11 +20,13 @@ export default function DealsPanel({
   contactId,
   create,
   save,
+  segments = [],
 }: {
   deals: Deal[];
   contactId: string;
   create: (data: DealCreateInput) => Promise<boolean>;
   save: (dealId: string, data: DealDetailsUpdate) => Promise<boolean>;
+  segments?: MortgageSegment[];
 }) {
   const [creating, setCreating] = useState(false);
 
@@ -52,7 +54,12 @@ export default function DealsPanel({
             <DialogTitle>New deal</DialogTitle>
             <DialogDescription>Start a mortgage application for this contact.</DialogDescription>
           </DialogHeader>
-          <NewDealForm create={create} onDone={() => setCreating(false)} contactId={contactId} />
+          <NewDealForm
+            create={create}
+            onDone={() => setCreating(false)}
+            contactId={contactId}
+            segments={segments}
+          />
         </DialogContent>
       </Dialog>
     </Card>

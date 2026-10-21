@@ -139,6 +139,7 @@ from app.services import (
     qualification,
     routing,
     scheduling,
+    segments,
     storage,
     templating,
 )
@@ -810,6 +811,8 @@ def _deal_out(
         loan_amount=loan,
         interest_rate=float(deal.interest_rate) if deal.interest_rate is not None else None,
         product=deal.product,
+        segment=deal.segment,
+        segment_label=segments.label(deal.segment),
         lender=deal.lender,
         closing_date=deal.closing_date,
         commission_rate=float(rate),
@@ -921,11 +924,13 @@ def update_deal_details(
         raise HTTPException(status_code=404, detail="deal not found")
 
     data = payload.model_dump(exclude_unset=True)
-    for field in ("loan_amount", "interest_rate", "product", "lender", "closing_date",
-                  "commission_rate"):
+    if "segment" in data and not segments.is_valid(data["segment"]):
+        raise HTTPException(status_code=422, detail="unknown mortgage segment")
+    for field in ("loan_amount", "interest_rate", "product", "segment", "lender",
+                  "closing_date", "commission_rate"):
         if field in data:
             value = data[field]
-            if field in ("product", "lender") and isinstance(value, str):
+            if field in ("product", "lender", "segment") and isinstance(value, str):
                 value = value.strip() or None
             setattr(deal, field, value)
     if data:
@@ -959,6 +964,8 @@ def create_deal(
         stage = DealStage(payload.stage)
     except ValueError as err:
         raise HTTPException(status_code=422, detail="invalid stage") from err
+    if not segments.is_valid(payload.segment):
+        raise HTTPException(status_code=422, detail="unknown mortgage segment")
 
     deal = Deal(
         organization_id=org_id,
@@ -966,6 +973,7 @@ def create_deal(
         owner_id=contact.owner_id or user.id,
         stage=stage,
         product=(payload.product or "").strip() or None,
+        segment=payload.segment or None,
         loan_amount=payload.loan_amount,
         interest_rate=payload.interest_rate,
         lender=(payload.lender or "").strip() or None,
@@ -3079,6 +3087,13 @@ def rsvp(
         start_at=meeting.start_at if meeting else datetime.now(UTC),
         status=status.value,
     )
+
+
+@router.get("/segments")
+def list_segments() -> dict:
+    """The catalog of mortgage product segments (residential/commercial/farm/…),
+    each with its headline qualifying rules. Public — powers deal-type pickers."""
+    return {"categories": segments.CATEGORIES, "segments": segments.all_segments()}
 
 
 @router.post("/qualify")

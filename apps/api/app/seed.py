@@ -127,7 +127,7 @@ def main() -> None:
         # Primary deal with TWO applicants (multi-applicant demo), full financials.
         dev_deal = Deal(
             id="dev-deal", organization_id="dev-org", contact_id=jordan.id,
-            owner_id=jordan.owner_id,
+            owner_id=jordan.owner_id, segment="residential_purchase_insured",
             stage=DealStage.PRE_APPROVAL, loan_amount=620_000, interest_rate=0.0479,
             product="5yr Fixed · 25yr amortization", lender="RBC",
             closing_date=now + timedelta(days=45),
@@ -143,13 +143,13 @@ def main() -> None:
 
         # A spread of single-applicant deals so the pipeline board is populated.
         spread = [
-            ("Morgan Lee", DealStage.INQUIRY, 540_000, "5yr Variable · 30yr amortization", "Scotiabank", None),
-            ("Priya Shah", DealStage.APPLICATION, 375_000, "3yr Fixed · 25yr amortization", "TD", 0.015),
-            ("Chen Wu", DealStage.UNDERWRITING, 610_000, "5yr Fixed · 30yr amortization", "BMO", None),
-            ("Alex Kim", DealStage.CLEAR_TO_CLOSE, 285_000, "5yr Fixed · high-ratio insured", "CIBC", None),
-            ("Dana Flores", DealStage.FUNDED, 499_000, "5yr Fixed · 25yr amortization", "RBC", None),
+            ("Morgan Lee", DealStage.INQUIRY, 540_000, "5yr Variable · 30yr amortization", "Scotiabank", None, "residential_purchase_conventional"),
+            ("Priya Shah", DealStage.APPLICATION, 375_000, "3yr Fixed · 25yr amortization", "TD", 0.015, "residential_refinance"),
+            ("Chen Wu", DealStage.UNDERWRITING, 610_000, "5yr Fixed · 30yr amortization", "BMO", None, "residential_rental"),
+            ("Alex Kim", DealStage.CLEAR_TO_CLOSE, 285_000, "5yr Fixed · high-ratio insured", "CIBC", None, "residential_purchase_insured"),
+            ("Dana Flores", DealStage.FUNDED, 499_000, "Commercial · multi-residential", "RBC", None, "commercial_multi_residential"),
         ]
-        for i, (full, stage, amount, product, lender, comm) in enumerate(spread):
+        for i, (full, stage, amount, product, lender, comm, segment) in enumerate(spread):
             first, _, last = full.partition(" ")
             c = Contact(id=f"dev-contact-{i}", first_name=first, last_name=last or None,
                         email=f"{first.lower()}@example.com", phone=f"41655510{i}0",
@@ -157,7 +157,7 @@ def main() -> None:
             db.add(c)
             db.flush()
             d = Deal(id=f"dev-deal-{i}", organization_id="dev-org", contact_id=c.id,
-                     owner_id=c.owner_id,
+                     owner_id=c.owner_id, segment=segment,
                      stage=stage, loan_amount=amount, product=product, lender=lender,
                      interest_rate=0.0499, commission_rate=comm,
                      closing_date=(now + timedelta(days=20 + i * 5) if stage == DealStage.FUNDED else None))

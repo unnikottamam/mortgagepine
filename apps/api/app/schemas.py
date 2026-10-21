@@ -343,6 +343,8 @@ class DealOut(BaseModel):
     loan_amount: float | None = None
     interest_rate: float | None = None
     product: str | None = None
+    segment: str | None = None
+    segment_label: str | None = None
     lender: str | None = None
     closing_date: datetime | None = None
     commission_rate: float  # effective rate (deal override or org default), fraction
@@ -360,6 +362,7 @@ class DealUpdate(BaseModel):
     loan_amount: float | None = None
     interest_rate: float | None = None
     product: str | None = None
+    segment: str | None = None
     lender: str | None = None
     closing_date: datetime | None = None
     commission_rate: float | None = None
@@ -411,6 +414,7 @@ class ApplicantUpdate(BaseModel):
 class DealCreate(BaseModel):
     contact_id: str
     product: str | None = None
+    segment: str | None = None
     loan_amount: float | None = None
     interest_rate: float | None = None
     lender: str | None = None

@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import type { DealCreateInput } from "@/lib/api";
+import type { DealCreateInput, MortgageSegment } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -12,7 +12,7 @@ import { FieldError } from "@/components/field-error";
 import { DatePicker } from "@/components/date-picker";
 import ContactPicker, { type NewContactInput, type PickerContact } from "@/components/contact-picker";
 import {
-  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
+  Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
 
 // Stages an agent can start a deal in (active lifecycle; LOST/POST_CLOSE excluded).
@@ -36,6 +36,7 @@ export function NewDealForm({
   contacts,
   contactId,
   createContact,
+  segments = [],
 }: {
   create: (data: DealCreateInput) => Promise<boolean>;
   onDone: () => void;
@@ -45,18 +46,22 @@ export function NewDealForm({
   contactId?: string;
   // When provided alongside `contacts`, the picker can also create a new contact.
   createContact?: (data: NewContactInput) => Promise<PickerContact | null>;
+  // Mortgage-segment catalog (residential/commercial/farm/…); enables the picker.
+  segments?: MortgageSegment[];
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [form, setForm] = useState({
     contact_id: contactId ?? "",
     stage: "INQUIRY",
+    segment: "",
     product: "",
     loan_amount: "",
     interest_rate: "",
     lender: "",
     closing_date: "",
   });
+  const selectedSegment = segments.find((s) => s.code === form.segment);
   const [override, setOverride] = useState(false);
   const [commission, setCommission] = useState("");
   const [errors, setErrors] = useState<Errors>({});
@@ -86,6 +91,7 @@ export function NewDealForm({
     const data: DealCreateInput = {
       contact_id: form.contact_id,
       stage: form.stage,
+      segment: form.segment || null,
       product: form.product.trim() || null,
       loan_amount: loan,
       interest_rate: rate != null ? rate / 100 : null,
@@ -140,6 +146,50 @@ export function NewDealForm({
               </Select>
             )}
             <FieldError id="new-deal-contact-err" message={errors.contact_id} />
+          </div>
+        )}
+        {segments.length > 0 && (
+          <div className="flex flex-col gap-1.5 sm:col-span-2">
+            <Label>Mortgage type</Label>
+            <Select value={form.segment} onValueChange={(v) => v && set("segment", String(v))}>
+              <SelectTrigger><SelectValue placeholder="Select a segment (optional)" /></SelectTrigger>
+              <SelectContent>
+                {Object.entries(
+                  segments.reduce<Record<string, typeof segments>>((acc, s) => {
+                    (acc[s.category] ??= []).push(s);
+                    return acc;
+                  }, {}),
+                ).map(([cat, items]) => (
+                  <SelectGroup key={cat}>
+                    <SelectLabel className="capitalize">{cat.replace(/_/g, " ")}</SelectLabel>
+                    {items.map((s) => (
+                      <SelectItem key={s.code} value={s.code}>{s.label}</SelectItem>
+                    ))}
+                  </SelectGroup>
+                ))}
+              </SelectContent>
+            </Select>
+            {selectedSegment && (
+              <div className="bg-muted/40 mt-1 flex flex-col gap-1 rounded-md border p-2.5 text-xs">
+                <p className="text-muted-foreground">{selectedSegment.description}</p>
+                <div className="text-muted-foreground flex flex-wrap gap-x-3 gap-y-0.5">
+                  <span>Down: <strong className="text-foreground">{selectedSegment.min_down_label}</strong></span>
+                  {selectedSegment.max_ltv != null && (
+                    <span>Max LTV: <strong className="text-foreground">{Math.round(selectedSegment.max_ltv * 100)}%</strong></span>
+                  )}
+                  {selectedSegment.max_amortization_years != null && (
+                    <span>Max amort: <strong className="text-foreground">{selectedSegment.max_amortization_years}yr</strong></span>
+                  )}
+                  <span>Qualifies on: <strong className="text-foreground">{selectedSegment.qualifying_method}</strong></span>
+                  <span>Insurable: <strong className="text-foreground">{selectedSegment.insurable ? "yes" : "no"}</strong></span>
+                </div>
+                {selectedSegment.highlights.length > 0 && (
+                  <ul className="text-muted-foreground mt-0.5 list-disc pl-4">
+                    {selectedSegment.highlights.map((h, i) => <li key={i}>{h}</li>)}
+                  </ul>
+                )}
+              </div>
+            )}
           </div>
         )}
         <div className="flex flex-col gap-1.5">

@@ -143,6 +143,8 @@ export type Deal = {
   loan_amount: number | null;
   interest_rate: number | null;
   product: string | null;
+  segment: string | null;
+  segment_label: string | null;
   lender: string | null;
   closing_date: string | null;
   commission_rate: number; // effective rate (deal override or org default), fraction
@@ -157,6 +159,7 @@ export type DealDetailsUpdate = {
   loan_amount?: number | null;
   interest_rate?: number | null;
   product?: string | null;
+  segment?: string | null;
   lender?: string | null;
   closing_date?: string | null;
   commission_rate?: number | null;
@@ -166,11 +169,30 @@ export type DealCreateInput = {
   contact_id: string;
   stage?: string;
   product?: string | null;
+  segment?: string | null;
   loan_amount?: number | null;
   interest_rate?: number | null;
   lender?: string | null;
   closing_date?: string | null;
   commission_rate?: number | null;
+};
+
+export type MortgageSegment = {
+  code: string;
+  category: string;
+  label: string;
+  description: string;
+  qualifying_method: string;
+  min_down_label: string;
+  max_ltv: number | null;
+  max_amortization_years: number | null;
+  insurable: boolean;
+  highlights: string[];
+};
+
+export type SegmentCatalog = {
+  categories: Record<string, string>;
+  segments: MortgageSegment[];
 };
 
 export type Lead = {
@@ -720,6 +742,9 @@ export const api = {
 
   qualify: (input: QualificationInput) =>
     apiPost<QualificationResult>(`/v1/qualify`, input),
+
+  getSegments: () =>
+    apiGet<SegmentCatalog>(`/v1/segments`, { categories: {}, segments: [] }, {}),
 
   calcPayment: (input: PaymentInput) =>
     apiPost<PaymentResult>(`/v1/calc/payment`, input),

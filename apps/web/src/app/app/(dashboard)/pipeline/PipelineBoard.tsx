@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 import { Plus, ArrowRightLeft } from "lucide-react";
-import type { Deal, DealCreateInput } from "@/lib/api";
+import type { Deal, DealCreateInput, MortgageSegment } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import {
@@ -46,6 +46,7 @@ export default function PipelineBoard({
   createDeal,
   contacts,
   createContact,
+  segments,
 }: {
   initialDeals: Deal[];
   moveDeal: (dealId: string, stage: string) => Promise<boolean>;
@@ -54,6 +55,7 @@ export default function PipelineBoard({
   createContact: (
     data: { first_name: string; last_name?: string; email?: string; phone?: string },
   ) => Promise<{ id: string; name: string } | null>;
+  segments: MortgageSegment[];
 }) {
   const [deals, setDeals] = useState<Deal[]>(initialDeals);
   const [dragId, setDragId] = useState<string | null>(null);
@@ -110,6 +112,7 @@ export default function PipelineBoard({
             onDone={() => setCreating(false)}
             contacts={contacts}
             createContact={createContact}
+            segments={segments}
           />
         </DialogContent>
       </Dialog>
@@ -166,6 +169,11 @@ export default function PipelineBoard({
                     <p className="text-muted-foreground mt-0.5 text-xs">
                       ~{money.format(d.expected_commission)} commission
                     </p>
+                  )}
+                  {d.segment_label && (
+                    <span className="bg-muted text-muted-foreground mt-1.5 inline-block rounded px-1.5 py-0.5 text-[11px] font-medium">
+                      {d.segment_label}
+                    </span>
                   )}
                   {d.product && (
                     <p className="text-muted-foreground mt-1 text-xs">{d.product}</p>

@@ -276,6 +276,9 @@ class Deal(AuditMixin, Base):
     # Per-deal commission rate override (fraction). None => use the org default.
     commission_rate: Mapped[Decimal | None] = mapped_column(Numeric(6, 4), nullable=True)
     product: Mapped[str | None] = mapped_column(String, nullable=True)
+    # Mortgage segment/product type (see services/segments.py), e.g.
+    # "residential_purchase_insured", "commercial_multi_residential", "agricultural_farm".
+    segment: Mapped[str | None] = mapped_column(String, nullable=True)
     lender: Mapped[str | None] = mapped_column(String, nullable=True)
     closing_date: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
