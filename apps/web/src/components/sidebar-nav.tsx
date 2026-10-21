@@ -14,6 +14,7 @@ import {
   Settings,
   BarChart3,
   ScrollText,
+  Building2,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -31,11 +32,14 @@ const ITEMS = [
   { label: "Settings", href: "/settings", icon: Settings },
 ];
 
-export function SidebarNav() {
+export function SidebarNav({ platform = false }: { platform?: boolean }) {
   const pathname = usePathname();
+  const items = platform
+    ? [...ITEMS, { label: "Platform", href: "/platform", icon: Building2 }]
+    : ITEMS;
   return (
     <nav aria-label="Primary" className="flex flex-col gap-1">
-      {ITEMS.map(({ label, href, icon: Icon }) => {
+      {items.map(({ label, href, icon: Icon }) => {
         const active = href === "/" ? pathname === "/" : pathname.startsWith(href);
         return (
           <Link

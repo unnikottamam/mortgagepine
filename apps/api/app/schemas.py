@@ -1029,6 +1029,49 @@ class MeOut(BaseModel):
     name: str | None = None
     role: str
     organization_id: str
+    is_platform_admin: bool = False
+
+
+class PlatformOrgRow(BaseModel):
+    """A brokerage as seen from the platform operator console."""
+
+    id: str
+    name: str
+    slug: str
+    province: str | None = None
+    users: int
+    leads: int
+    contacts: int
+    deals: int
+    created_at: datetime
+
+
+class PlatformOrgCreate(BaseModel):
+    name: str
+    owner_email: str | None = None  # optional: also invite an owner
+    owner_name: str | None = None
+
+    @field_validator("name")
+    @classmethod
+    def _name(cls, v: str) -> str:
+        v = (v or "").strip()
+        if not v:
+            raise ValueError("brokerage name is required")
+        return v
+
+
+class PlatformOrgCreated(BaseModel):
+    id: str
+    name: str
+    slug: str
+    owner_invite_link: str | None = None
+
+
+class ImpersonateOut(BaseModel):
+    access_token: str
+    organization_id: str
+    organization_name: str
+    acting_as_email: str
 
 
 class RegisterIn(BaseModel):

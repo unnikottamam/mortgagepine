@@ -90,6 +90,22 @@ def main() -> None:
         db.add_all([owner, agent])
         db.flush()
 
+        # 2b) Platform operator (MortgagePine staff) — its own org so it never
+        # appears in a brokerage's team list. Cross-tenant powers come from the
+        # is_platform_admin flag, not from org membership.
+        platform_org = Organization(
+            id="platform-org", name="MortgagePine", slug="platform",
+            legal_name="MortgagePine Technologies Inc.",
+        )
+        db.add(platform_org)
+        db.flush()
+        db.add(User(
+            id="platform-user", email="super@mortgagepine.test", name="Platform Operator",
+            password_hash=_pw(), role=Role.OWNER, organization_id="platform-org",
+            is_platform_admin=True,
+        ))
+        db.flush()
+
         # 3) From here on, stamp created_by / updated_by = owner (as a real request would).
         set_session_actor(db, owner.id)
 
@@ -236,7 +252,8 @@ def main() -> None:
 
         db.commit()
         print("Reset + seeded 'Acme Mortgage' — login owner@acme.test / password123 "
-              "(plus agent@acme.test). All rows stamped created_by/updated_by = owner.")
+              "(plus agent@acme.test, and platform super@mortgagepine.test). "
+              "All rows stamped created_by/updated_by = owner.")
     finally:
         db.close()
 

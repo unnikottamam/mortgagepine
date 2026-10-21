@@ -4,6 +4,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.api.auth import router as auth_router
+from app.api.platform import router as platform_router
 from app.api.portal import router as portal_router
 from app.api.routes import router
 from app.api.webhooks import router as webhooks_router
@@ -27,6 +28,7 @@ app.include_router(auth_router)
 app.include_router(router)
 app.include_router(webhooks_router)
 app.include_router(portal_router)
+app.include_router(platform_router)
 
 
 @app.get("/health")

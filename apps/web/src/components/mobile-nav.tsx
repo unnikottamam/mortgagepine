@@ -6,7 +6,7 @@ import { Menu, X, TreePine } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { SidebarNav } from "@/components/sidebar-nav";
 
-export function MobileNav() {
+export function MobileNav({ platform = false }: { platform?: boolean }) {
   const [open, setOpen] = useState(false);
 
   // Close on Escape; lock body scroll while open.
@@ -52,7 +52,7 @@ export function MobileNav() {
               </div>
               {/* Clicking any nav link dismisses the drawer. */}
               <div onClick={() => setOpen(false)}>
-                <SidebarNav />
+                <SidebarNav platform={platform} />
               </div>
             </div>
           </div>,

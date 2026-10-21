@@ -174,6 +174,12 @@ class User(AuditMixin, Base):
     password_hash: Mapped[str | None] = mapped_column(String, nullable=True)
     role: Mapped[Role] = mapped_column(SAEnum(Role), default=Role.AGENT)
     nmls_id: Mapped[str | None] = mapped_column(String, nullable=True)
+    # Platform operator (MortgagePine staff) — a cross-tenant role for support,
+    # provisioning and billing. Lives on a separate plane from brokerage roles
+    # (OWNER/ADMIN/AGENT) and is never assignable through a tenant's own UI.
+    is_platform_admin: Mapped[bool] = mapped_column(
+        Boolean, default=False, server_default="false"
+    )
     # Personal branding — used in this agent's emails when the brokerage allows
     # it (org.allow_agent_branding), otherwise the brokerage's branding is used.
     title: Mapped[str | None] = mapped_column(String, nullable=True)  # e.g. "Mortgage Agent"

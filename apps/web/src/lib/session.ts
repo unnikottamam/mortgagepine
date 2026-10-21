@@ -11,6 +11,7 @@ export type SessionUser = {
   name: string | null;
   role: Role;
   organizationId: string;
+  isPlatformAdmin: boolean;
 };
 
 /** The signed-in user, or null. Validates the JWT cookie against the API. */
@@ -27,6 +28,7 @@ export async function getCurrentUser(): Promise<SessionUser | null> {
     name: me.name,
     role: me.role as Role,
     organizationId: me.organization_id,
+    isPlatformAdmin: me.is_platform_admin,
   };
 }
 

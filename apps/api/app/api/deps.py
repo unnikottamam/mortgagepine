@@ -58,3 +58,13 @@ def require_admin(user: User, organization_id: str) -> None:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN, detail="requires an admin role"
         )
+
+
+def require_platform(user: User = Depends(get_current_user)) -> User:
+    """Gate a route to MortgagePine platform staff (cross-tenant). Deliberately
+    separate from brokerage roles — a tenant OWNER is not a platform admin."""
+    if not user.is_platform_admin:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN, detail="platform operators only"
+        )
+    return user

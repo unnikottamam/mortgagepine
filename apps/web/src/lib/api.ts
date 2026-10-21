@@ -72,6 +72,19 @@ export type Me = {
   name: string | null;
   role: string;
   organization_id: string;
+  is_platform_admin: boolean;
+};
+
+export type PlatformOrg = {
+  id: string;
+  name: string;
+  slug: string;
+  province: string | null;
+  users: number;
+  leads: number;
+  contacts: number;
+  deals: number;
+  created_at: string;
 };
 
 export type Deal = {
@@ -1051,4 +1064,22 @@ export const api = {
       return null;
     }
   },
+
+  // --- Platform operator (cross-tenant) ---
+  getPlatformOrgs: () =>
+    apiGet<PlatformOrg[]>(`/v1/platform/orgs`, [], { auth: true }),
+
+  createPlatformOrg: (data: { name: string; owner_email?: string; owner_name?: string }) =>
+    apiPostAuth<{ id: string; name: string; slug: string; owner_invite_link: string | null }>(
+      `/v1/platform/orgs`,
+      data,
+    ),
+
+  impersonateOrg: (orgId: string) =>
+    apiPostAuth<{
+      access_token: string;
+      organization_id: string;
+      organization_name: string;
+      acting_as_email: string;
+    }>(`/v1/platform/orgs/${orgId}/impersonate`, {}),
 };

@@ -46,6 +46,7 @@ def me(user: User = Depends(get_current_user)) -> MeOut:
         name=user.name,
         role=user.role.value,
         organization_id=user.organization_id,
+        is_platform_admin=user.is_platform_admin,
     )
 
 
