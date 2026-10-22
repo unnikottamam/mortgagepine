@@ -1,12 +1,14 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import Link from "next/link";
 import { toast } from "sonner";
 import type {
   AmortizationResult,
   DscrResult,
   LandTransferResult,
   LtvResult,
+  MortgageSegment,
   PaymentInput,
   PaymentResult,
   PrepaymentPenaltyResult,
@@ -18,7 +20,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
-  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
+  Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
 
 const money = new Intl.NumberFormat("en-CA", { style: "currency", currency: "CAD", maximumFractionDigits: 0 });
@@ -48,6 +50,14 @@ const TABS = [
   { key: "ltv", label: "Equity / LTV" },
 ] as const;
 
+// Which calculator tab fits a segment's qualifying method. Income-qualified
+// methods (gds_tds/rental/cashflow) route to the Affordability Estimator instead.
+function tabForMethod(method: string): string | null {
+  if (method === "dscr") return "dscr";
+  if (method === "equity") return "ltv";
+  return null; // gds_tds | rental | cashflow => Estimator
+}
+
 function Stat({ label, value, sub }: { label: string; value: string; sub?: string }) {
   return (
     <div className="bg-muted/40 flex flex-col gap-0.5 rounded-lg border p-3">
@@ -71,6 +81,8 @@ export default function ToolsSuite({
   landTransfer,
   dscr,
   ltv,
+  segments,
+  initialSegment,
 }: {
   payment: (i: PaymentInput) => Promise<PaymentResult | null>;
   amortization: (i: PaymentInput & { extra_payment?: number }) => Promise<AmortizationResult | null>;
@@ -86,11 +98,74 @@ export default function ToolsSuite({
     loan_amount?: number | null; min_dscr: number;
   }) => Promise<DscrResult | null>;
   ltv: (i: { property_value: number; max_ltv: number; existing_debt?: number }) => Promise<LtvResult | null>;
+  segments: MortgageSegment[];
+  initialSegment?: string;
 }) {
-  const [tab, setTab] = useState<string>("payment");
+  const initialSeg = segments.find((s) => s.code === initialSegment);
+  const [segment, setSegment] = useState<string>(initialSeg ? initialSeg.code : "");
+  const [tab, setTab] = useState<string>(
+    initialSeg ? (tabForMethod(initialSeg.qualifying_method) ?? "payment") : "payment",
+  );
+  const seg = segments.find((s) => s.code === segment);
+  const incomeQualified = seg != null && tabForMethod(seg.qualifying_method) === null;
+  // Seed the DSCR/LTV tools from the chosen segment's rules.
+  const seedMinDscr = seg?.insurable ? "1.10" : "1.20";
+  const seedMaxLtv = seg?.max_ltv != null ? String(Math.round(seg.max_ltv * 100)) : "65";
+
+  function pickSegment(code: string) {
+    setSegment(code);
+    const s = segments.find((x) => x.code === code);
+    if (!s) return;
+    const t = tabForMethod(s.qualifying_method);
+    if (t) setTab(t);
+  }
+
+  const grouped = Object.entries(
+    segments.reduce<Record<string, MortgageSegment[]>>((acc, s) => {
+      (acc[s.category] ??= []).push(s);
+      return acc;
+    }, {}),
+  );
 
   return (
     <div className="flex flex-col gap-4">
+      {segments.length > 0 && (
+        <div className="flex flex-col gap-2 rounded-lg border p-3 sm:flex-row sm:items-end sm:gap-3">
+          <div className="flex flex-1 flex-col gap-1.5">
+            <Label>Start from a mortgage type (optional)</Label>
+            <Select value={segment} onValueChange={(v) => v && pickSegment(String(v))}>
+              <SelectTrigger><SelectValue placeholder="Pick a segment to open the right tool" /></SelectTrigger>
+              <SelectContent>
+                {grouped.map(([cat, items]) => (
+                  <SelectGroup key={cat}>
+                    <SelectLabel className="capitalize">{cat.replace(/_/g, " ")}</SelectLabel>
+                    {items.map((s) => <SelectItem key={s.code} value={s.code}>{s.label}</SelectItem>)}
+                  </SelectGroup>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          {seg && (
+            <p className="text-muted-foreground flex-1 text-xs">
+              {seg.description} <br />
+              Down {seg.min_down_label}
+              {seg.max_ltv != null && ` · max LTV ${Math.round(seg.max_ltv * 100)}%`}
+              {` · qualifies on ${seg.qualifying_method}`}
+            </p>
+          )}
+        </div>
+      )}
+
+      {incomeQualified && (
+        <div className="rounded-md border border-sky-300 bg-sky-50 px-3 py-2 text-sm text-sky-900 dark:border-sky-500/40 dark:bg-sky-500/10 dark:text-sky-200">
+          <strong>{seg?.label}</strong> qualifies on income ({seg?.qualifying_method}). Size it in
+          the{" "}
+          <Link href="/qualify" className="font-medium underline">Affordability Estimator</Link>
+          {seg?.qualifying_method === "rental" && " (add the property's rental income)"} — the tabs
+          below cover payment, penalty and tax math for any mortgage.
+        </div>
+      )}
+
       <div className="flex flex-wrap gap-4 border-b text-sm">
         {TABS.map((t) => (
           <button
@@ -113,22 +188,24 @@ export default function ToolsSuite({
       {tab === "amortization" && <AmortizationTool run={amortization} />}
       {tab === "prepayment" && <PrepaymentTool run={prepayment} />}
       {tab === "ltt" && <LttTool run={landTransfer} />}
-      {tab === "dscr" && <DscrTool run={dscr} />}
-      {tab === "ltv" && <LtvTool run={ltv} />}
+      {tab === "dscr" && <DscrTool key={`dscr-${segment}`} run={dscr} initialMinDscr={seedMinDscr} />}
+      {tab === "ltv" && <LtvTool key={`ltv-${segment}`} run={ltv} initialMaxLtv={seedMaxLtv} />}
     </div>
   );
 }
 
 function DscrTool({
   run,
+  initialMinDscr = "1.20",
 }: {
   run: (i: {
     noi: number; annual_rate: number; amortization_years: number;
     loan_amount?: number | null; min_dscr: number;
   }) => Promise<DscrResult | null>;
+  initialMinDscr?: string;
 }) {
   const [pending, start] = useTransition();
-  const [f, setF] = useState({ noi: "120000", rate: "6.0", amort: "25", mindscr: "1.20", loan: "" });
+  const [f, setF] = useState({ noi: "120000", rate: "6.0", amort: "25", mindscr: initialMinDscr, loan: "" });
   const [res, setRes] = useState<DscrResult | null>(null);
 
   function go() {
@@ -183,11 +260,13 @@ function DscrTool({
 
 function LtvTool({
   run,
+  initialMaxLtv = "65",
 }: {
   run: (i: { property_value: number; max_ltv: number; existing_debt?: number }) => Promise<LtvResult | null>;
+  initialMaxLtv?: string;
 }) {
   const [pending, start] = useTransition();
-  const [f, setF] = useState({ value: "1000000", ltv: "65", debt: "400000" });
+  const [f, setF] = useState({ value: "1000000", ltv: initialMaxLtv, debt: "400000" });
   const [res, setRes] = useState<LtvResult | null>(null);
 
   function go() {

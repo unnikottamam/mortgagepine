@@ -12,7 +12,11 @@ import ToolsSuite from "./ToolsSuite";
 
 export const dynamic = "force-dynamic";
 
-export default function ToolsPage() {
+export default async function ToolsPage({ searchParams }: PageProps<"/app/tools">) {
+  const sp = await searchParams;
+  const initialSegment = typeof sp?.segment === "string" ? sp.segment : undefined;
+  const catalog = await api.getSegments();
+
   async function payment(input: PaymentInput): Promise<PaymentResult | null> {
     "use server";
     return api.calcPayment(input);
@@ -77,6 +81,8 @@ export default function ToolsPage() {
         landTransfer={landTransfer}
         dscr={dscr}
         ltv={ltv}
+        segments={catalog.segments}
+        initialSegment={initialSegment}
       />
     </div>
   );

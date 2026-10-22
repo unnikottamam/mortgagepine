@@ -1,8 +1,9 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import Link from "next/link";
 import { toast } from "sonner";
-import { Plus, ArrowRightLeft } from "lucide-react";
+import { Plus, ArrowRightLeft, Calculator } from "lucide-react";
 import type { Deal, DealCreateInput, MortgageSegment } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -171,8 +172,19 @@ export default function PipelineBoard({
                     </p>
                   )}
                   {d.segment_label && (
-                    <span className="bg-muted text-muted-foreground mt-1.5 inline-block rounded px-1.5 py-0.5 text-[11px] font-medium">
-                      {d.segment_label}
+                    <span className="mt-1.5 flex items-center gap-1.5">
+                      <span className="bg-muted text-muted-foreground inline-block rounded px-1.5 py-0.5 text-[11px] font-medium">
+                        {d.segment_label}
+                      </span>
+                      {d.segment && (
+                        <Link
+                          href={`/tools?segment=${d.segment}`}
+                          className="text-muted-foreground hover:text-primary inline-flex items-center gap-0.5 text-[11px]"
+                          title="Open the right calculator for this segment"
+                        >
+                          <Calculator className="h-3 w-3" /> Size
+                        </Link>
+                      )}
                     </span>
                   )}
                   {d.product && (
