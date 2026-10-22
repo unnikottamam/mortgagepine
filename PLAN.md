@@ -104,9 +104,12 @@ is **not** a toggle for them. Central rule: `deps.agent_sees_all(user, org)`.
 - ✅ **Per-site theme** — a `theme` JSON on org + agent (accent colour applied via
   a `--primary` override) so brokerage and each agent site can look different.
   (Per-block style variants + multi-page-per-site are clean future extensions.)
-- ⏭ **Custom domains** — `Organization.custom_domain` already resolves in the
-  proxy; remaining: an admin UI to set it, agent own-domains (host→agent), and
-  DNS/TLS at the host (Vercel/Cloudflare) — to document in DEPLOY.md.
+- ✅ **Brokerage custom domains** — admin sets `custom_domain` (Settings →
+  Brokerage; normalized + unique); the proxy already resolves it. DNS/TLS steps
+  in DEPLOY.md §6.1. ⏭ agent own-domains (host→agent) still to come.
+- ✅ **Block library + modern design** — 10 section kinds (hero, about, services,
+  stats, steps, testimonials, faq, logos, contact, cta) with an "eyebrow", cards,
+  gradient hero and per-site accent; the same editor serves brokerage + agent sites.
 - SEO-friendly, fast, mobile-first.
 - Blog / content pages for SEO.
 - All CTAs create leads in the CRM.
