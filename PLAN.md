@@ -92,7 +92,12 @@ is **not** a toggle for them. Central rule: `deps.agent_sees_all(user, org)`.
 - ✅ **SEO:** per-broker JSON-LD (schema.org FinancialService — name, licence,
   areaServed, social `sameAs`), and host-aware `robots.txt` + `sitemap.xml`
   (public sites indexable; `/app` + `/login` disallowed).
-- ⏭ Per-broker blog (feeds more SEO pages + the sitemap).
+- ✅ **Per-broker blog** (`BlogPost`, DB-backed): in-app editor (Settings → Blog,
+  publish toggle), public `sites/[domain]/blog` + `/blog/[slug]` with SEO
+  metadata, posts added to the per-host sitemap.
+- ✅ **"View public site" links in the dashboard** — Public website tab shows the
+  brokerage's public URL + clickable links to each individual page (home, blog,
+  every published post), via `config.publicSiteUrl(slug)` (`OrgSettings.slug`).
 - SEO-friendly, fast, mobile-first.
 - Blog / content pages for SEO.
 - All CTAs create leads in the CRM.
