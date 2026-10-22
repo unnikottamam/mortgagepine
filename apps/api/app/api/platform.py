@@ -17,14 +17,14 @@ from app.api.deps import require_platform
 from app.core.config import settings
 from app.core.security import create_access_token, create_invite_token
 from app.db.base import get_db
-from app.models import Contact, Deal, Lead, Organization, Role, User
+from app.models import Contact, Deal, Lead, Organization, Role, SitePage, User
 from app.schemas import (
     ImpersonateOut,
     PlatformOrgCreate,
     PlatformOrgCreated,
     PlatformOrgRow,
 )
-from app.services import audit
+from app.services import audit, site_templates
 from app.services import email as email_service
 
 router = APIRouter(prefix="/v1/platform", tags=["platform"])
@@ -78,6 +78,10 @@ def create_org(
     org = Organization(name=payload.name, slug=slug)
     db.add(org)
     db.flush()
+    db.add(SitePage(
+        organization_id=org.id, slug="home",
+        data=site_templates.brokerage_template(org.name),
+    ))
 
     invite_link: str | None = None
     if payload.owner_email:

@@ -39,16 +39,18 @@ from app.models import (
     SequenceStep,
     SequenceTrigger,
     SiteBlock,
+    SitePage,
     Task,
     User,
 )
+from app.services import site_templates
 
 # Delete order: children before parents (FK-safe).
 _WIPE_ORDER = [
     SequenceEnrollment, SequenceStep, Sequence, EmailTemplate,
     ChecklistItem, Document, MeetingAttendee, Meeting, Activity,
     DealApplicant, Deal, LeadApplicant, Lead, Task, AvailabilityBlock,
-    SiteBlock, BlogPost, AuditLog, Contact, LandingPage, User, Organization,
+    SitePage, SiteBlock, BlogPost, AuditLog, Contact, LandingPage, User, Organization,
 ]
 
 
@@ -274,6 +276,12 @@ def main() -> None:
                 "heading": "Let's talk", "body": "Book a free 15-minute call.", "button_label": "Get in touch",
             }),
         ])
+
+        # --- Visual-builder pages (modern starter templates, published) ---
+        db.add(SitePage(organization_id="dev-org", slug="home", published=True,
+                        data=site_templates.brokerage_template("Acme Mortgage")))
+        db.add(SitePage(organization_id="dev-org", user_id=agent.id, slug="home", published=True,
+                        data=site_templates.agent_template("Dana Agent", "Mortgage Agent")))
 
         # --- A published blog post ---
         db.add(BlogPost(

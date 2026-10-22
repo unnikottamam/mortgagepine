@@ -12,9 +12,9 @@ from app.core.security import (
     verify_password,
 )
 from app.db.base import get_db
-from app.models import Organization, Role, User
+from app.models import Organization, Role, SitePage, User
 from app.schemas import AcceptInviteIn, LoginIn, MeOut, RegisterIn, TokenOut
-from app.services import audit
+from app.services import audit, site_templates
 
 router = APIRouter(prefix="/v1/auth", tags=["auth"])
 
@@ -81,6 +81,11 @@ def register(payload: RegisterIn, db: Session = Depends(get_db)) -> TokenOut:
     org = Organization(name=payload.organization_name, slug=slug)
     db.add(org)
     db.flush()
+    # Start the brokerage with a modern, styled site (customizable in the builder).
+    db.add(SitePage(
+        organization_id=org.id, slug="home",
+        data=site_templates.brokerage_template(org.name),
+    ))
     user = User(
         email=payload.email,
         name=payload.name,

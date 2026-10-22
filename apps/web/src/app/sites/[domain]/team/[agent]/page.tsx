@@ -5,6 +5,7 @@ import { notFound } from "next/navigation";
 import { api } from "@/lib/api";
 import { getTenantByKey } from "@/lib/tenant";
 import PublicBlocks from "../../PublicBlocks";
+import PuckRender from "../../PuckRender";
 
 export const dynamic = "force-dynamic";
 
@@ -33,7 +34,10 @@ export async function generateMetadata({
 export default async function AgentSitePage({ params }: PageProps<"/sites/[domain]/team/[agent]">) {
   const { domain, agent } = await params;
   const key = decodeURIComponent(domain);
-  const site = await api.getTenantAgentSite(key, decodeURIComponent(agent));
+  const [site, builtPage] = await Promise.all([
+    api.getTenantAgentSite(key, decodeURIComponent(agent)),
+    api.getTenantAgentPage(key, decodeURIComponent(agent)),
+  ]);
   if (!site) notFound();
 
   return (
@@ -55,7 +59,7 @@ export default async function AgentSitePage({ params }: PageProps<"/sites/[domai
       </header>
       {site.about && <p className="text-muted-foreground whitespace-pre-wrap">{site.about}</p>}
 
-      <PublicBlocks blocks={site.blocks} />
+      {builtPage ? <PuckRender data={builtPage.data} /> : <PublicBlocks blocks={site.blocks} />}
 
       <footer className="text-muted-foreground flex flex-col gap-1 border-t pt-6 text-center text-xs">
         <p>
