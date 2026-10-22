@@ -37,12 +37,29 @@ the cracks, and compliance is handled ad hoc.
 
 ## 2. Users & roles
 
+**Tenant roles** (within one brokerage; `Role` enum = OWNER | ADMIN | AGENT):
+
 | Role            | Needs                                                            |
 |-----------------|-----------------------------------------------------------------|
+| **Owner / principal** | Full brokerage admin + the supervision/compliance oversight the regulator requires: always sees **all** agents' leads/clients/deals. |
+| **Admin**       | Manage agents, assign/route leads, view team reports, billing, brokerage settings. Same full visibility as Owner. |
 | **Agent**       | Own leads/clients, pipeline, calendar, send comms, their site.  |
-| **Team admin**  | Manage agents, assign/route leads, view team reports, billing.  |
 | **Client**      | (Light portal) upload docs, see status, book calls, e-sign.     |
 | **System**      | Automations, webhooks, scheduled jobs.                          |
+
+**Platform operator (separate plane).** MortgagePine staff — a cross-tenant
+role (`User.is_platform_admin`), deliberately **not** a brokerage role and never
+assignable from a tenant's UI. Gated by `require_platform`; powers the `/platform`
+console (list/provision brokerages, audited "enter brokerage" impersonation). A
+brokerage Owner can never reach it (403). Rationale: see the research in the
+`access-model` note — never model platform staff as a high-tier tenant user.
+
+**Agent data-visibility policy.** `Organization.agent_data_scope` ∈ `own` | `org`
+(default `own`). In `own`, a non-admin agent sees only the leads/clients/deals/
+meetings/tasks they own (and their own dashboard, reports, activity feed); `org`
+runs a shared book. Owners/admins always see everything — Canadian brokerages
+(FSRA O. Reg. 188/08, BCFSA/RECA/AMF) must supervise all agents' files, so this
+is **not** a toggle for them. Central rule: `deps.agent_sees_all(user, org)`.
 
 ---
 
@@ -74,6 +91,14 @@ the cracks, and compliance is handled ad hoc.
   secure upload and expiry/version tracking.
 - Loan details: amount, rate, product type, LTV, lender, key dates
   (rate-lock expiry, closing date, contingency deadlines).
+- **Mortgage segment / product type** per deal (`Deal.segment`) from a catalog of
+  22 across 5 categories — residential (purchase insured/conventional, refinance,
+  renewal, HELOC, reverse, rental, 2nd home, new-to-Canada, self-employed,
+  construction, private/B-MIC), commercial (multi-res 5+, MLI Select, mixed-use,
+  office, retail, industrial), agricultural/farm, land/development, bridge — each
+  carrying its headline qualifying rules (`services/segments.py`, `GET /v1/segments`).
+- **Inline contact creation** — pick an existing contact *or* create one on the
+  spot from the lead, appointment and deal forms (`POST /contacts`, ContactPicker).
 - Tasks & reminders tied to deals and lifecycle stages.
 
 ### 3.4 Communication & automation
@@ -90,10 +115,22 @@ the cracks, and compliance is handled ad hoc.
 - Conversion rates by stage and by lead source (ROI).
 - Activity metrics (response time, follow-ups sent).
 - Closed/funded volume over time.
+- **Scoped to the viewer:** dashboard counts, reports, activity feed and task
+  list respect `agent_data_scope` — in `own` mode a non-admin agent's numbers
+  cover only their own book; owners/admins (and `org` mode) see the brokerage.
 
 ### 3.6 Admin & settings
-- Team & agent management, lead-routing rules.
-- Branding, templates, custom fields.
+- Team & agent management (emailed set-password invites), lead-routing rules.
+- **Brokerage settings** (admin-only): regulatory identity (legal name, licence #,
+  province — disclosed in email footers), the **agent-branding policy**
+  (`allow_agent_branding`) and the **client-data-visibility policy**
+  (`agent_data_scope`).
+- **Branding:** brokerage email signature + social/web links + logo + headshot,
+  and — when the policy allows — **per-agent** signature/links/photo
+  (`/users/me/profile`). Templates, custom fields.
+- **My profile** (all users): title, licence/NMLS, signature, social links, photo.
+- **Platform console** (`/platform`, operators only): provision brokerages, audited
+  impersonation.
 - Integrations config.
 - Billing/subscription (if SaaS multi-tenant).
 
@@ -254,10 +291,14 @@ The core stack is unchanged — these are **additions**, each behind an adapter:
 ## 6. Data model (first cut)
 
 ```
-Organization (tenant)
-  └─ User (agent/admin)        role, nmlsId, profile
+Organization (tenant)      + agent_data_scope(own|org), allow_agent_branding,
+                             legal_name, license_number, province, branding/logo/
+                             signature/social   # see §2, §3.6
+  └─ User (agent/admin)        role, nmlsId, is_platform_admin, + per-agent branding
+                               (title, signature, social_*, photo)
   └─ Contact                   name, email, phone, source, score, tags, ownerId
-       └─ Deal                 stage, loanAmount, rate, product, lender, dates
+       └─ Deal                 stage, loanAmount, rate, product, segment, lender,
+                               ownerId, dates   # segment → services/segments.py
             └─ Document        type, status, fileRef, version
             └─ Task            title, dueAt, status, assigneeId
             └─ Activity        type(call/email/sms/note), body, timestamp
@@ -537,7 +578,18 @@ A real mortgage application has **one or more borrowers**. We model an applicati
 - ✅ LTV, down-payment tiers, CMHC premium bands + 30yr surcharge, insured cap
   ($1.5M) added to the engine (values verified against CMHC/Ratehub, Oct 2026;
   `RULES_VERSION = ca-2026-10`). Estimator now shows purchase price, LTV,
-  insured/conventional, premium, and min down payment. Unit-tested (9 tests).
+  insured/conventional, premium, and min down payment. Unit-tested.
+- ✅ **Rental income** add-back in the Estimator (rental/investment deals).
+- ✅ **Calculator suite** (`app/services/calculators.py`, `/v1/calc/*`, web
+  `/app/tools` — 13 tools): payment (Canadian semi-annual compounding, incl.
+  accelerated frequencies), amortization + extra payment, refinance, renewal,
+  rent-vs-buy, rental cash flow (cap rate / cash-on-cash), prepayment penalty
+  (3-mo vs IRD), land-transfer tax, GST/HST New Housing Rebate (incl. the 2025
+  first-time-buyer GST rebate), closing costs, commercial DSCR, equity/LTV,
+  bridge. Segment-aware routing (a deal's "Size" link opens the right tool).
+  Rule tables are config-driven + versioned. Unit-tested (~40 calc tests).
+- ✅ **Mortgage segments** catalog (`services/segments.py`, `GET /v1/segments`):
+  22 products × 5 categories with per-segment qualifying rules; `Deal.segment`.
 
 > **Phase 4 — Audit log** ✅ (listed here out of order; it's a Phase 4 item):
 > immutable, org-scoped `AuditLog` (actor email denormalized so the trail
