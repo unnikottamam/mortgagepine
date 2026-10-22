@@ -9,6 +9,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import PublicEstimator from "./PublicEstimator";
 import PublicCalculators from "./PublicCalculators";
 import PublicBlocks from "./PublicBlocks";
+import StructuredData from "./StructuredData";
 import ContactRequestForm from "./ContactRequestForm";
 import BookingWidget from "./BookingWidget";
 
@@ -52,6 +53,8 @@ export default async function TenantSite({ params }: PageProps<"/sites/[domain]"
   if (!tenant) notFound();
   const orgId = tenant.id;
   const blocks = await api.getTenantBlocks(decodeURIComponent(domain));
+  const host = (await headers()).get("host") ?? "";
+  const siteUrl = host ? `${IS_PROD ? "https" : "http"}://${host}` : undefined;
 
   async function estimate(input: QualificationInput): Promise<QualificationResult | null> {
     "use server";
@@ -126,6 +129,7 @@ export default async function TenantSite({ params }: PageProps<"/sites/[domain]"
 
   return (
     <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-8 px-4 py-16">
+      <StructuredData tenant={tenant} url={siteUrl} />
       <header className="flex flex-col gap-3">
         {tenant.has_logo ? (
           // eslint-disable-next-line @next/next/no-img-element

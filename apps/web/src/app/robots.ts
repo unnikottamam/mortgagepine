@@ -1,13 +1,14 @@
 import type { MetadataRoute } from "next";
-import { IS_PROD, ROOT_DOMAIN } from "@/lib/config";
+import { headers } from "next/headers";
+import { IS_PROD } from "@/lib/config";
 
-const base = `${IS_PROD ? "https" : "http"}://${ROOT_DOMAIN}`;
-
-// Public marketing + tenant sites are crawlable; the agent app is private
-// (behind auth and marked noindex per-page). Robots rules are host-agnostic.
-export default function robots(): MetadataRoute.Robots {
+// Host-aware: public broker/marketing sites are indexable; the agent workspace
+// (/app) and login are not. Points crawlers at this host's sitemap.
+export default async function robots(): Promise<MetadataRoute.Robots> {
+  const host = (await headers()).get("host") ?? "";
+  const base = host ? `${IS_PROD ? "https" : "http"}://${host}` : "";
   return {
-    rules: [{ userAgent: "*", allow: "/", disallow: ["/api/"] }],
-    sitemap: `${base}/sitemap.xml`,
+    rules: { userAgent: "*", allow: "/", disallow: ["/app", "/login"] },
+    ...(base ? { sitemap: `${base}/sitemap.xml` } : {}),
   };
 }
