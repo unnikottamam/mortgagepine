@@ -98,6 +98,15 @@ is **not** a toggle for them. Central rule: `deps.agent_sees_all(user, org)`.
 - ✅ **"View public site" links in the dashboard** — Public website tab shows the
   brokerage's public URL + clickable links to each individual page (home, blog,
   every published post), via `config.publicSiteUrl(slug)` (`OrgSettings.slug`).
+- ✅ **Individual agent sites** — each agent gets their own page at
+  `<brokerage>/team/<slug>` with the same editable blocks + a profile header,
+  gated by `allow_agent_branding`; `/team` index; edited in Settings → My profile.
+- ✅ **Per-site theme** — a `theme` JSON on org + agent (accent colour applied via
+  a `--primary` override) so brokerage and each agent site can look different.
+  (Per-block style variants + multi-page-per-site are clean future extensions.)
+- ⏭ **Custom domains** — `Organization.custom_domain` already resolves in the
+  proxy; remaining: an admin UI to set it, agent own-domains (host→agent), and
+  DNS/TLS at the host (Vercel/Cloudflare) — to document in DEPLOY.md.
 - SEO-friendly, fast, mobile-first.
 - Blog / content pages for SEO.
 - All CTAs create leads in the CRM.
