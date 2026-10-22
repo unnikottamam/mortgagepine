@@ -54,6 +54,17 @@ class TenantOut(BaseModel):
     site_cta: str | None = None
     has_logo: bool = False
     has_person_image: bool = False
+    # Regulatory identity for the public-site compliance footer (Canada:
+    # advertising must disclose the authorized brokerage name + licence number).
+    legal_name: str | None = None
+    license_number: str | None = None
+    province: str | None = None
+    # Social/web links for the site footer.
+    social_website: str | None = None
+    social_linkedin: str | None = None
+    social_facebook: str | None = None
+    social_instagram: str | None = None
+    social_twitter: str | None = None
 
 
 class SiteContent(BaseModel):

@@ -57,6 +57,14 @@ export type Tenant = SiteContent & {
   name: string;
   slug: string;
   custom_domain: string | null;
+  legal_name: string | null;
+  license_number: string | null;
+  province: string | null;
+  social_website: string | null;
+  social_linkedin: string | null;
+  social_facebook: string | null;
+  social_instagram: string | null;
+  social_twitter: string | null;
 };
 
 export type DashboardStats = {

@@ -7,6 +7,7 @@ import { IS_PROD } from "@/lib/config";
 import { getTenantByKey } from "@/lib/tenant";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import PublicEstimator from "./PublicEstimator";
+import PublicCalculators from "./PublicCalculators";
 import ContactRequestForm from "./ContactRequestForm";
 import BookingWidget from "./BookingWidget";
 
@@ -79,6 +80,29 @@ export default async function TenantSite({ params }: PageProps<"/sites/[domain]"
     return res !== null;
   }
 
+  async function calcPayment(input: {
+    principal: number; annual_rate: number; amortization_years: number; frequency: string;
+  }) {
+    "use server";
+    return api.calcPayment(input);
+  }
+  async function calcLandTransfer(input: {
+    price: number; province?: string; first_time_buyer?: boolean; toronto?: boolean;
+  }) {
+    "use server";
+    return api.calcLandTransfer(input);
+  }
+  async function calcGstRebate(input: { price: number; province?: string; first_time_buyer?: boolean }) {
+    "use server";
+    return api.calcGstRebate(input);
+  }
+  async function captureCalcLead(lead: LeadInput): Promise<boolean> {
+    "use server";
+    if (!lead.name?.trim()) return false;
+    const res = await api.createLead(orgId, { ...lead, source: "calculator" });
+    return res !== null;
+  }
+
   async function loadSlots() {
     "use server";
     return api.getBookingSlots(orgId, 10);
@@ -121,7 +145,17 @@ export default async function TenantSite({ params }: PageProps<"/sites/[domain]"
             `See what you can afford in seconds, then get a personalized quote from ${tenant.name}.`}
         </p>
         {tenant.site_about && (
-          <p className="text-muted-foreground whitespace-pre-wrap">{tenant.site_about}</p>
+          <div className="flex items-start gap-4">
+            {tenant.has_person_image && (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={`/api/org-photo/${tenant.id}`}
+                alt={tenant.name}
+                className="h-20 w-20 shrink-0 rounded-full border object-cover"
+              />
+            )}
+            <p className="text-muted-foreground whitespace-pre-wrap">{tenant.site_about}</p>
+          </div>
         )}
       </header>
 
@@ -129,6 +163,14 @@ export default async function TenantSite({ params }: PageProps<"/sites/[domain]"
         orgName={tenant.name}
         estimate={estimate}
         capture={captureEstimatorLead}
+      />
+
+      <PublicCalculators
+        orgName={tenant.name}
+        payment={calcPayment}
+        landTransfer={calcLandTransfer}
+        gstRebate={calcGstRebate}
+        capture={captureCalcLead}
       />
 
       <BookingWidget orgName={tenant.name} loadSlots={loadSlots} book={book} />
@@ -142,8 +184,18 @@ export default async function TenantSite({ params }: PageProps<"/sites/[domain]"
         </CardContent>
       </Card>
 
-      <footer className="text-muted-foreground text-center text-xs">
-        Powered by MortgagePine · {tenant.slug}
+      <footer className="text-muted-foreground flex flex-col gap-1 border-t pt-6 text-center text-xs">
+        {(tenant.legal_name || tenant.license_number) && (
+          <p>
+            {tenant.legal_name || tenant.name}
+            {tenant.license_number && ` · Licence #${tenant.license_number}`}
+            {tenant.province && ` · ${tenant.province}`}
+          </p>
+        )}
+        <p>
+          Calculators are estimates, not an offer of credit or a lender approval.
+          {" "}Powered by MortgagePine.
+        </p>
       </footer>
     </main>
   );
