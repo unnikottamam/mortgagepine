@@ -3,12 +3,13 @@
 import { useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Globe, Link2 } from "lucide-react";
-import type { AgentProfile } from "@/lib/api";
+import { Globe, Link2, ExternalLink } from "lucide-react";
+import type { AgentProfile, SiteBlock, SiteBlockKind } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import BlocksEditor from "./BlocksEditor";
 
 const SOCIAL_FIELDS = [
   { key: "social_website", label: "Website", merge: "{{website}}", icon: Globe, ph: "https://yoursite.ca" },
@@ -26,6 +27,12 @@ export default function ProfileForm({
   save,
   uploadPhoto,
   removePhoto,
+  siteUrl,
+  siteBlocks,
+  createBlock,
+  updateBlock,
+  removeBlock,
+  reorderBlocks,
 }: {
   profile: AgentProfile;
   userId: string;
@@ -34,19 +41,31 @@ export default function ProfileForm({
   ) => Promise<boolean>;
   uploadPhoto: (formData: FormData) => Promise<boolean>;
   removePhoto: () => Promise<boolean>;
+  siteUrl: string;
+  siteBlocks: SiteBlock[];
+  createBlock: (kind: SiteBlockKind) => Promise<SiteBlock | null>;
+  updateBlock: (id: string, patch: { data?: Record<string, unknown>; visible?: boolean }) => Promise<boolean>;
+  removeBlock: (id: string) => Promise<boolean>;
+  reorderBlocks: (ids: string[]) => Promise<boolean>;
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
+  const accent0 = profile.theme && typeof profile.theme.accent === "string" ? profile.theme.accent : "";
   const [form, setForm] = useState<Record<string, string>>({
     name: profile.name ?? "",
     title: profile.title ?? "",
     nmls_id: profile.nmls_id ?? "",
     signature: profile.signature ?? "",
+    site_slug: profile.site_slug ?? "",
+    site_headline: profile.site_headline ?? "",
+    site_about: profile.site_about ?? "",
+    accent: accent0,
     ...Object.fromEntries(
       SOCIAL_FIELDS.map((f) => [f.key, profile[f.key] ?? ""]),
     ),
   });
   const enabled = profile.branding_enabled;
+  const agentPageUrl = profile.site_slug && siteUrl ? `${siteUrl}/team/${profile.site_slug}` : "";
 
   function set(k: string, v: string) {
     setForm((f) => ({ ...f, [k]: v }));
@@ -59,6 +78,10 @@ export default function ProfileForm({
         title: form.title.trim() || null,
         nmls_id: form.nmls_id.trim() || null,
         signature: form.signature.trim() || null,
+        site_slug: form.site_slug.trim() || null,
+        site_headline: form.site_headline.trim() || null,
+        site_about: form.site_about.trim() || null,
+        theme: form.accent.trim() ? { accent: form.accent.trim() } : null,
         ...Object.fromEntries(
           SOCIAL_FIELDS.map((f) => [f.key, (form[f.key as SocialKey] as string).trim() || null]),
         ),
@@ -223,9 +246,70 @@ export default function ProfileForm({
         </div>
       </div>
 
+      {/* --- Individual agent website --- */}
+      <div className="flex flex-col gap-3 border-t pt-5">
+        <div>
+          <h3 className="text-sm font-semibold">My website</h3>
+          <p className="text-muted-foreground text-sm">
+            Your own public page under the brokerage site, at{" "}
+            <code className="text-xs">/team/&lt;your-slug&gt;</code>.
+          </p>
+        </div>
+        {!enabled ? (
+          <p className="text-muted-foreground text-sm">
+            Your brokerage hasn&apos;t enabled individual agent sites. An admin can turn this on in
+            Brokerage settings.
+          </p>
+        ) : (
+          <>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="site-slug">Page address (slug)</Label>
+                <Input id="site-slug" placeholder="jane-smith" value={form.site_slug}
+                  onChange={(e) => set("site_slug", e.target.value)} />
+              </div>
+              <div className="flex flex-col gap-1.5">
+                <Label htmlFor="site-accent">Accent colour</Label>
+                <Input id="site-accent" placeholder="#4f46e5" value={form.accent}
+                  onChange={(e) => set("accent", e.target.value)} />
+                <span className="text-muted-foreground text-xs">Makes your page look distinct. Hex, e.g. #0ea5e9.</span>
+              </div>
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="site-headline">Headline</Label>
+              <Input id="site-headline" placeholder="Mortgages made simple" value={form.site_headline}
+                onChange={(e) => set("site_headline", e.target.value)} />
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="site-about">About you</Label>
+              <Textarea id="site-about" rows={3} value={form.site_about}
+                onChange={(e) => set("site_about", e.target.value)} />
+            </div>
+            {agentPageUrl && (
+              <a href={agentPageUrl} target="_blank" rel="noreferrer"
+                 className="text-primary inline-flex w-fit items-center gap-1 text-sm hover:underline">
+                <ExternalLink className="h-3.5 w-3.5" /> View my page
+              </a>
+            )}
+          </>
+        )}
+      </div>
+
       <Button type="button" className="w-fit" onClick={submit} disabled={pending}>
         Save profile
       </Button>
+
+      {enabled && (
+        <div className="border-t pt-5">
+          <BlocksEditor
+            initialBlocks={siteBlocks}
+            create={createBlock}
+            update={updateBlock}
+            remove={removeBlock}
+            reorder={reorderBlocks}
+          />
+        </div>
+      )}
     </div>
   );
 }

@@ -124,6 +124,8 @@ class Organization(AuditMixin, Base):
     agent_data_scope: Mapped[str] = mapped_column(
         String, default="own", server_default="own"
     )
+    # Per-site visual design for the brokerage public site (see User.theme).
+    theme: Mapped[dict | None] = mapped_column(JSON, nullable=True)
 
     users: Mapped[list[User]] = relationship(
         back_populates="organization", foreign_keys="User.organization_id"
@@ -191,6 +193,13 @@ class User(AuditMixin, Base):
     social_twitter: Mapped[str | None] = mapped_column(String, nullable=True)
     photo_key: Mapped[str | None] = mapped_column(String, nullable=True)
     photo_content_type: Mapped[str | None] = mapped_column(String, nullable=True)
+    # Individual agent public site (under the brokerage domain at /team/<slug>).
+    site_slug: Mapped[str | None] = mapped_column(String, nullable=True, index=True)
+    site_headline: Mapped[str | None] = mapped_column(String, nullable=True)
+    site_about: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # Per-site visual design (accent colour, layout style, …) — JSON so each
+    # brokerage/agent site can look different without a schema change.
+    theme: Mapped[dict | None] = mapped_column(JSON, nullable=True)
 
     @property
     def has_photo(self) -> bool:
@@ -404,6 +413,10 @@ class SiteBlock(AuditMixin, Base):
 
     organization_id: Mapped[str] = mapped_column(
         ForeignKey("organizations.id", ondelete="CASCADE"), index=True
+    )
+    # NULL => a brokerage-site block; set => an individual agent's site block.
+    user_id: Mapped[str | None] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=True, index=True
     )
 
 

@@ -238,6 +238,24 @@ def main() -> None:
             }),
         ])
 
+        # --- An individual agent site (Dana) ---
+        agent.site_slug = "dana-agent"
+        agent.title = agent.title or "Mortgage Agent"
+        agent.site_headline = "Mortgages made simple, with Dana"
+        agent.site_about = "I help first-time buyers and busy families find the right mortgage — and actually enjoy the process."
+        db.add_all([
+            SiteBlock(organization_id="dev-org", user_id=agent.id, kind="services", position=1, data={
+                "heading": "What I do",
+                "items": [
+                    {"title": "First-time buyers", "body": "Step-by-step from pre-approval to keys."},
+                    {"title": "Renewals & switches", "body": "I shop your renewal so you don't overpay."},
+                ],
+            }),
+            SiteBlock(organization_id="dev-org", user_id=agent.id, kind="cta", position=2, data={
+                "heading": "Let's talk", "body": "Book a free 15-minute call.", "button_label": "Get in touch",
+            }),
+        ])
+
         # --- A published blog post ---
         db.add(BlogPost(
             organization_id="dev-org", title="5 things to know before your first mortgage",

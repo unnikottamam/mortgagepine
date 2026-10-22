@@ -59,6 +59,7 @@ class TenantOut(BaseModel):
     legal_name: str | None = None
     license_number: str | None = None
     province: str | None = None
+    theme: dict | None = None  # brokerage public-site visual design
     # Social/web links for the site footer.
     social_website: str | None = None
     social_linkedin: str | None = None
@@ -385,6 +386,11 @@ class AgentProfileOut(BaseModel):
     social_twitter: str | None = None
     has_photo: bool = False
     branding_enabled: bool = True  # whether the brokerage lets agents use their own
+    # Individual agent public site:
+    site_slug: str | None = None
+    site_headline: str | None = None
+    site_about: str | None = None
+    theme: dict | None = None
 
 
 class AgentProfileUpdate(BaseModel):
@@ -397,6 +403,41 @@ class AgentProfileUpdate(BaseModel):
     social_facebook: str | None = None
     social_instagram: str | None = None
     social_twitter: str | None = None
+    site_slug: str | None = None
+    site_headline: str | None = None
+    site_about: str | None = None
+    theme: dict | None = None
+
+
+class AgentSiteCard(BaseModel):
+    """Public team-index row for an agent with a site."""
+    slug: str
+    name: str
+    title: str | None = None
+    has_photo: bool = False
+    user_id: str
+
+
+class AgentSiteOut(BaseModel):
+    """Public individual-agent site: profile header + content blocks."""
+    user_id: str
+    slug: str
+    name: str
+    title: str | None = None
+    nmls_id: str | None = None
+    headline: str | None = None
+    about: str | None = None
+    has_photo: bool = False
+    theme: dict | None = None
+    social_website: str | None = None
+    social_linkedin: str | None = None
+    social_facebook: str | None = None
+    social_instagram: str | None = None
+    social_twitter: str | None = None
+    blocks: list[SiteBlockOut] = []
+    brokerage_name: str
+    brokerage_license: str | None = None
+    province: str | None = None
 
 
 class AcceptInviteIn(BaseModel):
@@ -917,6 +958,7 @@ class OrgSettings(BaseModel):
     province: str | None = None
     allow_agent_branding: bool = True
     agent_data_scope: str = "own"  # "own" | "org" — agent record visibility
+    theme: dict | None = None  # brokerage public-site visual design
 
 
 class OrgSettingsUpdate(BaseModel):
@@ -938,6 +980,7 @@ class OrgSettingsUpdate(BaseModel):
     province: str | None = None
     allow_agent_branding: bool | None = None
     agent_data_scope: str | None = None
+    theme: dict | None = None
 
     @field_validator("work_start_hour", "work_end_hour")
     @classmethod

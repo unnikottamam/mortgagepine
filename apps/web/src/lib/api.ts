@@ -81,6 +81,7 @@ export type Tenant = SiteContent & {
   legal_name: string | null;
   license_number: string | null;
   province: string | null;
+  theme: Record<string, unknown> | null;
   social_website: string | null;
   social_linkedin: string | null;
   social_facebook: string | null;
@@ -388,6 +389,39 @@ export type AgentProfile = {
   social_twitter: string | null;
   has_photo: boolean;
   branding_enabled: boolean;
+  site_slug: string | null;
+  site_headline: string | null;
+  site_about: string | null;
+  theme: Record<string, unknown> | null;
+};
+
+export type AgentSiteCard = {
+  slug: string;
+  name: string;
+  title: string | null;
+  has_photo: boolean;
+  user_id: string;
+};
+
+export type AgentSite = {
+  user_id: string;
+  slug: string;
+  name: string;
+  title: string | null;
+  nmls_id: string | null;
+  headline: string | null;
+  about: string | null;
+  has_photo: boolean;
+  theme: Record<string, unknown> | null;
+  social_website: string | null;
+  social_linkedin: string | null;
+  social_facebook: string | null;
+  social_instagram: string | null;
+  social_twitter: string | null;
+  blocks: SiteBlock[];
+  brokerage_name: string;
+  brokerage_license: string | null;
+  province: string | null;
 };
 
 export type ContactRow = {
@@ -583,6 +617,7 @@ export type OrgSettings = {
   province: string | null;
   allow_agent_branding: boolean;
   agent_data_scope: string; // "own" | "org" — agent record visibility
+  theme: Record<string, unknown> | null;
   email_signature: string | null;
   social_website: string | null;
   social_linkedin: string | null;
@@ -740,6 +775,25 @@ export const api = {
 
   getTenantBlocks: (key: string) =>
     apiGet<SiteBlock[]>(`/v1/tenants/by-key/${encodeURIComponent(key)}/site-blocks`, [], {}),
+
+  // --- Individual agent site (the agent edits their own blocks) ---
+  getMySiteBlocks: () =>
+    apiGet<SiteBlock[]>(`/v1/users/me/site/blocks`, [], { auth: true }),
+  createMySiteBlock: (data: { kind: SiteBlockKind; data: Record<string, unknown> }) =>
+    apiPostAuth<SiteBlock>(`/v1/users/me/site/blocks`, data),
+  updateMySiteBlock: (id: string, data: { data?: Record<string, unknown>; visible?: boolean }) =>
+    apiPatch<SiteBlock>(`/v1/users/me/site/blocks/${id}`, data),
+  deleteMySiteBlock: (id: string) => apiDelete(`/v1/users/me/site/blocks/${id}`),
+  reorderMySiteBlocks: (ids: string[]) =>
+    apiPostAuth<SiteBlock[]>(`/v1/users/me/site/blocks/reorder`, { ids }),
+
+  getTenantTeam: (key: string) =>
+    apiGet<AgentSiteCard[]>(`/v1/tenants/by-key/${encodeURIComponent(key)}/team`, [], {}),
+  getTenantAgentSite: (key: string, slug: string) =>
+    apiGet<AgentSite | null>(
+      `/v1/tenants/by-key/${encodeURIComponent(key)}/team/${encodeURIComponent(slug)}`,
+      null, {},
+    ),
 
   // --- Blog ---
   getBlogPosts: (orgId: string) =>
@@ -1319,6 +1373,7 @@ export const api = {
         province: null,
         allow_agent_branding: true,
         agent_data_scope: "own",
+        theme: null,
         email_signature: null,
         social_website: null,
         social_linkedin: null,

@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
@@ -55,6 +56,8 @@ export default async function TenantSite({ params }: PageProps<"/sites/[domain]"
   const blocks = await api.getTenantBlocks(decodeURIComponent(domain));
   const host = (await headers()).get("host") ?? "";
   const siteUrl = host ? `${IS_PROD ? "https" : "http"}://${host}` : undefined;
+  const accent = tenant.theme && typeof tenant.theme.accent === "string" ? tenant.theme.accent : null;
+  const accentStyle = accent ? ({ ["--primary"]: accent } as CSSProperties) : undefined;
 
   async function estimate(input: QualificationInput): Promise<QualificationResult | null> {
     "use server";
@@ -128,7 +131,7 @@ export default async function TenantSite({ params }: PageProps<"/sites/[domain]"
   }
 
   return (
-    <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-8 px-4 py-16">
+    <main style={accentStyle} className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-8 px-4 py-16">
       <StructuredData tenant={tenant} url={siteUrl} />
       <header className="flex flex-col gap-3">
         {tenant.has_logo ? (
@@ -192,7 +195,10 @@ export default async function TenantSite({ params }: PageProps<"/sites/[domain]"
         </CardContent>
       </Card>
 
-      <div className="text-center">
+      <div className="flex justify-center gap-4 text-center">
+        <a href="/team" className="text-primary text-sm font-medium hover:underline">
+          Meet the team →
+        </a>
         <a href="/blog" className="text-primary text-sm font-medium hover:underline">
           Read the blog →
         </a>

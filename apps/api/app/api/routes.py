@@ -63,6 +63,8 @@ from app.schemas import (
     ActivityOut,
     AgentProfileOut,
     AgentProfileUpdate,
+    AgentSiteCard,
+    AgentSiteOut,
     ApplicantAdd,
     ApplicantOut,
     ApplicantUpdate,
@@ -186,7 +188,11 @@ def get_tenant_site_blocks(key: str, db: Session = Depends(get_db)) -> list[Site
     return list(
         db.execute(
             select(SiteBlock)
-            .where(SiteBlock.organization_id == org.id, SiteBlock.visible.is_(True))
+            .where(
+                SiteBlock.organization_id == org.id,
+                SiteBlock.user_id.is_(None),  # brokerage-site blocks only
+                SiteBlock.visible.is_(True),
+            )
             .order_by(SiteBlock.position, SiteBlock.created_at)
         ).scalars().all()
     )
@@ -2596,6 +2602,8 @@ def update_org_settings(
         if scope not in ("own", "org"):
             raise HTTPException(status_code=422, detail="agent_data_scope must be 'own' or 'org'")
         org.agent_data_scope = scope
+    if "theme" in data:
+        org.theme = data["theme"]
     for f in ("legal_name", "license_number", "province"):
         if f in data:
             setattr(org, f, (data[f] or "").strip() or None)
@@ -2757,14 +2765,31 @@ def get_site_content(
 
 
 # --- Public-site content blocks (reorderable sections) ---
-def _blocks_for(db: Session, org_id: str) -> list[SiteBlock]:
+# user_id=None => brokerage-site blocks; a user id => that agent's site blocks.
+def _blocks_for(db: Session, org_id: str, user_id: str | None = None) -> list[SiteBlock]:
     return list(
         db.execute(
             select(SiteBlock)
-            .where(SiteBlock.organization_id == org_id)
+            .where(SiteBlock.organization_id == org_id, SiteBlock.user_id == user_id)
             .order_by(SiteBlock.position, SiteBlock.created_at)
         ).scalars().all()
     )
+
+
+def _add_block(db: Session, org_id: str, payload: SiteBlockCreate, user_id: str | None) -> SiteBlock:
+    last = db.execute(
+        select(func.max(SiteBlock.position)).where(
+            SiteBlock.organization_id == org_id, SiteBlock.user_id == user_id
+        )
+    ).scalar_one()
+    block = SiteBlock(
+        organization_id=org_id, user_id=user_id, kind=payload.kind,
+        data=payload.data or {}, position=(last or 0) + 1,
+    )
+    db.add(block)
+    db.commit()
+    db.refresh(block)
+    return block
 
 
 @router.get("/orgs/{org_id}/site/blocks", response_model=list[SiteBlockOut])
@@ -2785,17 +2810,7 @@ def create_site_block(
     user: User = Depends(get_current_user),
 ) -> SiteBlock:
     require_org(user, org_id)
-    last = db.execute(
-        select(func.max(SiteBlock.position)).where(SiteBlock.organization_id == org_id)
-    ).scalar_one()
-    block = SiteBlock(
-        organization_id=org_id, kind=payload.kind, data=payload.data or {},
-        position=(last or 0) + 1,
-    )
-    db.add(block)
-    db.commit()
-    db.refresh(block)
-    return block
+    return _add_block(db, org_id, payload, None)
 
 
 @router.patch("/orgs/{org_id}/site/blocks/{block_id}", response_model=SiteBlockOut)
@@ -2808,7 +2823,7 @@ def update_site_block(
 ) -> SiteBlock:
     require_org(user, org_id)
     block = db.get(SiteBlock, block_id)
-    if block is None or block.organization_id != org_id:
+    if block is None or block.organization_id != org_id or block.user_id is not None:
         raise HTTPException(status_code=404, detail="block not found")
     if payload.data is not None:
         block.data = payload.data
@@ -2828,7 +2843,7 @@ def delete_site_block(
 ) -> None:
     require_org(user, org_id)
     block = db.get(SiteBlock, block_id)
-    if block is None or block.organization_id != org_id:
+    if block is None or block.organization_id != org_id or block.user_id is not None:
         raise HTTPException(status_code=404, detail="block not found")
     db.delete(block)
     db.commit()
@@ -2852,6 +2867,137 @@ def reorder_site_blocks(
             pos += 1
     db.commit()
     return _blocks_for(db, org_id)
+
+
+# --- Individual agent site blocks (the agent edits their own) ---
+def _require_agent_site(db: Session, user: User) -> Organization:
+    """Agent may manage their own site when the brokerage allows agent branding
+    (admins always may)."""
+    org = db.get(Organization, user.organization_id)
+    if not (is_admin(user) or (org is not None and org.allow_agent_branding)):
+        raise HTTPException(
+            status_code=403, detail="your brokerage hasn't enabled individual agent sites"
+        )
+    return org
+
+
+@router.get("/users/me/site/blocks", response_model=list[SiteBlockOut])
+def list_my_site_blocks(
+    db: Session = Depends(get_db), user: User = Depends(get_current_user),
+) -> list[SiteBlock]:
+    return _blocks_for(db, user.organization_id, user.id)
+
+
+@router.post("/users/me/site/blocks", response_model=SiteBlockOut, status_code=201)
+def create_my_site_block(
+    payload: SiteBlockCreate,
+    db: Session = Depends(get_db), user: User = Depends(get_current_user),
+) -> SiteBlock:
+    _require_agent_site(db, user)
+    return _add_block(db, user.organization_id, payload, user.id)
+
+
+@router.patch("/users/me/site/blocks/{block_id}", response_model=SiteBlockOut)
+def update_my_site_block(
+    block_id: str, payload: SiteBlockUpdate,
+    db: Session = Depends(get_db), user: User = Depends(get_current_user),
+) -> SiteBlock:
+    _require_agent_site(db, user)
+    block = db.get(SiteBlock, block_id)
+    if block is None or block.user_id != user.id:
+        raise HTTPException(status_code=404, detail="block not found")
+    if payload.data is not None:
+        block.data = payload.data
+    if payload.visible is not None:
+        block.visible = payload.visible
+    db.commit()
+    db.refresh(block)
+    return block
+
+
+@router.delete("/users/me/site/blocks/{block_id}", status_code=204)
+def delete_my_site_block(
+    block_id: str, db: Session = Depends(get_db), user: User = Depends(get_current_user),
+) -> None:
+    _require_agent_site(db, user)
+    block = db.get(SiteBlock, block_id)
+    if block is None or block.user_id != user.id:
+        raise HTTPException(status_code=404, detail="block not found")
+    db.delete(block)
+    db.commit()
+
+
+@router.post("/users/me/site/blocks/reorder", response_model=list[SiteBlockOut])
+def reorder_my_site_blocks(
+    payload: SiteBlockReorder,
+    db: Session = Depends(get_db), user: User = Depends(get_current_user),
+) -> list[SiteBlock]:
+    _require_agent_site(db, user)
+    owned = {b.id: b for b in _blocks_for(db, user.organization_id, user.id)}
+    pos = 1
+    for bid in payload.ids:
+        b = owned.get(bid)
+        if b is not None:
+            b.position = pos
+            pos += 1
+    db.commit()
+    return _blocks_for(db, user.organization_id, user.id)
+
+
+@router.get("/tenants/by-key/{key}/team", response_model=list[AgentSiteCard])
+def get_tenant_team(key: str, db: Session = Depends(get_db)) -> list[AgentSiteCard]:
+    """PUBLIC: agents in this brokerage who have published a personal site."""
+    org = db.execute(
+        select(Organization).where(
+            or_(Organization.slug == key, Organization.custom_domain == key)
+        )
+    ).scalar_one_or_none()
+    if org is None:
+        return []
+    users = db.execute(
+        select(User).where(
+            User.organization_id == org.id, User.site_slug.is_not(None)
+        ).order_by(User.name)
+    ).scalars().all()
+    return [
+        AgentSiteCard(
+            slug=u.site_slug, name=u.name or u.email, title=u.title,
+            has_photo=u.has_photo, user_id=u.id,
+        )
+        for u in users if u.site_slug
+    ]
+
+
+@router.get("/tenants/by-key/{key}/team/{slug}", response_model=AgentSiteOut | None)
+def get_tenant_agent_site(key: str, slug: str, db: Session = Depends(get_db)) -> AgentSiteOut | None:
+    """PUBLIC: an individual agent's site — profile header + visible blocks."""
+    org = db.execute(
+        select(Organization).where(
+            or_(Organization.slug == key, Organization.custom_domain == key)
+        )
+    ).scalar_one_or_none()
+    if org is None:
+        return None
+    u = db.execute(
+        select(User).where(User.organization_id == org.id, User.site_slug == slug)
+    ).scalar_one_or_none()
+    if u is None:
+        return None
+    blocks = db.execute(
+        select(SiteBlock)
+        .where(SiteBlock.user_id == u.id, SiteBlock.visible.is_(True))
+        .order_by(SiteBlock.position, SiteBlock.created_at)
+    ).scalars().all()
+    return AgentSiteOut(
+        user_id=u.id, slug=slug, name=u.name or u.email, title=u.title,
+        nmls_id=u.nmls_id, headline=u.site_headline, about=u.site_about,
+        has_photo=u.has_photo, theme=u.theme,
+        social_website=u.social_website, social_linkedin=u.social_linkedin,
+        social_facebook=u.social_facebook, social_instagram=u.social_instagram,
+        social_twitter=u.social_twitter,
+        blocks=[SiteBlockOut.model_validate(b) for b in blocks],
+        brokerage_name=org.name, brokerage_license=org.license_number, province=org.province,
+    )
 
 
 # --- Blog posts (admin editor) ---
@@ -3128,6 +3274,23 @@ def update_my_profile(
     """Update the signed-in agent's own branding. Social/signature fields only
     take effect in emails when the brokerage permits agent branding."""
     data = payload.model_dump(exclude_unset=True)
+    # site_slug is slugified + made unique within the brokerage (empty clears it).
+    if "site_slug" in data:
+        raw = (data.pop("site_slug") or "").strip().lower()
+        if raw:
+            base = "-".join("".join(c if c.isalnum() else " " for c in raw).split()) or "agent"
+            slug, n = base, 2
+            while db.execute(
+                select(User).where(
+                    User.organization_id == user.organization_id,
+                    User.site_slug == slug, User.id != user.id,
+                )
+            ).scalar_one_or_none() is not None:
+                slug = f"{base}-{n}"
+                n += 1
+            user.site_slug = slug
+        else:
+            user.site_slug = None
     for field, value in data.items():
         setattr(user, field, value)
     audit.record(

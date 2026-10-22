@@ -62,6 +62,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/app/set
     api.getSiteBlocks(orgId),
   ]);
   const blogPosts = await api.getBlogPosts(orgId);
+  const mySiteBlocks = await api.getMySiteBlocks();
   const siteUrl = settings.slug ? publicSiteUrl(settings.slug) : "";
 
   async function save(data: Partial<OrgSettings>): Promise<boolean> {
@@ -123,6 +124,40 @@ export default async function SettingsPage({ searchParams }: PageProps<"/app/set
     const ok = await api.deleteMyPhoto();
     revalidatePath("/settings");
     return ok;
+  }
+
+  // Agent's own site blocks (My profile → My website).
+  async function createMyBlock(kind: SiteBlockKind): Promise<SiteBlock | null> {
+    "use server";
+    const u = await getCurrentUser();
+    if (!u) return null;
+    const res = await api.createMySiteBlock({ kind, data: {} });
+    revalidatePath("/settings");
+    return res;
+  }
+  async function updateMyBlock(id: string, patch: { data?: Record<string, unknown>; visible?: boolean }): Promise<boolean> {
+    "use server";
+    const u = await getCurrentUser();
+    if (!u) return false;
+    const res = await api.updateMySiteBlock(id, patch);
+    revalidatePath("/settings");
+    return res !== null;
+  }
+  async function removeMyBlock(id: string): Promise<boolean> {
+    "use server";
+    const u = await getCurrentUser();
+    if (!u) return false;
+    const ok = await api.deleteMySiteBlock(id);
+    revalidatePath("/settings");
+    return ok;
+  }
+  async function reorderMyBlocks(ids: string[]): Promise<boolean> {
+    "use server";
+    const u = await getCurrentUser();
+    if (!u) return false;
+    const res = await api.reorderMySiteBlocks(ids);
+    revalidatePath("/settings");
+    return res !== null;
   }
 
   async function createSection(kind: SiteBlockKind): Promise<SiteBlock | null> {
@@ -307,6 +342,12 @@ export default async function SettingsPage({ searchParams }: PageProps<"/app/set
                 save={saveProfile}
                 uploadPhoto={uploadMyPhoto}
                 removePhoto={removeMyPhoto}
+                siteUrl={siteUrl}
+                siteBlocks={mySiteBlocks}
+                createBlock={createMyBlock}
+                updateBlock={updateMyBlock}
+                removeBlock={removeMyBlock}
+                reorderBlocks={reorderMyBlocks}
               />
             ) : (
               <p className="text-muted-foreground text-sm">Could not load your profile.</p>

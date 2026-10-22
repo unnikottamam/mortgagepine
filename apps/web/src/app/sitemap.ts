@@ -19,7 +19,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const key = hostname.endsWith(`.${root}`) ? hostname.slice(0, -(root.length + 1)) : hostname;
   if (key && key !== "app" && key !== "www") {
     try {
-      const posts = await api.getTenantBlog(key);
+      const [posts, team] = await Promise.all([api.getTenantBlog(key), api.getTenantTeam(key)]);
       if (posts.length) {
         entries.push({ url: `${base}/blog`, changeFrequency: "weekly", priority: 0.6 });
         for (const p of posts) {
@@ -29,6 +29,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
             changeFrequency: "monthly",
             priority: 0.5,
           });
+        }
+      }
+      if (team.length) {
+        entries.push({ url: `${base}/team`, changeFrequency: "monthly", priority: 0.6 });
+        for (const a of team) {
+          entries.push({ url: `${base}/team/${a.slug}`, changeFrequency: "monthly", priority: 0.5 });
         }
       }
     } catch {
