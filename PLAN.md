@@ -78,6 +78,12 @@ is **not** a toggle for them. Central rule: `deps.agent_sees_all(user, org)`.
 - Marketing site + per-agent landing pages (branding, photo, license #, NMLS).
 - Embeddable widgets: **mortgage calculator**, **affordability estimator**,
   **rate-quote request**, contact/apply form.
+- ✅ **Public broker site** (`sites/[domain]`): branded header (logo + headshot),
+  affordability estimator, a **mortgage-calculators section** (payment / land
+  transfer / first-time-buyer GST rebate — the public `/v1/calc/*` engines), a
+  booking widget and a callback form — **every tool captures a lead** (tagged by
+  source). Compliance footer discloses the brokerage name + licence #.
+- ⏭ Editable per-broker landing content (Sanity CMS) + blog + SEO depth.
 - SEO-friendly, fast, mobile-first.
 - Blog / content pages for SEO.
 - All CTAs create leads in the CRM.
