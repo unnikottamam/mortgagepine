@@ -204,3 +204,43 @@ def test_rental_fields_absent_when_no_rent():
     r = qualify(QualificationInput(annual_income=90_000))
     assert r.counted_rental_income is None
     assert r.rental_income_monthly is None
+
+
+def test_gst_rebate_federal_phaseout():
+    from app.services.qualification import gst_hst_rebate
+    # Under $350k -> full $6,300 federal rebate.
+    assert gst_hst_rebate(300_000, "AB")["federal_rebate"] == 6_300.0
+    # Midpoint $400k -> half of $6,300.
+    assert gst_hst_rebate(400_000, "AB")["federal_rebate"] == 3_150.0
+    # At/above $450k (non-FTB) -> $0.
+    assert gst_hst_rebate(500_000, "AB")["federal_rebate"] == 0.0
+
+
+def test_gst_rebate_first_time_buyer_up_to_1m():
+    from app.services.qualification import gst_hst_rebate
+    r = gst_hst_rebate(800_000, "AB", first_time_buyer=True)
+    # 100% of GST (5% of 800k = 40k) back, under the $1M full threshold.
+    assert r["federal_rebate"] == 40_000.0
+    assert r["federal_rebate_type"] == "first_time_buyer"
+    # $1.25M -> 50% phase-out of the capped $50k = $25k.
+    r2 = gst_hst_rebate(1_250_000, "AB", first_time_buyer=True)
+    assert r2["federal_rebate"] == 25_000.0
+    # $1.5M+ -> no FTB rebate.
+    assert gst_hst_rebate(1_600_000, "AB", first_time_buyer=True)["federal_rebate"] == 0.0
+
+
+def test_gst_rebate_ontario_provincial_flat_above_400k():
+    from app.services.qualification import gst_hst_rebate
+    r = gst_hst_rebate(700_000, "ON")
+    assert r["provincial_rebate"] == 24_000.0  # capped, flat above $400k
+    assert r["provincial_tax_label"].startswith("HST")
+    # Below $400k scales at 6% of price.
+    assert gst_hst_rebate(300_000, "ON")["provincial_rebate"] == 18_000.0
+
+
+def test_gst_rebate_net_tax_math():
+    from app.services.qualification import gst_hst_rebate
+    r = gst_hst_rebate(500_000, "ON", first_time_buyer=True)
+    assert r["net_tax"] == round(r["total_tax_before_rebate"] - r["total_rebate"], 2)
+    # FTB on a $500k home: 100% of $25k GST back federally.
+    assert r["federal_rebate"] == 25_000.0

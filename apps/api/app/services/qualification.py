@@ -84,6 +84,119 @@ SK_TITLE_FEE_RATE = 0.003  # Saskatchewan ISC land-title transfer fee (~0.3%)
 # PST/QST payable UP FRONT on the CMHC premium (not financeable) — indicative.
 PST_ON_PREMIUM = {"ON": 0.08, "QC": 0.09, "SK": 0.06, "MB": 0.07}
 
+# --- GST/HST New Housing Rebate (new/substantially-renovated primary homes).
+# Verified vs CRA RC4028 / Memo 19-3-10 / Dept. of Finance, Oct 2026. Provincial
+# figures (NS/QC) are indicative — verify each province's revenue page. ---
+GST_RATE = 0.05
+HST_PROVINCIAL_PORTION = {"ON": 0.08, "NB": 0.10, "NS": 0.10, "NL": 0.10, "PE": 0.10}
+QST_RATE = 0.09975
+# Existing federal rebate: 36% of GST, full to $350k, linear phase-out to $450k.
+FED_REBATE_MAX = 6_300.0
+FED_FULL_THRESHOLD = 350_000.0
+FED_PHASEOUT_TOP = 450_000.0
+# First-Time Home Buyers' GST rebate (Bill C-4, in force 2026): 100% of GST, full
+# to $1M (max $50k), linear phase-out to $1.5M, $0 at/above.
+FTHB_REBATE_MAX = 50_000.0
+FTHB_FULL_THRESHOLD = 1_000_000.0
+FTHB_PHASEOUT_TOP = 1_500_000.0
+# Ontario: 75% of the 8% provincial portion = 6% of price, capped $24k (flat above $400k).
+ON_REBATE_RATE = 0.75 * 0.08
+ON_REBATE_MAX = 24_000.0
+# Nova Scotia: first-time buyers only, 18.75% of the provincial portion, max $3k.
+NS_REBATE_RATE = 0.1875
+NS_REBATE_MAX = 3_000.0
+# Quebec QST rebate: 50% of QST, max $9,975 (to $200k), phase-out to $300k.
+QST_REBATE_MAX = 9_975.0
+QST_FULL_THRESHOLD = 200_000.0
+QST_PHASEOUT_TOP = 300_000.0
+
+
+def gst_hst_rebate(price: float, province: str | None, first_time_buyer: bool = False) -> dict:
+    """GST/HST New Housing Rebate estimate for a new/substantially-renovated home
+    that is the buyer's primary residence. `price` is the pre-tax price.
+
+    Covers the federal 36% rebate, the 2025 First-Time Home Buyers' GST rebate
+    (up to $50k, to a $1.5M ceiling), and the Ontario / Nova Scotia / Quebec
+    provincial rebates. Provincial pieces beyond Ontario are indicative.
+    """
+    prov = (province or "OTHER").upper()
+    gst = GST_RATE * price
+
+    # Provincial sales-tax portion.
+    if prov in HST_PROVINCIAL_PORTION:
+        provincial_tax = HST_PROVINCIAL_PORTION[prov] * price
+        provincial_label = f"HST provincial portion ({round(HST_PROVINCIAL_PORTION[prov] * 100)}%)"
+    elif prov == "QC":
+        provincial_tax = QST_RATE * price
+        provincial_label = "QST (9.975%)"
+    else:
+        provincial_tax = 0.0
+        provincial_label = None
+
+    # Existing federal rebate (36% of GST), phased out $350k–$450k.
+    if price <= FED_FULL_THRESHOLD:
+        existing = FED_REBATE_MAX
+    elif price < FED_PHASEOUT_TOP:
+        existing = FED_REBATE_MAX * (FED_PHASEOUT_TOP - price) / 100_000
+    else:
+        existing = 0.0
+
+    federal_rebate = existing
+    federal_rebate_type = "standard" if existing > 0 else "none"
+    notes = ["ESTIMATE ONLY — rebates require a NEW/substantially-renovated home as your primary residence."]
+
+    if first_time_buyer:
+        capped_gst = min(FTHB_REBATE_MAX, gst)
+        if price <= FTHB_FULL_THRESHOLD:
+            fthb = capped_gst
+        elif price < FTHB_PHASEOUT_TOP:
+            fthb = capped_gst * (FTHB_PHASEOUT_TOP - price) / 500_000
+        else:
+            fthb = 0.0
+        if fthb >= federal_rebate:
+            federal_rebate = fthb
+            federal_rebate_type = "first_time_buyer"
+        notes.append(
+            "First-Time Home Buyers' GST rebate applied (once per lifetime; you must be the "
+            "home's first occupant; agreement signed before 2031). Verify eligibility."
+        )
+
+    federal_rebate = min(federal_rebate, gst)  # never exceeds GST actually paid
+
+    # Provincial rebate.
+    provincial_rebate = 0.0
+    if prov == "ON":
+        provincial_rebate = min(ON_REBATE_MAX, ON_REBATE_RATE * price)
+    elif prov == "NS" and first_time_buyer:
+        provincial_rebate = min(NS_REBATE_MAX, NS_REBATE_RATE * (HST_PROVINCIAL_PORTION["NS"] * price))
+        notes.append("Nova Scotia rebate applies to first-time buyers only (indicative — verify).")
+    elif prov == "QC":
+        if price <= QST_FULL_THRESHOLD:
+            provincial_rebate = min(QST_REBATE_MAX, 0.5 * provincial_tax)
+        elif price < QST_PHASEOUT_TOP:
+            provincial_rebate = QST_REBATE_MAX * (QST_PHASEOUT_TOP - price) / 100_000
+        notes.append("Quebec QST rebate is indicative — verify against Revenu Québec.")
+    provincial_rebate = min(provincial_rebate, provincial_tax)
+
+    total_tax = gst + provincial_tax
+    total_rebate = federal_rebate + provincial_rebate
+    return {
+        "rules_version": RULES_VERSION,
+        "price": round(price, 2),
+        "province": prov,
+        "first_time_buyer": first_time_buyer,
+        "gst": round(gst, 2),
+        "provincial_tax": round(provincial_tax, 2),
+        "provincial_tax_label": provincial_label,
+        "total_tax_before_rebate": round(total_tax, 2),
+        "federal_rebate": round(federal_rebate, 2),
+        "federal_rebate_type": federal_rebate_type,
+        "provincial_rebate": round(provincial_rebate, 2),
+        "total_rebate": round(total_rebate, 2),
+        "net_tax": round(total_tax - total_rebate, 2),
+        "notes": notes,
+    }
+
 
 def _marginal(amount: float, brackets: list[tuple[float | None, float]]) -> float:
     tax = 0.0

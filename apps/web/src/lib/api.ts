@@ -203,6 +203,23 @@ export type RentalCashflowResult = {
   notes: string[];
 };
 
+export type GstRebateResult = {
+  rules_version: string;
+  price: number;
+  province: string;
+  first_time_buyer: boolean;
+  gst: number;
+  provincial_tax: number;
+  provincial_tax_label: string | null;
+  total_tax_before_rebate: number;
+  federal_rebate: number;
+  federal_rebate_type: string; // "standard" | "first_time_buyer" | "none"
+  provincial_rebate: number;
+  total_rebate: number;
+  net_tax: number;
+  notes: string[];
+};
+
 export type RentVsBuyYear = { year: number; buy_net: number; rent_net: number };
 
 export type RentVsBuyResult = {
@@ -902,6 +919,9 @@ export const api = {
     balance: number; remaining_amortization_years: number; term_years: number;
     offer_rate: number; market_rate?: number; frequency?: string;
   }) => apiPost<RenewalResult>(`/v1/calc/renewal`, input),
+
+  calcGstRebate: (input: { price: number; province?: string; first_time_buyer?: boolean }) =>
+    apiPost<GstRebateResult>(`/v1/calc/gst-hst-rebate`, input),
 
   calcBridge: (input: { amount: number; annual_rate: number; days: number; admin_fee?: number }) =>
     apiPost<BridgeResult>(`/v1/calc/bridge`, input),

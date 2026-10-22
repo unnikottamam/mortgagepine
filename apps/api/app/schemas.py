@@ -1022,6 +1022,12 @@ class LandTransferIn(BaseModel):
     toronto: bool = False
 
 
+class GstRebateIn(BaseModel):
+    price: float  # pre-tax home price
+    province: str | None = None
+    first_time_buyer: bool = False
+
+
 class ClosingCostsIn(BaseModel):
     price: float
     down_payment: float = 0.0

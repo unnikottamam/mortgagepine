@@ -93,6 +93,7 @@ from app.schemas import (
     EmailSend,
     EnrollmentOut,
     EnrollRequest,
+    GstRebateIn,
     LandTransferIn,
     LeadApplicantInfo,
     LeadAssign,
@@ -3212,6 +3213,15 @@ def calc_rent_vs_buy(data: calculators.RentVsBuyIn) -> dict:
     if data.home_price <= 0 or data.horizon_years <= 0:
         raise HTTPException(status_code=422, detail="home price and horizon must be positive")
     return dataclasses.asdict(calculators.rent_vs_buy(data))
+
+
+@router.post("/calc/gst-hst-rebate")
+def calc_gst_hst_rebate(data: GstRebateIn) -> dict:
+    """GST/HST New Housing Rebate estimate (federal 36% + 2025 first-time-buyer
+    GST rebate + Ontario/NS/QC provincial rebates) and net tax after rebates."""
+    if data.price <= 0:
+        raise HTTPException(status_code=422, detail="price must be positive")
+    return qualification.gst_hst_rebate(data.price, data.province, data.first_time_buyer)
 
 
 @router.post("/calc/closing-costs")

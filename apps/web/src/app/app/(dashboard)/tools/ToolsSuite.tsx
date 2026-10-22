@@ -8,6 +8,7 @@ import type {
   BridgeResult,
   ClosingCostsResult,
   DscrResult,
+  GstRebateResult,
   RentalCashflowResult,
   LandTransferResult,
   LtvResult,
@@ -56,6 +57,7 @@ const TABS = [
   { key: "rental", label: "Rental cash flow" },
   { key: "prepayment", label: "Prepayment penalty" },
   { key: "ltt", label: "Land transfer tax" },
+  { key: "gst", label: "GST/HST rebate" },
   { key: "closing", label: "Closing costs" },
   { key: "dscr", label: "Commercial (DSCR)" },
   { key: "ltv", label: "Equity / LTV" },
@@ -99,6 +101,7 @@ export default function ToolsSuite({
   closingCosts,
   bridge,
   rentalCashflow,
+  gstRebate,
   segments,
   initialSegment,
 }: {
@@ -142,6 +145,7 @@ export default function ToolsSuite({
     mortgage_rate?: number; amortization_years?: number; vacancy_rate?: number;
     operating_costs_monthly?: number; closing_costs?: number;
   }) => Promise<RentalCashflowResult | null>;
+  gstRebate: (i: { price: number; province?: string; first_time_buyer?: boolean }) => Promise<GstRebateResult | null>;
   segments: MortgageSegment[];
   initialSegment?: string;
 }) {
@@ -207,6 +211,7 @@ export default function ToolsSuite({
       {tab === "rental" && <RentalTool run={rentalCashflow} />}
       {tab === "prepayment" && <PrepaymentTool run={prepayment} />}
       {tab === "ltt" && <LttTool run={landTransfer} />}
+      {tab === "gst" && <GstRebateTool run={gstRebate} />}
       {tab === "closing" && <ClosingTool run={closingCosts} />}
       {tab === "dscr" && <DscrTool key={`dscr-${segment}`} run={dscr} initialMinDscr={seedMinDscr} />}
       {tab === "ltv" && <LtvTool key={`ltv-${segment}`} run={ltv} initialMaxLtv={seedMaxLtv} />}
@@ -455,6 +460,96 @@ function RentVsBuyTool({
                 </tbody>
               </table>
             </div>
+          </>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+function GstRebateTool({
+  run,
+}: {
+  run: (i: { price: number; province?: string; first_time_buyer?: boolean }) => Promise<GstRebateResult | null>;
+}) {
+  const [pending, start] = useTransition();
+  const [f, setF] = useState({ price: "750000", province: "ON", ftb: false });
+  const [res, setRes] = useState<GstRebateResult | null>(null);
+
+  function go() {
+    start(async () => {
+      const r = await run({
+        price: Number(f.price),
+        province: f.province,
+        first_time_buyer: f.ftb,
+      });
+      if (r) setRes(r);
+      else toast.error("Check your inputs.");
+    });
+  }
+
+  return (
+    <Card>
+      <CardContent className="flex flex-col gap-4">
+        <p className="text-muted-foreground text-sm">
+          GST/HST New Housing Rebate for a <strong>newly built or substantially renovated</strong>{" "}
+          primary residence. Covers the federal 36% rebate, the 2025 first-time-buyer GST rebate
+          (up to $50k, to a $1.5M ceiling), and the Ontario / Nova Scotia / Quebec provincial
+          rebates. Enter the pre-tax price.
+        </p>
+        <div className="grid gap-3 sm:grid-cols-3">
+          <Field label="Home price (pre-tax)" value={f.price} onChange={(v) => setF({ ...f, price: v })} />
+          <div className="flex flex-col gap-1.5">
+            <Label>Province</Label>
+            <Select value={f.province} onValueChange={(v) => v && setF({ ...f, province: String(v) })}>
+              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectContent>
+                {PROVINCES.map(([v, l]) => <SelectItem key={v} value={v}>{l}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="flex flex-col justify-end pb-1">
+            <label className="flex items-center gap-2 text-sm">
+              <Checkbox checked={f.ftb} onCheckedChange={(c) => setF({ ...f, ftb: c === true })} />
+              First-time buyer
+            </label>
+          </div>
+        </div>
+        <Button className="w-fit" onClick={go} disabled={pending}>Calculate</Button>
+        {res && (
+          <>
+            <div className="grid gap-3 sm:grid-cols-3">
+              <Stat
+                label="Total rebate"
+                value={money2.format(res.total_rebate)}
+                sub={res.federal_rebate_type === "first_time_buyer" ? "incl. first-time-buyer GST rebate" : undefined}
+              />
+              <Stat label="Net GST/HST payable" value={money2.format(res.net_tax)} sub={`before rebate ${money.format(res.total_tax_before_rebate)}`} />
+              <Stat label="Federal GST (5%)" value={money2.format(res.gst)} />
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <tbody>
+                  <tr className="border-b">
+                    <td className="text-muted-foreground px-3 py-1.5">Federal GST rebate</td>
+                    <td className="px-3 py-1.5 text-right tabular-nums">{money2.format(res.federal_rebate)}</td>
+                  </tr>
+                  {res.provincial_tax_label && (
+                    <tr className="border-b">
+                      <td className="text-muted-foreground px-3 py-1.5">{res.provincial_tax_label}</td>
+                      <td className="px-3 py-1.5 text-right tabular-nums">{money2.format(res.provincial_tax)}</td>
+                    </tr>
+                  )}
+                  {res.provincial_rebate > 0 && (
+                    <tr className="border-b">
+                      <td className="text-muted-foreground px-3 py-1.5">Provincial rebate</td>
+                      <td className="px-3 py-1.5 text-right tabular-nums">{money2.format(res.provincial_rebate)}</td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+            {res.notes.map((n, i) => <p key={i} className="text-muted-foreground text-xs">{n}</p>)}
           </>
         )}
       </CardContent>

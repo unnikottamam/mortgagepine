@@ -4,6 +4,7 @@ import type {
   BridgeResult,
   ClosingCostsResult,
   DscrResult,
+  GstRebateResult,
   RentalCashflowResult,
   LandTransferResult,
   LtvResult,
@@ -85,6 +86,12 @@ export default async function ToolsPage({ searchParams }: PageProps<"/app/tools"
     "use server";
     return api.calcRenewal(input);
   }
+  async function gstRebate(input: {
+    price: number; province?: string; first_time_buyer?: boolean;
+  }): Promise<GstRebateResult | null> {
+    "use server";
+    return api.calcGstRebate(input);
+  }
   async function bridge(input: {
     amount: number; annual_rate: number; days: number; admin_fee?: number;
   }): Promise<BridgeResult | null> {
@@ -139,6 +146,7 @@ export default async function ToolsPage({ searchParams }: PageProps<"/app/tools"
         closingCosts={closingCosts}
         bridge={bridge}
         rentalCashflow={rentalCashflow}
+        gstRebate={gstRebate}
         segments={catalog.segments}
         initialSegment={initialSegment}
       />
