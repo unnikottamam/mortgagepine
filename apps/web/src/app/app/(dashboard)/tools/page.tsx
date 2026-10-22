@@ -7,6 +7,8 @@ import type {
   PaymentInput,
   PaymentResult,
   PrepaymentPenaltyResult,
+  RefinanceResult,
+  RenewalResult,
 } from "@/lib/api";
 import ToolsSuite from "./ToolsSuite";
 
@@ -64,6 +66,21 @@ export default async function ToolsPage({ searchParams }: PageProps<"/app/tools"
     "use server";
     return api.calcLtv(input);
   }
+  async function refinance(input: {
+    balance: number; current_rate: number; remaining_amortization_years: number;
+    new_rate: number; new_amortization_years: number; extra_funds?: number;
+    penalty?: number; costs?: number; property_value?: number;
+  }): Promise<RefinanceResult | null> {
+    "use server";
+    return api.calcRefinance(input);
+  }
+  async function renewal(input: {
+    balance: number; remaining_amortization_years: number; term_years: number;
+    offer_rate: number; market_rate?: number;
+  }): Promise<RenewalResult | null> {
+    "use server";
+    return api.calcRenewal(input);
+  }
 
   return (
     <div className="flex max-w-5xl flex-col gap-6">
@@ -81,6 +98,8 @@ export default async function ToolsPage({ searchParams }: PageProps<"/app/tools"
         landTransfer={landTransfer}
         dscr={dscr}
         ltv={ltv}
+        refinance={refinance}
+        renewal={renewal}
         segments={catalog.segments}
         initialSegment={initialSegment}
       />

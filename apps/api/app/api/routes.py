@@ -3166,6 +3166,29 @@ def calc_ltv(data: calculators.LtvIn) -> dict:
     return dataclasses.asdict(calculators.max_loan_by_ltv(data))
 
 
+@router.post("/calc/refinance")
+def calc_refinance(data: calculators.RefinanceIn) -> dict:
+    """Compare a refinance (new rate/amortization + optional equity take-out) with
+    the current mortgage, netting penalty + costs and the break-even."""
+    if data.balance <= 0 or data.remaining_amortization_years <= 0 or data.new_amortization_years <= 0:
+        raise HTTPException(status_code=422, detail="balance and amortizations must be positive")
+    try:
+        return dataclasses.asdict(calculators.refinance(data))
+    except ValueError as err:
+        raise HTTPException(status_code=422, detail=str(err)) from err
+
+
+@router.post("/calc/renewal")
+def calc_renewal(data: calculators.RenewalIn) -> dict:
+    """Compare a renewal offer with switching to a better rate over the next term."""
+    if data.balance <= 0 or data.remaining_amortization_years <= 0 or data.term_years <= 0:
+        raise HTTPException(status_code=422, detail="balance, amortization and term must be positive")
+    try:
+        return dataclasses.asdict(calculators.renewal(data))
+    except ValueError as err:
+        raise HTTPException(status_code=422, detail=str(err)) from err
+
+
 @router.post("/calc/land-transfer-tax")
 def calc_land_transfer_tax(data: LandTransferIn) -> dict:
     """Land-transfer tax + first-time-buyer rebate for a purchase price."""

@@ -3,6 +3,8 @@ import math
 from app.services.calculators import (
     DscrIn,
     LtvIn,
+    RefinanceIn,
+    RenewalIn,
     amortization,
     dscr,
     level_payment,
@@ -10,6 +12,8 @@ from app.services.calculators import (
     payment,
     periodic_rate,
     prepayment_penalty,
+    refinance,
+    renewal,
 )
 
 
@@ -106,3 +110,53 @@ def test_ltv_available_nets_existing_debt():
     # Over-levered: never negative room.
     r2 = max_loan_by_ltv(LtvIn(property_value=500_000, max_ltv=0.80, existing_debt=450_000))
     assert r2.available == 0.0
+
+
+def test_refinance_lower_rate_saves_and_has_break_even():
+    r = refinance(RefinanceIn(
+        balance=400_000, current_rate=0.055, remaining_amortization_years=22,
+        new_rate=0.045, new_amortization_years=22, penalty=6_000, costs=1_500,
+        property_value=700_000,
+    ))
+    assert r.monthly_change > 0  # lower rate -> lower payment
+    assert r.break_even_months is not None and r.break_even_months > 0
+    assert r.upfront_cost == 7_500
+    assert r.over_ltv_limit is False  # 400k on 700k is under 80%
+
+
+def test_refinance_flags_over_80_ltv():
+    r = refinance(RefinanceIn(
+        balance=400_000, current_rate=0.05, remaining_amortization_years=20,
+        new_rate=0.05, new_amortization_years=20, extra_funds=200_000,
+        property_value=700_000,
+    ))
+    # 600k new loan on a 700k home = 85% > 80% cap.
+    assert r.new_loan == 600_000
+    assert r.over_ltv_limit is True
+
+
+def test_refinance_no_saving_when_rate_unchanged():
+    r = refinance(RefinanceIn(
+        balance=300_000, current_rate=0.05, remaining_amortization_years=20,
+        new_rate=0.05, new_amortization_years=20,
+    ))
+    assert r.monthly_change == 0
+    assert r.break_even_months is None
+
+
+def test_renewal_better_rate_saves_over_term():
+    r = renewal(RenewalIn(
+        balance=350_000, remaining_amortization_years=20, term_years=5,
+        offer_rate=0.055, market_rate=0.045,
+    ))
+    assert r.monthly_savings > 0
+    assert r.interest_saved_over_term > 0
+    assert r.balance_end_offer < 350_000  # some principal paid over the term
+
+
+def test_renewal_same_rate_no_savings():
+    r = renewal(RenewalIn(
+        balance=350_000, remaining_amortization_years=20, term_years=5, offer_rate=0.05,
+    ))
+    assert r.monthly_savings == 0
+    assert r.interest_saved_over_term == 0

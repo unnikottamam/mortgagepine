@@ -147,6 +147,35 @@ export type LtvResult = {
   available: number;
 };
 
+export type RefinanceResult = {
+  current_payment: number;
+  new_loan: number;
+  new_payment: number;
+  monthly_change: number;
+  upfront_cost: number;
+  break_even_months: number | null;
+  current_remaining_interest: number;
+  new_total_interest: number;
+  interest_delta: number;
+  max_refinance_loan: number | null;
+  over_ltv_limit: boolean;
+  frequency: string;
+  notes: string[];
+};
+
+export type RenewalResult = {
+  term_years: number;
+  payment_offer: number;
+  payment_market: number;
+  monthly_savings: number;
+  term_interest_offer: number;
+  term_interest_market: number;
+  interest_saved_over_term: number;
+  balance_end_offer: number;
+  frequency: string;
+  notes: string[];
+};
+
 export type PlatformOrg = {
   id: string;
   name: string;
@@ -804,6 +833,17 @@ export const api = {
 
   calcLtv: (input: { property_value: number; max_ltv: number; existing_debt?: number }) =>
     apiPost<LtvResult>(`/v1/calc/ltv`, input),
+
+  calcRefinance: (input: {
+    balance: number; current_rate: number; remaining_amortization_years: number;
+    new_rate: number; new_amortization_years: number; extra_funds?: number;
+    penalty?: number; costs?: number; property_value?: number; frequency?: string;
+  }) => apiPost<RefinanceResult>(`/v1/calc/refinance`, input),
+
+  calcRenewal: (input: {
+    balance: number; remaining_amortization_years: number; term_years: number;
+    offer_rate: number; market_rate?: number; frequency?: string;
+  }) => apiPost<RenewalResult>(`/v1/calc/renewal`, input),
 
   getDocuments: (orgId: string, contactId: string) =>
     apiGet<Document[]>(`/v1/orgs/${orgId}/contacts/${contactId}/documents`, [], {

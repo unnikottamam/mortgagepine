@@ -12,6 +12,8 @@ import type {
   PaymentInput,
   PaymentResult,
   PrepaymentPenaltyResult,
+  RefinanceResult,
+  RenewalResult,
 } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -44,6 +46,8 @@ const PROVINCES = [
 const TABS = [
   { key: "payment", label: "Payment" },
   { key: "amortization", label: "Amortization" },
+  { key: "refinance", label: "Refinance" },
+  { key: "renewal", label: "Renewal" },
   { key: "prepayment", label: "Prepayment penalty" },
   { key: "ltt", label: "Land transfer tax" },
   { key: "dscr", label: "Commercial (DSCR)" },
@@ -81,6 +85,8 @@ export default function ToolsSuite({
   landTransfer,
   dscr,
   ltv,
+  refinance,
+  renewal,
   segments,
   initialSegment,
 }: {
@@ -98,6 +104,15 @@ export default function ToolsSuite({
     loan_amount?: number | null; min_dscr: number;
   }) => Promise<DscrResult | null>;
   ltv: (i: { property_value: number; max_ltv: number; existing_debt?: number }) => Promise<LtvResult | null>;
+  refinance: (i: {
+    balance: number; current_rate: number; remaining_amortization_years: number;
+    new_rate: number; new_amortization_years: number; extra_funds?: number;
+    penalty?: number; costs?: number; property_value?: number;
+  }) => Promise<RefinanceResult | null>;
+  renewal: (i: {
+    balance: number; remaining_amortization_years: number; term_years: number;
+    offer_rate: number; market_rate?: number;
+  }) => Promise<RenewalResult | null>;
   segments: MortgageSegment[];
   initialSegment?: string;
 }) {
@@ -186,11 +201,157 @@ export default function ToolsSuite({
 
       {tab === "payment" && <PaymentTool run={payment} />}
       {tab === "amortization" && <AmortizationTool run={amortization} />}
+      {tab === "refinance" && <RefinanceTool run={refinance} />}
+      {tab === "renewal" && <RenewalTool run={renewal} />}
       {tab === "prepayment" && <PrepaymentTool run={prepayment} />}
       {tab === "ltt" && <LttTool run={landTransfer} />}
       {tab === "dscr" && <DscrTool key={`dscr-${segment}`} run={dscr} initialMinDscr={seedMinDscr} />}
       {tab === "ltv" && <LtvTool key={`ltv-${segment}`} run={ltv} initialMaxLtv={seedMaxLtv} />}
     </div>
+  );
+}
+
+function RefinanceTool({
+  run,
+}: {
+  run: (i: {
+    balance: number; current_rate: number; remaining_amortization_years: number;
+    new_rate: number; new_amortization_years: number; extra_funds?: number;
+    penalty?: number; costs?: number; property_value?: number;
+  }) => Promise<RefinanceResult | null>;
+}) {
+  const [pending, start] = useTransition();
+  const [f, setF] = useState({
+    balance: "400000", crate: "5.5", camort: "22", nrate: "4.5", namort: "22",
+    extra: "0", penalty: "6000", costs: "1500", value: "700000",
+  });
+  const [res, setRes] = useState<RefinanceResult | null>(null);
+
+  function go() {
+    start(async () => {
+      const r = await run({
+        balance: Number(f.balance),
+        current_rate: Number(f.crate) / 100,
+        remaining_amortization_years: Number(f.camort),
+        new_rate: Number(f.nrate) / 100,
+        new_amortization_years: Number(f.namort),
+        extra_funds: Number(f.extra) || 0,
+        penalty: Number(f.penalty) || 0,
+        costs: Number(f.costs) || 0,
+        property_value: Number(f.value) || 0,
+      });
+      if (r) setRes(r);
+      else toast.error("Check your inputs.");
+    });
+  }
+
+  return (
+    <Card>
+      <CardContent className="flex flex-col gap-4">
+        <p className="text-muted-foreground text-sm">
+          Compare your current mortgage with a refinance — new rate/amortization, optional equity
+          take-out — netting the penalty and costs. Refinances are capped at 80% LTV.
+        </p>
+        <div className="grid gap-3 sm:grid-cols-3">
+          <Field label="Current balance" value={f.balance} onChange={(v) => setF({ ...f, balance: v })} />
+          <Field label="Current rate (%)" value={f.crate} onChange={(v) => setF({ ...f, crate: v })} />
+          <Field label="Remaining amort (yrs)" value={f.camort} onChange={(v) => setF({ ...f, camort: v })} />
+          <Field label="New rate (%)" value={f.nrate} onChange={(v) => setF({ ...f, nrate: v })} />
+          <Field label="New amort (yrs)" value={f.namort} onChange={(v) => setF({ ...f, namort: v })} />
+          <Field label="Equity take-out" value={f.extra} onChange={(v) => setF({ ...f, extra: v })} />
+          <Field label="Prepayment penalty" value={f.penalty} onChange={(v) => setF({ ...f, penalty: v })} />
+          <Field label="Other costs" value={f.costs} onChange={(v) => setF({ ...f, costs: v })} />
+          <Field label="Property value" value={f.value} onChange={(v) => setF({ ...f, value: v })} />
+        </div>
+        <Button className="w-fit" onClick={go} disabled={pending}>Compare</Button>
+        {res && (
+          <>
+            <div className="grid gap-3 sm:grid-cols-3">
+              <Stat label="New payment" value={money2.format(res.new_payment)} sub={`was ${money2.format(res.current_payment)}`} />
+              <Stat
+                label={res.monthly_change >= 0 ? "Monthly saving" : "Monthly increase"}
+                value={money2.format(Math.abs(res.monthly_change))}
+              />
+              <Stat
+                label="Break-even"
+                value={res.break_even_months != null ? months(res.break_even_months) : "—"}
+                sub={`upfront ${money.format(res.upfront_cost)}`}
+              />
+            </div>
+            {res.over_ltv_limit && (
+              <div className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-200">
+                New loan {money.format(res.new_loan)} exceeds the 80% refinance cap
+                {res.max_refinance_loan != null && ` (~${money.format(res.max_refinance_loan)})`}.
+              </div>
+            )}
+            {res.notes.map((n, i) => <p key={i} className="text-muted-foreground text-xs">{n}</p>)}
+          </>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+function RenewalTool({
+  run,
+}: {
+  run: (i: {
+    balance: number; remaining_amortization_years: number; term_years: number;
+    offer_rate: number; market_rate?: number;
+  }) => Promise<RenewalResult | null>;
+}) {
+  const [pending, start] = useTransition();
+  const [f, setF] = useState({ balance: "350000", amort: "20", term: "5", offer: "5.5", market: "4.5" });
+  const [res, setRes] = useState<RenewalResult | null>(null);
+
+  function go() {
+    start(async () => {
+      const r = await run({
+        balance: Number(f.balance),
+        remaining_amortization_years: Number(f.amort),
+        term_years: Number(f.term),
+        offer_rate: Number(f.offer) / 100,
+        market_rate: f.market.trim() ? Number(f.market) / 100 : undefined,
+      });
+      if (r) setRes(r);
+      else toast.error("Check your inputs.");
+    });
+  }
+
+  return (
+    <Card>
+      <CardContent className="flex flex-col gap-4">
+        <p className="text-muted-foreground text-sm">
+          Compare your lender&apos;s renewal offer with switching to a better rate, over the next
+          term. A straight switch is exempt from the stress test (since Nov 2024).
+        </p>
+        <div className="grid gap-3 sm:grid-cols-5">
+          <Field label="Balance" value={f.balance} onChange={(v) => setF({ ...f, balance: v })} />
+          <Field label="Amort left (yrs)" value={f.amort} onChange={(v) => setF({ ...f, amort: v })} />
+          <Field label="Term (yrs)" value={f.term} onChange={(v) => setF({ ...f, term: v })} />
+          <Field label="Offer rate (%)" value={f.offer} onChange={(v) => setF({ ...f, offer: v })} />
+          <Field label="Switch rate (%)" value={f.market} onChange={(v) => setF({ ...f, market: v })} />
+        </div>
+        <Button className="w-fit" onClick={go} disabled={pending}>Compare</Button>
+        {res && (
+          <>
+            <div className="grid gap-3 sm:grid-cols-3">
+              <Stat label="Payment at offer" value={money2.format(res.payment_offer)} />
+              <Stat label="Payment if you switch" value={money2.format(res.payment_market)} />
+              <Stat label="Monthly saving" value={money2.format(res.monthly_savings)} />
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <Stat
+                label={`Interest saved over ${res.term_years}yr term`}
+                value={money.format(res.interest_saved_over_term)}
+              />
+              <Stat label="Balance at term end (offer)" value={money.format(res.balance_end_offer)} />
+            </div>
+            {res.notes.map((n, i) => <p key={i} className="text-muted-foreground text-xs">{n}</p>)}
+          </>
+        )}
+      </CardContent>
+    </Card>
   );
 }
 

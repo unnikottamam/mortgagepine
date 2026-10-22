@@ -13,6 +13,7 @@ convention and materially changes the payment — get it right.
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, field
 
 # Payment frequencies: label -> (payments per year, accelerated?). Accelerated
@@ -72,6 +73,30 @@ class LtvIn:
     property_value: float
     max_ltv: float = 0.80  # fraction; segment-specific (e.g. 0.65 HELOC, 0.55 reverse)
     existing_debt: float = 0.0  # mortgages/liens already on title
+
+
+@dataclass
+class RefinanceIn:
+    balance: float  # current mortgage balance
+    current_rate: float
+    remaining_amortization_years: int
+    new_rate: float
+    new_amortization_years: int
+    extra_funds: float = 0.0  # equity take-out / debt to consolidate, added to the new loan
+    penalty: float = 0.0  # prepayment penalty to break the current mortgage
+    costs: float = 0.0  # legal / appraisal / discharge
+    property_value: float = 0.0  # optional: to flag the 80% refinance LTV cap
+    frequency: str = "monthly"
+
+
+@dataclass
+class RenewalIn:
+    balance: float
+    remaining_amortization_years: int
+    term_years: int = 5  # the upcoming term length to compare over
+    offer_rate: float = 0.05  # the current lender's renewal offer
+    market_rate: float = 0.0  # a better rate available by switching (0 => same as offer)
+    frequency: str = "monthly"
 
 
 def periodic_rate(annual_nominal: float, payments_per_year: int) -> float:
@@ -369,4 +394,118 @@ def max_loan_by_ltv(data: LtvIn) -> LtvResult:
         gross_max_loan=round(gross, 2),
         existing_debt=round(data.existing_debt, 2),
         available=round(max(0.0, gross - data.existing_debt), 2),
+    )
+
+
+def _interest_over(principal: float, periodic: float, pmt: float, periods: int) -> tuple[float, float]:
+    """Interest paid and ending balance over a fixed number of periods."""
+    bal = principal
+    interest = 0.0
+    for _ in range(max(0, periods)):
+        if bal <= 0:
+            break
+        i = bal * periodic
+        bal = bal + i - min(pmt, bal + i)
+        interest += i
+    return interest, max(0.0, bal)
+
+
+REFI_MAX_LTV = 0.80  # refinances are capped at 80% LTV in Canada
+
+
+@dataclass
+class RefinanceResult:
+    current_payment: float
+    new_loan: float
+    new_payment: float
+    monthly_change: float  # positive = you save per period
+    upfront_cost: float  # penalty + costs
+    break_even_months: int | None  # None when there's no monthly saving
+    current_remaining_interest: float
+    new_total_interest: float
+    interest_delta: float  # new − current (positive = more interest over the full run)
+    max_refinance_loan: float | None  # 80% of value, when a value is given
+    over_ltv_limit: bool
+    frequency: str
+    notes: list[str] = field(default_factory=list)
+
+
+def refinance(data: RefinanceIn) -> RefinanceResult:
+    """Compare the current mortgage with a refinanced one (new rate/amortization,
+    optional equity take-out), netting the penalty + costs and the break-even."""
+    ppy, _ = FREQUENCIES[data.frequency]
+    cur = payment(data.balance, data.current_rate, data.remaining_amortization_years, data.frequency)
+    new_loan = data.balance + max(0.0, data.extra_funds)
+    new = payment(new_loan, data.new_rate, data.new_amortization_years, data.frequency)
+    monthly_change = cur.payment - new.payment
+    upfront = data.penalty + data.costs
+    break_even = (
+        math.ceil(upfront / monthly_change / ppy * 12) if monthly_change > 0 and upfront > 0 else None
+    )
+    cur_interest = round(cur.total_paid - data.balance, 2)
+    max_refi = round(data.property_value * REFI_MAX_LTV, 2) if data.property_value else None
+    over = bool(max_refi is not None and new_loan > max_refi)
+    notes = ["ESTIMATE ONLY — confirm the penalty and the lender's actual rate/terms."]
+    if over:
+        notes.append(f"New loan exceeds the 80% refinance cap (~{max_refi:,.0f}).")
+    if monthly_change <= 0:
+        notes.append("The new payment isn't lower — refinancing may still make sense for equity or consolidation.")
+    return RefinanceResult(
+        current_payment=cur.payment,
+        new_loan=round(new_loan, 2),
+        new_payment=new.payment,
+        monthly_change=round(monthly_change, 2),
+        upfront_cost=round(upfront, 2),
+        break_even_months=break_even,
+        current_remaining_interest=cur_interest,
+        new_total_interest=new.total_interest,
+        interest_delta=round(new.total_interest - cur_interest, 2),
+        max_refinance_loan=max_refi,
+        over_ltv_limit=over,
+        frequency=data.frequency,
+        notes=notes,
+    )
+
+
+@dataclass
+class RenewalResult:
+    term_years: int
+    payment_offer: float
+    payment_market: float
+    monthly_savings: float
+    term_interest_offer: float
+    term_interest_market: float
+    interest_saved_over_term: float
+    balance_end_offer: float
+    frequency: str
+    notes: list[str] = field(default_factory=list)
+
+
+def renewal(data: RenewalIn) -> RenewalResult:
+    """Compare staying at a renewal offer vs switching to a better market rate,
+    over the upcoming term."""
+    ppy, _ = FREQUENCIES[data.frequency]
+    market_rate = data.market_rate or data.offer_rate
+    offer = payment(data.balance, data.offer_rate, data.remaining_amortization_years, data.frequency)
+    market = payment(data.balance, market_rate, data.remaining_amortization_years, data.frequency)
+    term_periods = data.term_years * ppy
+    offer_per = periodic_rate(data.offer_rate, ppy)
+    market_per = periodic_rate(market_rate, ppy)
+    int_offer, bal_offer = _interest_over(data.balance, offer_per, offer.payment, term_periods)
+    int_market, _bal_m = _interest_over(data.balance, market_per, market.payment, term_periods)
+    notes = [
+        "ESTIMATE ONLY.",
+        "A straight switch to a new lender at renewal is exempt from the prescribed stress test (since Nov 2024).",
+    ]
+    return RenewalResult(
+        term_years=data.term_years,
+        payment_offer=offer.payment,
+        payment_market=market.payment,
+        monthly_savings=round(offer.payment - market.payment, 2),
+        term_interest_offer=round(int_offer, 2),
+        term_interest_market=round(int_market, 2),
+        interest_saved_over_term=round(int_offer - int_market, 2),
+        balance_end_offer=round(bal_offer, 2),
+        frequency=data.frequency,
+        notes=notes,
     )
