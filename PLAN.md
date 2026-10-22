@@ -110,6 +110,11 @@ is **not** a toggle for them. Central rule: `deps.agent_sees_all(user, org)`.
 - ✅ **Block library + modern design** — 10 section kinds (hero, about, services,
   stats, steps, testimonials, faq, logos, contact, cta) with an "eyebrow", cards,
   gradient hero and per-site accent; the same editor serves brokerage + agent sites.
+- ✅ **Visual website builder (v1)** — a real drag-and-drop builder (Puck,
+  `@puckeditor/core`, MIT; DB-backed, no CMS) at `/app/site-builder`. Page stored
+  as JSON in `SitePage`; public home renders it server-side (falls back to the
+  blocks). v1 = brokerage single page; ⏭ agent builder UI, multi-page, richer
+  components. The hand-built blocks remain as the fallback renderer.
 - SEO-friendly, fast, mobile-first.
 - Blog / content pages for SEO.
 - All CTAs create leads in the CRM.
