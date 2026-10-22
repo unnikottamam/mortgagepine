@@ -33,6 +33,7 @@ def brokerage_template(name: str) -> dict:
             "heading": f"{name} — mortgages made simple",
             "subheading": "Independent advice, dozens of lenders, and a team that actually picks up the phone.",
             "buttonLabel": "Get pre-approved",
+            "buttonHref": "/p/contact",
         }),
         _item("Stats", "stats", {
             "eyebrow": "Track record",
@@ -84,6 +85,7 @@ def brokerage_template(name: str) -> dict:
             "heading": "Ready to get started?",
             "body": "Book a free 15-minute call and we'll map out your options.",
             "buttonLabel": "Book a call",
+            "buttonHref": "/p/contact",
         }),
     ])
 
@@ -109,6 +111,7 @@ def _brokerage_about(name: str) -> dict:
                 {"text": "Licensed, regulated and accountable to you"},
             ],
             "buttonLabel": "Talk to us",
+            "buttonHref": "/p/contact",
             "imageSide": "right",
         }),
         _item("Stats", "about-stats", {
@@ -132,6 +135,7 @@ def _brokerage_about(name: str) -> dict:
             "heading": "Let's talk about your mortgage",
             "body": "Book a free 15-minute call — no pressure, just answers.",
             "buttonLabel": "Book a call",
+            "buttonHref": "/p/contact",
         }),
     ])
 
@@ -179,6 +183,7 @@ def _brokerage_services(name: str) -> dict:
             "heading": "Not sure where to start?",
             "body": "Tell us your goal and we'll map out the options.",
             "buttonLabel": "Get in touch",
+            "buttonHref": "/p/contact",
         }),
     ])
 

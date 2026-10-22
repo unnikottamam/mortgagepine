@@ -51,17 +51,26 @@ function Arrow() {
   );
 }
 
-function Pill({ label, light }: { label: string; light?: boolean }) {
+function Pill({ label, href, light }: { label: string; href?: string; light?: boolean }) {
   const tone = light
     ? "bg-background text-foreground"
     : "bg-primary text-primary-foreground";
-  return (
-    <span className={`${tone} mt-6 inline-flex items-center gap-2 rounded-full px-6 py-3 text-sm font-semibold shadow-sm transition-transform hover:translate-x-0.5`}>
+  const cls = `${tone} mt-6 inline-flex items-center gap-2 rounded-full px-6 py-3 text-sm font-semibold shadow-sm transition-transform hover:translate-x-0.5`;
+  const inner = (
+    <>
       {label}
       <Arrow />
-    </span>
+    </>
+  );
+  return href ? (
+    <a href={href} className={cls}>{inner}</a>
+  ) : (
+    <span className={cls}>{inner}</span>
   );
 }
+
+// A URL/path/anchor the button links to (e.g. /p/contact, #book, https://…).
+const buttonHref = { type: "text" as const };
 
 const card = "bg-card rounded-2xl border p-6 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-lg";
 
@@ -77,10 +86,11 @@ export const puckConfig: Config = {
         eyebrow, heading,
         subheading: { type: "textarea" },
         buttonLabel: { type: "text" },
+        buttonHref,
         backgroundImage: imageField,
       },
-      defaultProps: { eyebrow: "", heading: "Your mortgage, handled with care.", subheading: "", buttonLabel: "", backgroundImage: "" },
-      render: ({ eyebrow: e, heading: h, subheading, buttonLabel, backgroundImage }) => {
+      defaultProps: { eyebrow: "", heading: "Your mortgage, handled with care.", subheading: "", buttonLabel: "", buttonHref: "", backgroundImage: "" },
+      render: ({ eyebrow: e, heading: h, subheading, buttonLabel, buttonHref: href, backgroundImage }) => {
         const bg = s(backgroundImage);
         if (bg) {
           return (
@@ -94,7 +104,7 @@ export const puckConfig: Config = {
               {e && <span className="inline-flex rounded-full bg-white/15 px-3 py-1 text-xs font-semibold tracking-[0.12em] text-white uppercase backdrop-blur">{e}</span>}
               <h1 className="mt-3 text-4xl font-bold tracking-tight text-balance sm:text-6xl">{h}</h1>
               {subheading && <p className="mt-4 max-w-xl text-lg text-white/90 sm:text-xl">{subheading}</p>}
-              {buttonLabel && <Pill label={buttonLabel} light />}
+              {buttonLabel && <Pill label={buttonLabel} href={s(href)} light />}
             </div>
           );
         }
@@ -105,7 +115,7 @@ export const puckConfig: Config = {
               <Eyebrow text={e} />
               <h1 className="mt-3 text-4xl font-bold tracking-tight text-balance sm:text-6xl">{h}</h1>
               {subheading && <p className="text-muted-foreground mt-4 max-w-xl text-lg sm:text-xl">{subheading}</p>}
-              {buttonLabel && <Pill label={buttonLabel} />}
+              {buttonLabel && <Pill label={buttonLabel} href={s(href)} />}
             </div>
           </div>
         );
@@ -123,11 +133,12 @@ export const puckConfig: Config = {
           defaultItemProps: { text: "" },
         },
         buttonLabel: { type: "text" },
+        buttonHref,
         image: imageField,
         imageSide: { type: "select", options: [{ label: "Right", value: "right" }, { label: "Left", value: "left" }] },
       },
-      defaultProps: { eyebrow: "", heading: "Why choose us", body: "", bullets: [], buttonLabel: "", image: "", imageSide: "right" },
-      render: ({ eyebrow: e, heading: h, body, bullets, buttonLabel, image, imageSide }) => {
+      defaultProps: { eyebrow: "", heading: "Why choose us", body: "", bullets: [], buttonLabel: "", buttonHref: "", image: "", imageSide: "right" },
+      render: ({ eyebrow: e, heading: h, body, bullets, buttonLabel, buttonHref: href, image, imageSide }) => {
         const left = imageSide === "left";
         const media = s(image) ? (
           // eslint-disable-next-line @next/next/no-img-element
@@ -157,7 +168,7 @@ export const puckConfig: Config = {
                     ))}
                   </ul>
                 )}
-                {buttonLabel && <Pill label={buttonLabel} />}
+                {buttonLabel && <Pill label={buttonLabel} href={s(href)} />}
               </div>
             </div>
             <div className={left ? "sm:order-1" : ""}>{media}</div>
@@ -390,14 +401,14 @@ export const puckConfig: Config = {
 
     CTA: {
       label: "Call to action",
-      fields: { heading, body: { type: "textarea" }, buttonLabel: { type: "text" } },
-      defaultProps: { heading: "Ready to start?", body: "", buttonLabel: "Get in touch" },
-      render: ({ heading: h, body, buttonLabel }) => (
+      fields: { heading, body: { type: "textarea" }, buttonLabel: { type: "text" }, buttonHref },
+      defaultProps: { heading: "Ready to start?", body: "", buttonLabel: "Get in touch", buttonHref: "" },
+      render: ({ heading: h, body, buttonLabel, buttonHref: href }) => (
         <div className="from-primary to-primary/80 text-primary-foreground relative flex flex-col items-start gap-3 overflow-hidden rounded-3xl bg-gradient-to-br p-8 shadow-lg sm:p-12">
           <div aria-hidden className="pointer-events-none absolute -top-16 -right-10 h-52 w-52 rounded-full bg-white/10 blur-2xl" />
           <h2 className="relative text-3xl font-bold tracking-tight text-balance sm:text-4xl">{h}</h2>
           {body && <p className="relative max-w-xl text-lg opacity-90">{body}</p>}
-          {buttonLabel && <Pill label={buttonLabel} light />}
+          {buttonLabel && <Pill label={buttonLabel} href={s(href)} light />}
         </div>
       ),
     },

@@ -129,7 +129,8 @@ is **not** a toggle for them. Central rule: `deps.agent_sees_all(user, org)`.
   deleted. Agent builder at `/app/my-site` (gated by `branding_enabled`).
 - ✅ **Modern design + animations** — the Puck component library (hero,
   feature-split, services, stats, steps, team, testimonials, FAQ accordion, CTA,
-  contact, image, carousel) uses gradients, pill CTAs, hover-lift cards and a
+  contact, image, carousel) uses gradients, pill CTAs (with an optional link
+  field — starter CTAs point at the contact page), hover-lift cards and a
   native `<details>` FAQ accordion. Public sections fade/slide in on scroll via
   `Reveal` (IntersectionObserver, SSR-visible for SEO, `prefers-reduced-motion`
   safe).
