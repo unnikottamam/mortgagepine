@@ -160,3 +160,43 @@ def test_renewal_same_rate_no_savings():
     ))
     assert r.monthly_savings == 0
     assert r.interest_saved_over_term == 0
+
+
+def test_rent_vs_buy_long_horizon_favours_buying():
+    from app.services.calculators import RentVsBuyIn, rent_vs_buy
+    r = rent_vs_buy(RentVsBuyIn(
+        monthly_rent=2500, home_price=600_000, down_payment=120_000,
+        mortgage_rate=0.05, amortization_years=25, horizon_years=25,
+        appreciation=0.03, investment_return=0.05, property_tax_monthly=400,
+        maintenance_monthly=200, closing_costs=15_000, selling_cost_pct=0.05,
+    ))
+    assert len(r.years) == 25
+    assert r.winner == "buy"
+    assert r.advantage > 0
+    assert r.breakeven_year is not None
+
+
+def test_rent_vs_buy_series_has_entry_per_year():
+    from app.services.calculators import RentVsBuyIn, rent_vs_buy
+    r = rent_vs_buy(RentVsBuyIn(
+        monthly_rent=2000, home_price=500_000, down_payment=100_000, horizon_years=5,
+    ))
+    assert [y.year for y in r.years] == [1, 2, 3, 4, 5]
+
+
+def test_estimate_closing_insured_includes_pst_on_premium():
+    from app.services.qualification import estimate_closing
+    # 5% down on a $500k home in ON -> insured; PST on premium is cash to close.
+    r = estimate_closing(500_000, 25_000, "ON", first_time=False, toronto=False)
+    assert r["insured"] is True
+    assert r["cmhc_premium"] > 0
+    assert r["pst_on_premium"] > 0
+    assert r["cash_to_close"] == round(25_000 + r["total_closing_costs"], 2)
+
+
+def test_estimate_closing_conventional_no_premium():
+    from app.services.qualification import estimate_closing
+    r = estimate_closing(500_000, 150_000, "AB")  # 30% down, AB (no LTT)
+    assert r["insured"] is False
+    assert r["cmhc_premium"] == 0
+    assert r["land_transfer_tax"] == 0.0

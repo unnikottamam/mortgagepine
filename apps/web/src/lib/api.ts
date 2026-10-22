@@ -176,6 +176,37 @@ export type RenewalResult = {
   notes: string[];
 };
 
+export type RentVsBuyYear = { year: number; buy_net: number; rent_net: number };
+
+export type RentVsBuyResult = {
+  horizon_years: number;
+  buy_net_worth: number;
+  rent_net_worth: number;
+  advantage: number;
+  winner: string;
+  breakeven_year: number | null;
+  home_value_end: number;
+  mortgage_balance_end: number;
+  years: RentVsBuyYear[];
+  notes: string[];
+};
+
+export type ClosingCostsResult = {
+  rules_version: string;
+  price: number;
+  down_payment: number;
+  mortgage: number;
+  ltv: number;
+  insured: boolean;
+  cmhc_premium: number;
+  pst_on_premium: number;
+  land_transfer_tax: number;
+  ltt_rebate: number;
+  closing_items: Record<string, number>;
+  total_closing_costs: number;
+  cash_to_close: number;
+};
+
 export type PlatformOrg = {
   id: string;
   name: string;
@@ -844,6 +875,19 @@ export const api = {
     balance: number; remaining_amortization_years: number; term_years: number;
     offer_rate: number; market_rate?: number; frequency?: string;
   }) => apiPost<RenewalResult>(`/v1/calc/renewal`, input),
+
+  calcRentVsBuy: (input: {
+    monthly_rent: number; home_price: number; down_payment: number;
+    mortgage_rate?: number; amortization_years?: number; horizon_years: number;
+    rent_growth?: number; appreciation?: number; investment_return?: number;
+    property_tax_monthly?: number; maintenance_monthly?: number; condo_fees_monthly?: number;
+    closing_costs?: number; selling_cost_pct?: number;
+  }) => apiPost<RentVsBuyResult>(`/v1/calc/rent-vs-buy`, input),
+
+  calcClosingCosts: (input: {
+    price: number; down_payment: number; province?: string;
+    first_time_buyer?: boolean; toronto?: boolean; amortization_years?: number;
+  }) => apiPost<ClosingCostsResult>(`/v1/calc/closing-costs`, input),
 
   getDocuments: (orgId: string, contactId: string) =>
     apiGet<Document[]>(`/v1/orgs/${orgId}/contacts/${contactId}/documents`, [], {

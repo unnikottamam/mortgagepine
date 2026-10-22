@@ -5,6 +5,7 @@ import Link from "next/link";
 import { toast } from "sonner";
 import type {
   AmortizationResult,
+  ClosingCostsResult,
   DscrResult,
   LandTransferResult,
   LtvResult,
@@ -14,6 +15,7 @@ import type {
   PrepaymentPenaltyResult,
   RefinanceResult,
   RenewalResult,
+  RentVsBuyResult,
 } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
@@ -48,8 +50,10 @@ const TABS = [
   { key: "amortization", label: "Amortization" },
   { key: "refinance", label: "Refinance" },
   { key: "renewal", label: "Renewal" },
+  { key: "rentbuy", label: "Rent vs buy" },
   { key: "prepayment", label: "Prepayment penalty" },
   { key: "ltt", label: "Land transfer tax" },
+  { key: "closing", label: "Closing costs" },
   { key: "dscr", label: "Commercial (DSCR)" },
   { key: "ltv", label: "Equity / LTV" },
 ] as const;
@@ -87,6 +91,8 @@ export default function ToolsSuite({
   ltv,
   refinance,
   renewal,
+  rentVsBuy,
+  closingCosts,
   segments,
   initialSegment,
 }: {
@@ -113,6 +119,16 @@ export default function ToolsSuite({
     balance: number; remaining_amortization_years: number; term_years: number;
     offer_rate: number; market_rate?: number;
   }) => Promise<RenewalResult | null>;
+  rentVsBuy: (i: {
+    monthly_rent: number; home_price: number; down_payment: number;
+    horizon_years: number; mortgage_rate?: number; appreciation?: number;
+    investment_return?: number; rent_growth?: number; property_tax_monthly?: number;
+    maintenance_monthly?: number; closing_costs?: number; selling_cost_pct?: number;
+  }) => Promise<RentVsBuyResult | null>;
+  closingCosts: (i: {
+    price: number; down_payment: number; province?: string;
+    first_time_buyer?: boolean; toronto?: boolean;
+  }) => Promise<ClosingCostsResult | null>;
   segments: MortgageSegment[];
   initialSegment?: string;
 }) {
@@ -203,8 +219,10 @@ export default function ToolsSuite({
       {tab === "amortization" && <AmortizationTool run={amortization} />}
       {tab === "refinance" && <RefinanceTool run={refinance} />}
       {tab === "renewal" && <RenewalTool run={renewal} />}
+      {tab === "rentbuy" && <RentVsBuyTool run={rentVsBuy} />}
       {tab === "prepayment" && <PrepaymentTool run={prepayment} />}
       {tab === "ltt" && <LttTool run={landTransfer} />}
+      {tab === "closing" && <ClosingTool run={closingCosts} />}
       {tab === "dscr" && <DscrTool key={`dscr-${segment}`} run={dscr} initialMinDscr={seedMinDscr} />}
       {tab === "ltv" && <LtvTool key={`ltv-${segment}`} run={ltv} initialMaxLtv={seedMaxLtv} />}
     </div>
@@ -348,6 +366,192 @@ function RenewalTool({
               <Stat label="Balance at term end (offer)" value={money.format(res.balance_end_offer)} />
             </div>
             {res.notes.map((n, i) => <p key={i} className="text-muted-foreground text-xs">{n}</p>)}
+          </>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+function RentVsBuyTool({
+  run,
+}: {
+  run: (i: {
+    monthly_rent: number; home_price: number; down_payment: number;
+    horizon_years: number; mortgage_rate?: number; appreciation?: number;
+    investment_return?: number; rent_growth?: number; property_tax_monthly?: number;
+    maintenance_monthly?: number; closing_costs?: number; selling_cost_pct?: number;
+  }) => Promise<RentVsBuyResult | null>;
+}) {
+  const [pending, start] = useTransition();
+  const [f, setF] = useState({
+    rent: "2500", price: "600000", down: "120000", horizon: "10", rate: "5.0",
+    appr: "3.0", inv: "5.0", growth: "3.0", tax: "400", maint: "200", closing: "15000",
+  });
+  const [res, setRes] = useState<RentVsBuyResult | null>(null);
+
+  function go() {
+    start(async () => {
+      const r = await run({
+        monthly_rent: Number(f.rent),
+        home_price: Number(f.price),
+        down_payment: Number(f.down),
+        horizon_years: Number(f.horizon),
+        mortgage_rate: Number(f.rate) / 100,
+        appreciation: Number(f.appr) / 100,
+        investment_return: Number(f.inv) / 100,
+        rent_growth: Number(f.growth) / 100,
+        property_tax_monthly: Number(f.tax) || 0,
+        maintenance_monthly: Number(f.maint) || 0,
+        closing_costs: Number(f.closing) || 0,
+      });
+      if (r) setRes(r);
+      else toast.error("Check your inputs.");
+    });
+  }
+
+  return (
+    <Card>
+      <CardContent className="flex flex-col gap-4">
+        <p className="text-muted-foreground text-sm">
+          Net-worth comparison over your horizon. Both paths spend the same each month; the
+          cheaper one invests the difference (the renter also invests the down payment + closing).
+          Very sensitive to the appreciation / return assumptions.
+        </p>
+        <div className="grid gap-3 sm:grid-cols-4">
+          <Field label="Monthly rent" value={f.rent} onChange={(v) => setF({ ...f, rent: v })} />
+          <Field label="Home price" value={f.price} onChange={(v) => setF({ ...f, price: v })} />
+          <Field label="Down payment" value={f.down} onChange={(v) => setF({ ...f, down: v })} />
+          <Field label="Horizon (yrs)" value={f.horizon} onChange={(v) => setF({ ...f, horizon: v })} />
+          <Field label="Mortgage rate (%)" value={f.rate} onChange={(v) => setF({ ...f, rate: v })} />
+          <Field label="Appreciation (%/yr)" value={f.appr} onChange={(v) => setF({ ...f, appr: v })} />
+          <Field label="Investment return (%/yr)" value={f.inv} onChange={(v) => setF({ ...f, inv: v })} />
+          <Field label="Rent growth (%/yr)" value={f.growth} onChange={(v) => setF({ ...f, growth: v })} />
+          <Field label="Property tax ($/mo)" value={f.tax} onChange={(v) => setF({ ...f, tax: v })} />
+          <Field label="Maintenance ($/mo)" value={f.maint} onChange={(v) => setF({ ...f, maint: v })} />
+          <Field label="Closing costs" value={f.closing} onChange={(v) => setF({ ...f, closing: v })} />
+        </div>
+        <Button className="w-fit" onClick={go} disabled={pending}>Compare</Button>
+        {res && (
+          <>
+            <div className="grid gap-3 sm:grid-cols-3">
+              <Stat label={`Buying net worth (${res.horizon_years}yr)`} value={money.format(res.buy_net_worth)} />
+              <Stat label="Renting net worth" value={money.format(res.rent_net_worth)} />
+              <Stat
+                label={res.winner === "buy" ? "Buying ahead by" : "Renting ahead by"}
+                value={money.format(Math.abs(res.advantage))}
+                sub={res.breakeven_year != null ? `buying pulls ahead in yr ${res.breakeven_year}` : "renting wins over the horizon"}
+              />
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead className="text-muted-foreground border-b text-left text-xs">
+                  <tr>
+                    <th className="px-3 py-2 font-medium">Year</th>
+                    <th className="px-3 py-2 text-right font-medium">Buy net worth</th>
+                    <th className="px-3 py-2 text-right font-medium">Rent net worth</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {res.years.map((y) => (
+                    <tr key={y.year} className="border-b last:border-0">
+                      <td className="px-3 py-1.5">{y.year}</td>
+                      <td className="px-3 py-1.5 text-right tabular-nums">{money.format(y.buy_net)}</td>
+                      <td className="px-3 py-1.5 text-right tabular-nums">{money.format(y.rent_net)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+function ClosingTool({
+  run,
+}: {
+  run: (i: {
+    price: number; down_payment: number; province?: string;
+    first_time_buyer?: boolean; toronto?: boolean;
+  }) => Promise<ClosingCostsResult | null>;
+}) {
+  const [pending, start] = useTransition();
+  const [f, setF] = useState({ price: "700000", down: "140000", province: "ON", ftb: false, toronto: false });
+  const [res, setRes] = useState<ClosingCostsResult | null>(null);
+
+  function go() {
+    start(async () => {
+      const r = await run({
+        price: Number(f.price),
+        down_payment: Number(f.down),
+        province: f.province,
+        first_time_buyer: f.ftb,
+        toronto: f.province === "ON" && f.toronto,
+      });
+      if (r) setRes(r);
+      else toast.error("Check your inputs.");
+    });
+  }
+
+  return (
+    <Card>
+      <CardContent className="flex flex-col gap-4">
+        <p className="text-muted-foreground text-sm">
+          Total cash needed to close — down payment, land transfer tax (net of rebate), PST on the
+          CMHC premium (if insured), and the usual legal/title/inspection/appraisal fees.
+        </p>
+        <div className="grid gap-3 sm:grid-cols-3">
+          <Field label="Purchase price" value={f.price} onChange={(v) => setF({ ...f, price: v })} />
+          <Field label="Down payment" value={f.down} onChange={(v) => setF({ ...f, down: v })} />
+          <div className="flex flex-col gap-1.5">
+            <Label>Province</Label>
+            <Select value={f.province} onValueChange={(v) => v && setF({ ...f, province: String(v) })}>
+              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectContent>
+                {PROVINCES.map(([v, l]) => <SelectItem key={v} value={v}>{l}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="flex flex-col justify-end gap-2 pb-1">
+            <label className="flex items-center gap-2 text-sm">
+              <Checkbox checked={f.ftb} onCheckedChange={(c) => setF({ ...f, ftb: c === true })} />
+              First-time buyer
+            </label>
+            {f.province === "ON" && (
+              <label className="flex items-center gap-2 text-sm">
+                <Checkbox checked={f.toronto} onCheckedChange={(c) => setF({ ...f, toronto: c === true })} />
+                In Toronto (municipal LTT)
+              </label>
+            )}
+          </div>
+        </div>
+        <Button className="w-fit" onClick={go} disabled={pending}>Calculate</Button>
+        {res && (
+          <>
+            <div className="grid gap-3 sm:grid-cols-3">
+              <Stat label="Cash to close" value={money2.format(res.cash_to_close)} sub={`incl. ${money.format(res.down_payment)} down`} />
+              <Stat label="Land transfer tax" value={money2.format(res.land_transfer_tax)} sub={res.ltt_rebate > 0 ? `after ${money.format(res.ltt_rebate)} rebate` : undefined} />
+              <Stat
+                label="Total closing costs"
+                value={money2.format(res.total_closing_costs)}
+                sub={res.insured ? `insured · PST on premium ${money.format(res.pst_on_premium)}` : "conventional"}
+              />
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <tbody>
+                  {Object.entries(res.closing_items).map(([k, v]) => (
+                    <tr key={k} className="border-b last:border-0">
+                      <td className="text-muted-foreground px-3 py-1.5 capitalize">{k.replace(/_/g, " ")}</td>
+                      <td className="px-3 py-1.5 text-right tabular-nums">{money2.format(v)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </>
         )}
       </CardContent>

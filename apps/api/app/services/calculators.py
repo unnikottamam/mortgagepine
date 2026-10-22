@@ -99,6 +99,24 @@ class RenewalIn:
     frequency: str = "monthly"
 
 
+@dataclass
+class RentVsBuyIn:
+    monthly_rent: float
+    home_price: float
+    down_payment: float
+    mortgage_rate: float = 0.05
+    amortization_years: int = 25
+    horizon_years: int = 10
+    rent_growth: float = 0.03  # annual
+    appreciation: float = 0.03  # annual home-price growth
+    investment_return: float = 0.05  # annual return on invested savings
+    property_tax_monthly: float = 0.0
+    maintenance_monthly: float = 0.0
+    condo_fees_monthly: float = 0.0
+    closing_costs: float = 0.0  # upfront purchase costs (LTT, legal, …)
+    selling_cost_pct: float = 0.05  # realtor/legal on sale at the horizon
+
+
 def periodic_rate(annual_nominal: float, payments_per_year: int) -> float:
     """Per-period rate under Canadian semi-annual compounding."""
     if annual_nominal <= 0:
@@ -508,4 +526,97 @@ def renewal(data: RenewalIn) -> RenewalResult:
         balance_end_offer=round(bal_offer, 2),
         frequency=data.frequency,
         notes=notes,
+    )
+
+
+@dataclass
+class RentVsBuyYear:
+    year: int
+    buy_net: float
+    rent_net: float
+
+
+@dataclass
+class RentVsBuyResult:
+    horizon_years: int
+    buy_net_worth: float
+    rent_net_worth: float
+    advantage: float  # buy − rent (positive => buying ahead)
+    winner: str  # "buy" | "rent"
+    breakeven_year: int | None  # first year buying pulls ahead (None within horizon)
+    home_value_end: float
+    mortgage_balance_end: float
+    years: list[RentVsBuyYear] = field(default_factory=list)
+    notes: list[str] = field(default_factory=list)
+
+
+def rent_vs_buy(data: RentVsBuyIn) -> RentVsBuyResult:
+    """Net-worth comparison of renting vs buying over a horizon. Both paths have
+    equal monthly outflow — whichever is cheaper invests the difference at
+    `investment_return`; the renter also invests the down payment + closing costs
+    they didn't spend. Buying's net worth is sale proceeds (net of selling costs)
+    minus the remaining mortgage, plus any side investments.
+    """
+    mort = max(0.0, data.home_price - data.down_payment)
+    pmt = payment(mort, data.mortgage_rate, data.amortization_years, "monthly").payment
+    mort_per = periodic_rate(data.mortgage_rate, 12)
+    inv_m = (1 + data.investment_return) ** (1 / 12) - 1
+    appr_m = (1 + data.appreciation) ** (1 / 12) - 1
+
+    bal = mort
+    home_value = data.home_price
+    rent = data.monthly_rent
+    port_buy = 0.0
+    # The renter keeps the cash the buyer sank into the purchase and invests it.
+    port_rent = data.down_payment + data.closing_costs
+    years: list[RentVsBuyYear] = []
+    breakeven: int | None = None
+
+    for m in range(1, data.horizon_years * 12 + 1):
+        interest = bal * mort_per
+        bal = max(0.0, bal + interest - pmt) if bal > 0 else 0.0
+        carrying = data.property_tax_monthly + data.maintenance_monthly + data.condo_fees_monthly
+        # Drop the mortgage payment from the buy cost once the loan is paid off.
+        buy_cost = carrying + (pmt if bal > 0 else 0.0)
+        rent_cost = rent
+        # Grow both portfolios, then invest the cheaper path's monthly surplus.
+        port_buy *= 1 + inv_m
+        port_rent *= 1 + inv_m
+        diff = buy_cost - rent_cost
+        if diff > 0:
+            port_rent += diff
+        else:
+            port_buy += -diff
+        home_value *= 1 + appr_m
+        if m % 12 == 0:
+            yr = m // 12
+            sale = home_value * (1 - data.selling_cost_pct) - bal
+            buy_net = sale + port_buy
+            rent_net = port_rent
+            years.append(RentVsBuyYear(
+                year=yr, buy_net=round(buy_net, 2), rent_net=round(rent_net, 2),
+            ))
+            if breakeven is None and buy_net >= rent_net:
+                breakeven = yr
+            rent *= 1 + data.rent_growth
+
+    last = years[-1] if years else RentVsBuyYear(0, 0.0, 0.0)
+    advantage = round(last.buy_net - last.rent_net, 2)
+    return RentVsBuyResult(
+        horizon_years=data.horizon_years,
+        buy_net_worth=last.buy_net,
+        rent_net_worth=last.rent_net,
+        advantage=advantage,
+        winner="buy" if advantage >= 0 else "rent",
+        breakeven_year=breakeven,
+        home_value_end=round(home_value, 2),
+        mortgage_balance_end=round(bal, 2),
+        years=years,
+        notes=[
+            (
+                "ESTIMATE ONLY — sensitive to the appreciation, rent-growth and "
+                "investment-return assumptions."
+            ),
+            "Assumes the home is sold at the horizon (selling costs applied).",
+        ],
     )

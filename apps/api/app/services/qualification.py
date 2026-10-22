@@ -81,6 +81,9 @@ CLOSING_COSTS = {
 AB_LAND_TITLE_FEES = 300.0  # Alberta has no LTT; indicative registration fees
 SK_TITLE_FEE_RATE = 0.003  # Saskatchewan ISC land-title transfer fee (~0.3%)
 
+# PST/QST payable UP FRONT on the CMHC premium (not financeable) — indicative.
+PST_ON_PREMIUM = {"ON": 0.08, "QC": 0.09, "SK": 0.06, "MB": 0.07}
+
 
 def _marginal(amount: float, brackets: list[tuple[float | None, float]]) -> float:
     tax = 0.0
@@ -138,6 +141,48 @@ def closing_cost_items(province: str, price: float = 0.0) -> dict[str, float]:
     elif p == "SK":
         items["title_transfer_fee"] = round(price * SK_TITLE_FEE_RATE, 2)
     return items
+
+
+def estimate_closing(
+    price: float,
+    down_payment: float,
+    province: str | None,
+    first_time: bool = False,
+    toronto: bool = False,
+    amortization_years: int = 25,
+) -> dict:
+    """Standalone cash-to-close estimate for a purchase: down payment, land
+    transfer tax (net of rebate), CMHC premium + PST on it (if insured), and the
+    usual legal/title/inspection/appraisal items. An estimate; municipal
+    variations are simplified."""
+    prov = (province or "OTHER").upper()
+    mortgage = max(0.0, price - down_payment)
+    ltv = mortgage / price if price > 0 else 0.0
+    insured = ltv > 0.80 and price < INSURED_PRICE_CAP
+    premium_rate = cmhc_premium_rate(ltv, amortization_years) if insured else 0.0
+    premium = round(premium_rate * mortgage, 2)
+    pst_on_premium = round(premium * PST_ON_PREMIUM.get(prov, 0.0), 2)
+
+    _gross, rebate, net_ltt = compute_ltt(price, prov, first_time, toronto)
+    items = closing_cost_items(prov, price)
+    other = round(sum(items.values()), 2)
+    # Premium itself is financed into the mortgage; only the PST on it is cash.
+    total_closing = round(net_ltt + other + pst_on_premium, 2)
+    return {
+        "rules_version": RULES_VERSION,
+        "price": round(price, 2),
+        "down_payment": round(down_payment, 2),
+        "mortgage": round(mortgage, 2),
+        "ltv": round(ltv, 4),
+        "insured": insured,
+        "cmhc_premium": premium,
+        "pst_on_premium": pst_on_premium,
+        "land_transfer_tax": net_ltt,
+        "ltt_rebate": rebate,
+        "closing_items": items,
+        "total_closing_costs": total_closing,
+        "cash_to_close": round(down_payment + total_closing, 2),
+    }
 
 
 @dataclass

@@ -74,6 +74,7 @@ from app.schemas import (
     CalendarFeed,
     ChecklistItemCreate,
     ChecklistItemOut,
+    ClosingCostsIn,
     ContactCreate,
     ContactDetail,
     ContactIncomeOut,
@@ -3187,6 +3188,25 @@ def calc_renewal(data: calculators.RenewalIn) -> dict:
         return dataclasses.asdict(calculators.renewal(data))
     except ValueError as err:
         raise HTTPException(status_code=422, detail=str(err)) from err
+
+
+@router.post("/calc/rent-vs-buy")
+def calc_rent_vs_buy(data: calculators.RentVsBuyIn) -> dict:
+    """Net-worth comparison of renting vs buying over a horizon."""
+    if data.home_price <= 0 or data.horizon_years <= 0:
+        raise HTTPException(status_code=422, detail="home price and horizon must be positive")
+    return dataclasses.asdict(calculators.rent_vs_buy(data))
+
+
+@router.post("/calc/closing-costs")
+def calc_closing_costs(data: ClosingCostsIn) -> dict:
+    """Cash-to-close estimate: down payment + LTT + CMHC premium PST + fees."""
+    if data.price <= 0 or data.down_payment < 0:
+        raise HTTPException(status_code=422, detail="price must be positive, down payment >= 0")
+    return qualification.estimate_closing(
+        data.price, data.down_payment, data.province,
+        data.first_time_buyer, data.toronto, data.amortization_years,
+    )
 
 
 @router.post("/calc/land-transfer-tax")

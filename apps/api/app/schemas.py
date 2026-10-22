@@ -1022,6 +1022,15 @@ class LandTransferIn(BaseModel):
     toronto: bool = False
 
 
+class ClosingCostsIn(BaseModel):
+    price: float
+    down_payment: float = 0.0
+    province: str | None = None
+    first_time_buyer: bool = False
+    toronto: bool = False
+    amortization_years: int = 25
+
+
 class LoginIn(BaseModel):
     email: str
     password: str

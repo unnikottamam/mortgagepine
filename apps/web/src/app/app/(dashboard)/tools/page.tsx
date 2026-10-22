@@ -1,6 +1,7 @@
 import { api } from "@/lib/api";
 import type {
   AmortizationResult,
+  ClosingCostsResult,
   DscrResult,
   LandTransferResult,
   LtvResult,
@@ -9,6 +10,7 @@ import type {
   PrepaymentPenaltyResult,
   RefinanceResult,
   RenewalResult,
+  RentVsBuyResult,
 } from "@/lib/api";
 import ToolsSuite from "./ToolsSuite";
 
@@ -81,6 +83,23 @@ export default async function ToolsPage({ searchParams }: PageProps<"/app/tools"
     "use server";
     return api.calcRenewal(input);
   }
+  async function rentVsBuy(input: {
+    monthly_rent: number; home_price: number; down_payment: number;
+    mortgage_rate?: number; amortization_years?: number; horizon_years: number;
+    rent_growth?: number; appreciation?: number; investment_return?: number;
+    property_tax_monthly?: number; maintenance_monthly?: number; condo_fees_monthly?: number;
+    closing_costs?: number; selling_cost_pct?: number;
+  }): Promise<RentVsBuyResult | null> {
+    "use server";
+    return api.calcRentVsBuy(input);
+  }
+  async function closingCosts(input: {
+    price: number; down_payment: number; province?: string;
+    first_time_buyer?: boolean; toronto?: boolean;
+  }): Promise<ClosingCostsResult | null> {
+    "use server";
+    return api.calcClosingCosts(input);
+  }
 
   return (
     <div className="flex max-w-5xl flex-col gap-6">
@@ -100,6 +119,8 @@ export default async function ToolsPage({ searchParams }: PageProps<"/app/tools"
         ltv={ltv}
         refinance={refinance}
         renewal={renewal}
+        rentVsBuy={rentVsBuy}
+        closingCosts={closingCosts}
         segments={catalog.segments}
         initialSegment={initialSegment}
       />
