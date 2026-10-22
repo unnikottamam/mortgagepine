@@ -605,6 +605,7 @@ export type AuditPage = {
 export type OrgSettings = {
   name: string;
   slug: string;
+  custom_domain: string | null;
   timezone: string;
   work_start_hour: number;
   work_end_hour: number;
@@ -1361,6 +1362,7 @@ export const api = {
       {
         name: "",
         slug: "",
+        custom_domain: null,
         timezone: "America/Toronto",
         work_start_hour: 9,
         work_end_hour: 17,

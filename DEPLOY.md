@@ -149,6 +149,25 @@ cd apps/api && uv run ruff check .          # backend lint
 
 **Flow:** push → PR → Vercel preview → merge to `main` → auto-deploy.
 
+### 6.1 Per-brokerage custom domains
+
+The app already routes by host: `proxy.ts` resolves a non-root host to a tenant,
+and the API matches `Organization.custom_domain` (set by an admin in
+Settings → Brokerage). The remaining steps are DNS + TLS at the host:
+
+1. Admin sets the domain in-app (e.g. `acmemortgage.ca`).
+2. Broker points DNS at us — `CNAME` (or `A`/`ALIAS` for an apex) to the Vercel
+   target, per Vercel's "Add Domain" instructions.
+3. **Add the domain to the Vercel project** (API: `POST /v10/projects/{id}/domains`)
+   so Vercel issues the TLS cert automatically. This can be automated: on save,
+   call the Vercel Domains API with the entered domain.
+4. Verify: `https://acmemortgage.ca` serves that brokerage's site.
+
+> Agent own-domains (e.g. `danasmortgages.ca` → one agent's `/team/<slug>` page)
+> are a later addition: add `custom_domain` to the agent and extend `proxy.ts` +
+> tenant resolution to map a host to an agent. Until then, agents live at
+> `<brokerage-domain>/team/<slug>`.
+
 ---
 
 ## 7. Deploy — backend + worker + CMS (container host)

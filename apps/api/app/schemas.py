@@ -940,6 +940,7 @@ class OrgSettings(BaseModel):
 
     name: str
     slug: str = ""  # tenant key for the public site URL (read-only)
+    custom_domain: str | None = None  # e.g. "acmemortgage.ca"
     timezone: str
     work_start_hour: int
     work_end_hour: int
@@ -981,6 +982,7 @@ class OrgSettingsUpdate(BaseModel):
     allow_agent_branding: bool | None = None
     agent_data_scope: str | None = None
     theme: dict | None = None
+    custom_domain: str | None = None
 
     @field_validator("work_start_hour", "work_end_hour")
     @classmethod

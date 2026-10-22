@@ -33,6 +33,7 @@ export default function BrokerageForm({
   const [province, setProvince] = useState(settings.province ?? "");
   const [allowBranding, setAllowBranding] = useState(settings.allow_agent_branding);
   const [shareData, setShareData] = useState(settings.agent_data_scope === "org");
+  const [customDomain, setCustomDomain] = useState(settings.custom_domain ?? "");
 
   function submit() {
     start(async () => {
@@ -42,6 +43,7 @@ export default function BrokerageForm({
         province: province || null,
         allow_agent_branding: allowBranding,
         agent_data_scope: shareData ? "org" : "own",
+        custom_domain: customDomain.trim() || null,
       });
       if (ok) {
         toast.success("Brokerage settings saved");
@@ -103,6 +105,20 @@ export default function BrokerageForm({
             </span>
           </span>
         </label>
+      </div>
+
+      <div className="flex flex-col gap-1.5 border-t pt-4">
+        <Label htmlFor="bk-domain">Custom domain</Label>
+        <Input
+          id="bk-domain"
+          placeholder="acmemortgage.ca"
+          value={customDomain}
+          onChange={(e) => setCustomDomain(e.target.value)}
+        />
+        <span className="text-muted-foreground text-xs">
+          Serve your public site from your own domain. After saving, point the domain&apos;s DNS to
+          MortgagePine (see the deploy guide) — we provision the TLS certificate automatically.
+        </span>
       </div>
 
       <div className="flex flex-col gap-2 border-t pt-4">

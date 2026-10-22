@@ -2577,7 +2577,7 @@ def update_org_settings(
 
     # Brokerage regulatory identity + the agent-branding policy are admin-only.
     brokerage_fields = {"legal_name", "license_number", "province",
-                        "allow_agent_branding", "agent_data_scope"}
+                        "allow_agent_branding", "agent_data_scope", "custom_domain"}
     branding_fields = {"email_signature", "social_website", "social_linkedin",
                        "social_facebook", "social_instagram", "social_twitter"}
     if brokerage_fields & data.keys() and not is_admin(user):
@@ -2604,6 +2604,19 @@ def update_org_settings(
         org.agent_data_scope = scope
     if "theme" in data:
         org.theme = data["theme"]
+    if "custom_domain" in data:
+        dom = (data["custom_domain"] or "").strip().lower().removeprefix("https://").removeprefix("http://").rstrip("/")
+        if dom:
+            clash = db.execute(
+                select(Organization).where(
+                    Organization.custom_domain == dom, Organization.id != org_id
+                )
+            ).scalar_one_or_none()
+            if clash is not None:
+                raise HTTPException(status_code=409, detail="that domain is already in use")
+            org.custom_domain = dom
+        else:
+            org.custom_domain = None
     for f in ("legal_name", "license_number", "province"):
         if f in data:
             setattr(org, f, (data[f] or "").strip() or None)
