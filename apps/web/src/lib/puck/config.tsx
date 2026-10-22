@@ -14,18 +14,56 @@ const imageField = {
  * Shared Puck config — the component library brokers and agents design with.
  * Plain React render fns (no client hooks) so the saved doc renders server-side
  * via <Render> and in the editor via <Puck>. Styling uses the app's Tailwind
- * tokens, so the per-site accent (--primary) themes every block.
+ * tokens, so the per-site accent (--primary) themes every block. Scroll-reveal
+ * is added around each section by PuckRender on the public site.
  */
 
 const eyebrow = { type: "text" as const };
 const heading = { type: "text" as const };
+const intro = { type: "textarea" as const };
 
 function Eyebrow({ text }: { text?: string }) {
   if (!text) return null;
-  return <span className="text-primary text-xs font-semibold tracking-[0.14em] uppercase">{text}</span>;
+  return (
+    <span className="bg-primary/10 text-primary inline-flex w-fit rounded-full px-3 py-1 text-xs font-semibold tracking-[0.12em] uppercase">
+      {text}
+    </span>
+  );
 }
 
-const card = "bg-card rounded-xl border p-5 shadow-sm transition-shadow hover:shadow-md";
+// Centered section header used by most blocks.
+function SectionHead({ e, h, intro: sub }: { e?: string; h?: string; intro?: string }) {
+  if (!e && !h && !sub) return null;
+  return (
+    <div className="mx-auto flex max-w-2xl flex-col items-center gap-3 text-center">
+      <Eyebrow text={e} />
+      {h && <h2 className="text-3xl font-bold tracking-tight text-balance sm:text-4xl">{h}</h2>}
+      {sub && <p className="text-muted-foreground text-lg text-pretty">{sub}</p>}
+    </div>
+  );
+}
+
+function Arrow() {
+  return (
+    <svg aria-hidden viewBox="0 0 20 20" fill="none" className="h-4 w-4">
+      <path d="M4 10h11M11 5l5 5-5 5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+function Pill({ label, light }: { label: string; light?: boolean }) {
+  const tone = light
+    ? "bg-background text-foreground"
+    : "bg-primary text-primary-foreground";
+  return (
+    <span className={`${tone} mt-6 inline-flex items-center gap-2 rounded-full px-6 py-3 text-sm font-semibold shadow-sm transition-transform hover:translate-x-0.5`}>
+      {label}
+      <Arrow />
+    </span>
+  );
+}
+
+const card = "bg-card rounded-2xl border p-6 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-lg";
 
 type Item = Record<string, unknown>;
 const items = (v: unknown): Item[] => (Array.isArray(v) ? (v as Item[]) : []);
@@ -47,27 +85,82 @@ export const puckConfig: Config = {
         if (bg) {
           return (
             <div
-              className="relative overflow-hidden rounded-3xl p-8 text-white sm:p-14"
+              className="relative overflow-hidden rounded-[1.75rem] p-8 text-white shadow-lg sm:p-16"
               style={{
-                backgroundImage: `linear-gradient(to bottom right, rgba(0,0,0,.55), rgba(0,0,0,.35)), url(${bg})`,
+                backgroundImage: `linear-gradient(to bottom right, rgba(10,12,20,.7), rgba(10,12,20,.35)), url(${bg})`,
                 backgroundSize: "cover", backgroundPosition: "center",
               }}
             >
-              {e && <span className="text-xs font-semibold tracking-[0.14em] text-white/80 uppercase">{e}</span>}
-              <h2 className="mt-2 text-3xl font-bold tracking-tight sm:text-5xl">{h}</h2>
-              {subheading && <p className="mt-3 max-w-xl text-lg text-white/90">{subheading}</p>}
-              {buttonLabel && <span className="bg-background text-foreground mt-5 inline-block rounded-lg px-5 py-2.5 text-sm font-medium shadow">{buttonLabel}</span>}
+              {e && <span className="inline-flex rounded-full bg-white/15 px-3 py-1 text-xs font-semibold tracking-[0.12em] text-white uppercase backdrop-blur">{e}</span>}
+              <h1 className="mt-3 text-4xl font-bold tracking-tight text-balance sm:text-6xl">{h}</h1>
+              {subheading && <p className="mt-4 max-w-xl text-lg text-white/90 sm:text-xl">{subheading}</p>}
+              {buttonLabel && <Pill label={buttonLabel} light />}
             </div>
           );
         }
         return (
-          <div className="from-primary/10 via-primary/5 relative overflow-hidden rounded-3xl border bg-gradient-to-br to-transparent p-8 sm:p-12">
-            <Eyebrow text={e} />
-            <h2 className="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">{h}</h2>
-            {subheading && <p className="text-muted-foreground mt-3 max-w-xl text-lg">{subheading}</p>}
-            {buttonLabel && (
-              <span className="bg-primary text-primary-foreground mt-5 inline-block rounded-lg px-5 py-2.5 text-sm font-medium">{buttonLabel}</span>
-            )}
+          <div className="from-primary/15 via-primary/5 to-background ring-primary/10 relative overflow-hidden rounded-[1.75rem] border bg-gradient-to-br p-8 shadow-sm ring-1 sm:p-16">
+            <div aria-hidden className="bg-primary/20 pointer-events-none absolute -top-20 -right-16 h-64 w-64 rounded-full blur-3xl" />
+            <div className="relative flex flex-col items-start">
+              <Eyebrow text={e} />
+              <h1 className="mt-3 text-4xl font-bold tracking-tight text-balance sm:text-6xl">{h}</h1>
+              {subheading && <p className="text-muted-foreground mt-4 max-w-xl text-lg sm:text-xl">{subheading}</p>}
+              {buttonLabel && <Pill label={buttonLabel} />}
+            </div>
+          </div>
+        );
+      },
+    },
+
+    FeatureSplit: {
+      label: "Feature (image + text)",
+      fields: {
+        eyebrow, heading,
+        body: { type: "textarea" },
+        bullets: {
+          type: "array",
+          arrayFields: { text: { type: "text" } },
+          defaultItemProps: { text: "" },
+        },
+        buttonLabel: { type: "text" },
+        image: imageField,
+        imageSide: { type: "select", options: [{ label: "Right", value: "right" }, { label: "Left", value: "left" }] },
+      },
+      defaultProps: { eyebrow: "", heading: "Why choose us", body: "", bullets: [], buttonLabel: "", image: "", imageSide: "right" },
+      render: ({ eyebrow: e, heading: h, body, bullets, buttonLabel, image, imageSide }) => {
+        const left = imageSide === "left";
+        const media = s(image) ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={s(image)} alt="" className="h-full max-h-[22rem] w-full rounded-2xl border object-cover shadow-sm" />
+        ) : (
+          <div className="from-primary/20 to-primary/5 flex min-h-56 items-center justify-center rounded-2xl border bg-gradient-to-br">
+            <div className="bg-primary/15 h-20 w-20 rounded-2xl" aria-hidden />
+          </div>
+        );
+        return (
+          <div className="grid items-center gap-8 sm:grid-cols-2">
+            <div className={left ? "sm:order-2" : ""}>
+              <div className="flex flex-col items-start gap-3">
+                <Eyebrow text={e} />
+                {h && <h2 className="text-3xl font-bold tracking-tight text-balance sm:text-4xl">{h}</h2>}
+                {body && <p className="text-muted-foreground text-lg leading-relaxed whitespace-pre-wrap">{body}</p>}
+                {items(bullets).length > 0 && (
+                  <ul className="mt-1 flex flex-col gap-2.5">
+                    {items(bullets).map((b, i) => (
+                      <li key={i} className="flex items-start gap-2.5">
+                        <svg aria-hidden viewBox="0 0 20 20" className="text-primary mt-0.5 h-5 w-5 shrink-0" fill="none">
+                          <circle cx="10" cy="10" r="9" className="fill-primary/12" />
+                          <path d="M6 10.5l2.5 2.5L14 7.5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+                        </svg>
+                        <span className="leading-relaxed">{s(b.text)}</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {buttonLabel && <Pill label={buttonLabel} />}
+              </div>
+            </div>
+            <div className={left ? "sm:order-1" : ""}>{media}</div>
           </div>
         );
       },
@@ -81,7 +174,7 @@ export const puckConfig: Config = {
         s(image) ? (
           <figure className="flex flex-col gap-2">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={s(image)} alt={s(alt)} className="w-full rounded-2xl border object-cover" />
+            <img src={s(image)} alt={s(alt)} className="w-full rounded-2xl border object-cover shadow-sm" />
             {s(caption) && <figcaption className="text-muted-foreground text-center text-sm">{s(caption)}</figcaption>}
           </figure>
         ) : (
@@ -120,27 +213,27 @@ export const puckConfig: Config = {
     Services: {
       label: "Services (cards)",
       fields: {
-        eyebrow, heading,
+        eyebrow, heading, intro,
         cards: {
           type: "array",
           arrayFields: { title: { type: "text" }, body: { type: "textarea" }, image: imageField },
           defaultItemProps: { title: "Service", body: "", image: "" },
         },
       },
-      defaultProps: { eyebrow: "", heading: "How I can help", cards: [] },
-      render: ({ eyebrow: e, heading: h, cards }) => (
-        <div className="flex flex-col gap-6">
-          <div className="flex flex-col items-center gap-1.5 text-center"><Eyebrow text={e} />{h && <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">{h}</h2>}</div>
-          <div className="grid gap-4 sm:grid-cols-3">
+      defaultProps: { eyebrow: "", heading: "How I can help", intro: "", cards: [] },
+      render: ({ eyebrow: e, heading: h, intro: sub, cards }) => (
+        <div className="flex flex-col gap-10">
+          <SectionHead e={s(e)} h={s(h)} intro={s(sub)} />
+          <div className="grid gap-5 sm:grid-cols-3">
             {items(cards).map((it, i) => (
-              <div key={i} className={`flex flex-col gap-2 overflow-hidden ${card}`}>
+              <div key={i} className={`flex flex-col gap-3 overflow-hidden ${card}`}>
                 {s(it.image) ? (
                   // eslint-disable-next-line @next/next/no-img-element
-                  <img src={s(it.image)} alt="" className="-mx-5 -mt-5 mb-1 h-32 w-[calc(100%+2.5rem)] object-cover" />
+                  <img src={s(it.image)} alt="" className="-mx-6 -mt-6 mb-1 h-36 w-[calc(100%+3rem)] object-cover" />
                 ) : (
-                  <div className="bg-primary/10 text-primary flex h-9 w-9 items-center justify-center rounded-lg text-sm font-bold">{s(it.title).slice(0, 1) || "•"}</div>
+                  <div className="bg-primary/10 text-primary flex h-11 w-11 items-center justify-center rounded-xl text-base font-bold">{s(it.title).slice(0, 1) || "•"}</div>
                 )}
-                <p className="font-semibold">{s(it.title)}</p>
+                <p className="text-lg font-semibold">{s(it.title)}</p>
                 <p className="text-muted-foreground text-sm leading-relaxed">{s(it.body)}</p>
               </div>
             ))}
@@ -152,22 +245,22 @@ export const puckConfig: Config = {
     Stats: {
       label: "Stats / numbers",
       fields: {
-        eyebrow, heading,
+        eyebrow, heading, intro,
         stats: {
           type: "array",
           arrayFields: { value: { type: "text" }, label: { type: "text" } },
           defaultItemProps: { value: "$0", label: "metric" },
         },
       },
-      defaultProps: { eyebrow: "", heading: "By the numbers", stats: [] },
-      render: ({ eyebrow: e, heading: h, stats }) => (
-        <div className="flex flex-col gap-6">
-          <div className="flex flex-col items-center gap-1.5 text-center"><Eyebrow text={e} />{h && <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">{h}</h2>}</div>
-          <div className="bg-primary/5 grid gap-6 rounded-2xl border p-8 sm:grid-cols-3">
+      defaultProps: { eyebrow: "", heading: "By the numbers", intro: "", stats: [] },
+      render: ({ eyebrow: e, heading: h, intro: sub, stats }) => (
+        <div className="flex flex-col gap-10">
+          <SectionHead e={s(e)} h={s(h)} intro={s(sub)} />
+          <div className="from-primary/10 to-primary/5 grid gap-6 rounded-3xl border bg-gradient-to-br p-8 sm:grid-cols-3 sm:p-10">
             {items(stats).map((it, i) => (
               <div key={i} className="flex flex-col items-center gap-1 text-center">
-                <span className="text-primary text-3xl font-bold tracking-tight sm:text-4xl">{s(it.value)}</span>
-                <span className="text-muted-foreground text-sm">{s(it.label)}</span>
+                <span className="text-primary text-4xl font-bold tracking-tight sm:text-5xl">{s(it.value)}</span>
+                <span className="text-muted-foreground text-sm font-medium">{s(it.label)}</span>
               </div>
             ))}
           </div>
@@ -178,23 +271,58 @@ export const puckConfig: Config = {
     Steps: {
       label: "Process steps",
       fields: {
-        eyebrow, heading,
+        eyebrow, heading, intro,
         steps: {
           type: "array",
           arrayFields: { title: { type: "text" }, body: { type: "textarea" } },
           defaultItemProps: { title: "Step", body: "" },
         },
       },
-      defaultProps: { eyebrow: "", heading: "How it works", steps: [] },
-      render: ({ eyebrow: e, heading: h, steps }) => (
-        <div className="flex flex-col gap-6">
-          <div className="flex flex-col items-center gap-1.5 text-center"><Eyebrow text={e} />{h && <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">{h}</h2>}</div>
-          <div className="grid gap-4 sm:grid-cols-3">
+      defaultProps: { eyebrow: "", heading: "How it works", intro: "", steps: [] },
+      render: ({ eyebrow: e, heading: h, intro: sub, steps }) => (
+        <div className="flex flex-col gap-10">
+          <SectionHead e={s(e)} h={s(h)} intro={s(sub)} />
+          <div className="grid gap-5 sm:grid-cols-3">
             {items(steps).map((it, i) => (
-              <div key={i} className={`flex flex-col gap-2 ${card}`}>
-                <div className="bg-primary text-primary-foreground flex h-8 w-8 items-center justify-center rounded-full text-sm font-bold">{i + 1}</div>
-                <p className="font-semibold">{s(it.title)}</p>
+              <div key={i} className={`flex flex-col gap-3 ${card}`}>
+                <div className="bg-primary text-primary-foreground ring-primary/20 flex h-10 w-10 items-center justify-center rounded-full text-sm font-bold ring-4">{i + 1}</div>
+                <p className="text-lg font-semibold">{s(it.title)}</p>
                 <p className="text-muted-foreground text-sm leading-relaxed">{s(it.body)}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      ),
+    },
+
+    Team: {
+      label: "Team / people",
+      fields: {
+        eyebrow, heading, intro,
+        members: {
+          type: "array",
+          arrayFields: { name: { type: "text" }, role: { type: "text" }, bio: { type: "textarea" }, image: imageField },
+          defaultItemProps: { name: "Name", role: "", bio: "", image: "" },
+        },
+      },
+      defaultProps: { eyebrow: "", heading: "Meet the team", intro: "", members: [] },
+      render: ({ eyebrow: e, heading: h, intro: sub, members }) => (
+        <div className="flex flex-col gap-10">
+          <SectionHead e={s(e)} h={s(h)} intro={s(sub)} />
+          <div className="grid gap-5 sm:grid-cols-3">
+            {items(members).map((it, i) => (
+              <div key={i} className={`flex flex-col items-center gap-3 text-center ${card}`}>
+                {s(it.image) ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={s(it.image)} alt={s(it.name)} className="h-20 w-20 rounded-full border object-cover" />
+                ) : (
+                  <div className="bg-primary/10 text-primary flex h-20 w-20 items-center justify-center rounded-full text-xl font-bold">{s(it.name).slice(0, 1) || "•"}</div>
+                )}
+                <div>
+                  <p className="font-semibold">{s(it.name)}</p>
+                  {s(it.role) && <p className="text-primary text-sm font-medium">{s(it.role)}</p>}
+                </div>
+                {s(it.bio) && <p className="text-muted-foreground text-sm leading-relaxed">{s(it.bio)}</p>}
               </div>
             ))}
           </div>
@@ -205,22 +333,23 @@ export const puckConfig: Config = {
     Testimonials: {
       label: "Testimonials",
       fields: {
-        eyebrow, heading,
+        eyebrow, heading, intro,
         quotes: {
           type: "array",
           arrayFields: { quote: { type: "textarea" }, author: { type: "text" } },
           defaultItemProps: { quote: "", author: "" },
         },
       },
-      defaultProps: { eyebrow: "", heading: "What clients say", quotes: [] },
-      render: ({ eyebrow: e, heading: h, quotes }) => (
-        <div className="flex flex-col gap-6">
-          <div className="flex flex-col items-center gap-1.5 text-center"><Eyebrow text={e} />{h && <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">{h}</h2>}</div>
-          <div className="grid gap-4 sm:grid-cols-2">
+      defaultProps: { eyebrow: "", heading: "What clients say", intro: "", quotes: [] },
+      render: ({ eyebrow: e, heading: h, intro: sub, quotes }) => (
+        <div className="flex flex-col gap-10">
+          <SectionHead e={s(e)} h={s(h)} intro={s(sub)} />
+          <div className="grid gap-5 sm:grid-cols-2">
             {items(quotes).map((it, i) => (
               <figure key={i} className={`flex flex-col gap-3 ${card}`}>
-                <blockquote className="text-lg leading-relaxed">&ldquo;{s(it.quote)}&rdquo;</blockquote>
-                <figcaption className="text-muted-foreground text-sm font-medium">— {s(it.author)}</figcaption>
+                <span aria-hidden className="text-primary/30 -mb-6 text-5xl leading-none font-serif">&ldquo;</span>
+                <blockquote className="text-lg leading-relaxed">{s(it.quote)}</blockquote>
+                <figcaption className="text-muted-foreground mt-1 text-sm font-medium">— {s(it.author)}</figcaption>
               </figure>
             ))}
           </div>
@@ -231,23 +360,28 @@ export const puckConfig: Config = {
     FAQ: {
       label: "FAQ",
       fields: {
-        eyebrow, heading,
+        eyebrow, heading, intro,
         faqs: {
           type: "array",
           arrayFields: { q: { type: "text" }, a: { type: "textarea" } },
           defaultItemProps: { q: "", a: "" },
         },
       },
-      defaultProps: { eyebrow: "", heading: "Common questions", faqs: [] },
-      render: ({ eyebrow: e, heading: h, faqs }) => (
-        <div className="flex flex-col gap-5">
-          <div className="flex flex-col gap-1.5"><Eyebrow text={e} />{h && <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">{h}</h2>}</div>
-          <div className="divide-y rounded-xl border">
+      defaultProps: { eyebrow: "", heading: "Common questions", intro: "", faqs: [] },
+      render: ({ eyebrow: e, heading: h, intro: sub, faqs }) => (
+        <div className="mx-auto flex w-full max-w-2xl flex-col gap-8">
+          <SectionHead e={s(e)} h={s(h)} intro={s(sub)} />
+          <div className="bg-card divide-y overflow-hidden rounded-2xl border">
             {items(faqs).map((it, i) => (
-              <div key={i} className="flex flex-col gap-1 p-4">
-                <p className="font-medium">{s(it.q)}</p>
-                <p className="text-muted-foreground text-sm leading-relaxed">{s(it.a)}</p>
-              </div>
+              <details key={i} className="group">
+                <summary className="flex cursor-pointer list-none items-center justify-between gap-4 px-5 py-4 font-medium [&::-webkit-details-marker]:hidden">
+                  {s(it.q)}
+                  <svg aria-hidden viewBox="0 0 20 20" fill="none" className="text-muted-foreground h-4 w-4 shrink-0 transition-transform duration-200 group-open:rotate-180">
+                    <path d="M5 8l5 5 5-5" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
+                </summary>
+                <p className="text-muted-foreground px-5 pb-4 text-sm leading-relaxed">{s(it.a)}</p>
+              </details>
             ))}
           </div>
         </div>
@@ -259,10 +393,11 @@ export const puckConfig: Config = {
       fields: { heading, body: { type: "textarea" }, buttonLabel: { type: "text" } },
       defaultProps: { heading: "Ready to start?", body: "", buttonLabel: "Get in touch" },
       render: ({ heading: h, body, buttonLabel }) => (
-        <div className="bg-primary text-primary-foreground flex flex-col items-start gap-3 rounded-2xl p-8 sm:p-10">
-          <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">{h}</h2>
-          {body && <p className="max-w-xl opacity-90">{body}</p>}
-          {buttonLabel && <span className="bg-background text-foreground mt-2 rounded-lg px-5 py-2.5 text-sm font-medium shadow-sm">{buttonLabel}</span>}
+        <div className="from-primary to-primary/80 text-primary-foreground relative flex flex-col items-start gap-3 overflow-hidden rounded-3xl bg-gradient-to-br p-8 shadow-lg sm:p-12">
+          <div aria-hidden className="pointer-events-none absolute -top-16 -right-10 h-52 w-52 rounded-full bg-white/10 blur-2xl" />
+          <h2 className="relative text-3xl font-bold tracking-tight text-balance sm:text-4xl">{h}</h2>
+          {body && <p className="relative max-w-xl text-lg opacity-90">{body}</p>}
+          {buttonLabel && <Pill label={buttonLabel} light />}
         </div>
       ),
     },
@@ -272,12 +407,12 @@ export const puckConfig: Config = {
       fields: { heading, body: { type: "textarea" }, email: { type: "text" }, phone: { type: "text" } },
       defaultProps: { heading: "Get in touch", body: "", email: "", phone: "" },
       render: ({ heading: h, body, email, phone }) => (
-        <div className="bg-card flex flex-col items-start gap-3 rounded-2xl border p-8">
-          {h && <h2 className="text-2xl font-bold tracking-tight sm:text-3xl">{h}</h2>}
-          {body && <p className="text-muted-foreground">{body}</p>}
-          <div className="text-sm font-medium">
-            {email && <a href={`mailto:${email}`} className="text-primary mr-4 hover:underline">{email}</a>}
-            {phone && <a href={`tel:${phone}`} className="text-primary hover:underline">{phone}</a>}
+        <div className="bg-card flex flex-col items-start gap-4 rounded-3xl border p-8 shadow-sm sm:p-10">
+          {h && <h2 className="text-3xl font-bold tracking-tight sm:text-4xl">{h}</h2>}
+          {body && <p className="text-muted-foreground text-lg">{body}</p>}
+          <div className="flex flex-wrap gap-3">
+            {email && <a href={`mailto:${email}`} className="bg-primary text-primary-foreground inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold hover:translate-x-0.5">{email}</a>}
+            {phone && <a href={`tel:${phone}`} className="border-input inline-flex items-center gap-2 rounded-full border px-5 py-2.5 text-sm font-semibold hover:bg-muted">{phone}</a>}
           </div>
         </div>
       ),

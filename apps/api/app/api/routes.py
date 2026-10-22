@@ -162,6 +162,7 @@ from app.services import (
     routing,
     scheduling,
     segments,
+    site_provision,
     site_templates,
     storage,
     templating,
@@ -3023,13 +3024,21 @@ def get_tenant_agent_site(key: str, slug: str, db: Session = Depends(get_db)) ->
 
 
 # --- Visual-builder pages (Puck documents) ---
-def _starter_template(db: Session, org_id: str, user_id: str | None) -> dict:
-    """A personalized modern starter page so a site is never empty."""
+def _starter_pages(db: Session, org_id: str, user_id: str | None) -> list[dict]:
+    """The full personalized starter site (multi-page) for a new owner."""
     if user_id is None:
         org = db.get(Organization, org_id)
-        return site_templates.brokerage_template(org.name if org else "")
+        return site_templates.brokerage_pages(org.name if org else "")
     u = db.get(User, user_id)
-    return site_templates.agent_template(u.name or u.email if u else "", u.title if u else None)
+    return site_templates.agent_pages(u.name or u.email if u else "", u.title if u else None)
+
+
+def _starter_template(db: Session, org_id: str, user_id: str | None) -> dict:
+    """The home-page doc from the starter site (used to refill an empty home)."""
+    for spec in _starter_pages(db, org_id, user_id):
+        if spec["slug"] == "home":
+            return spec["data"]
+    return {"root": {}, "content": []}
 
 
 def _get_or_make_page(db: Session, org_id: str, user_id: str | None) -> SitePage:
@@ -3041,13 +3050,17 @@ def _get_or_make_page(db: Session, org_id: str, user_id: str | None) -> SitePage
         )
     ).scalar_one_or_none()
     if page is None:
-        page = SitePage(
-            organization_id=org_id, user_id=user_id, slug="home",
-            data=_starter_template(db, org_id, user_id), published=True,
-        )
-        db.add(page)
+        # First materialization — provision the full starter set (home + about +
+        # …) once. Later deletions stick because home now exists.
+        site_provision.ensure_pages(db, org_id, user_id, _starter_pages(db, org_id, user_id))
         db.commit()
-        db.refresh(page)
+        page = db.execute(
+            select(SitePage).where(
+                SitePage.organization_id == org_id,
+                SitePage.user_id == user_id,
+                SitePage.slug == "home",
+            )
+        ).scalar_one()
     elif not page.data.get("content"):
         # Existing but empty — drop in the starter template so it's never blank.
         page.data = _starter_template(db, org_id, user_id)

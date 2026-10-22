@@ -117,11 +117,22 @@ is **not** a toggle for them. Central rule: `deps.agent_sees_all(user, org)`.
   published by default** (`services/site_templates.py`). **Images**: upload
   assets (`SiteAsset`, R2) for hero backgrounds, per-card images, a standalone
   Image block and a **carousel/slider** (Puck `ImageField` + `/api/site-asset*`).
-- ✅ **Multi-page sites** — brokerage and agents can add, rename and delete pages
-  beyond home (page-manager tabs in the builder). Brokerage extra pages render at
-  `/p/<slug>`, agent extra pages at `/team/<agent>/<slug>`; a `SiteNav` links the
-  published pages, and `home` can't be deleted. Agent builder lives at `/app/my-site`
-  (gated by `branding_enabled`), reusing the same `SiteBuilder`.
+- ✅ **Multi-page sites + full basic-page set** — every brokerage starts with
+  **Home + About + Services + Contact**, every agent with **Home + About +
+  Contact**, all published and personalized (`services/site_templates.py`
+  `brokerage_pages` / `agent_pages`, provisioned idempotently by
+  `services/site_provision.py`). New accounts get the set at creation; **existing
+  accounts are backfilled** by migration `c1a7e4b82f93` (and lazily on first
+  builder open). Owners can still add/rename/delete pages (page-manager tabs).
+  Brokerage extra pages render at `/p/<slug>`, agent pages at
+  `/team/<agent>/<slug>`; a `SiteNav` links published pages; `home` can't be
+  deleted. Agent builder at `/app/my-site` (gated by `branding_enabled`).
+- ✅ **Modern design + animations** — the Puck component library (hero,
+  feature-split, services, stats, steps, team, testimonials, FAQ accordion, CTA,
+  contact, image, carousel) uses gradients, pill CTAs, hover-lift cards and a
+  native `<details>` FAQ accordion. Public sections fade/slide in on scroll via
+  `Reveal` (IntersectionObserver, SSR-visible for SEO, `prefers-reduced-motion`
+  safe).
 - ⏭ Builder follow-ups: richer Puck components (columns, live calculator/estimator
   blocks), per-block style variants, nested slots. The hand-built blocks remain as
   the fallback renderer.

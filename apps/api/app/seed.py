@@ -44,7 +44,7 @@ from app.models import (
     Task,
     User,
 )
-from app.services import site_templates
+from app.services import site_provision, site_templates
 
 # Delete order: children before parents (FK-safe).
 _WIPE_ORDER = [
@@ -278,11 +278,11 @@ def main() -> None:
             }),
         ])
 
-        # --- Visual-builder pages (modern starter templates, published) ---
-        db.add(SitePage(organization_id="dev-org", slug="home", published=True,
-                        data=site_templates.brokerage_template("Acme Mortgage")))
-        db.add(SitePage(organization_id="dev-org", user_id=agent.id, slug="home", published=True,
-                        data=site_templates.agent_template("Dana Agent", "Mortgage Agent")))
+        # --- Visual-builder pages (full modern multi-page starter sites) ---
+        site_provision.ensure_pages(
+            db, "dev-org", None, site_templates.brokerage_pages("Acme Mortgage"))
+        site_provision.ensure_pages(
+            db, "dev-org", agent.id, site_templates.agent_pages("Dana Agent", "Mortgage Agent"))
 
         # --- A published blog post ---
         db.add(BlogPost(
