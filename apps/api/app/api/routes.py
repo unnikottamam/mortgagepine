@@ -155,6 +155,7 @@ from app.services import (
     checklist,
     email_render,
     ics,
+    images,
     qualification,
     routing,
     scheduling,
@@ -3157,10 +3158,11 @@ async def upload_site_asset(
         raise HTTPException(status_code=422, detail="empty file")
     if len(data) > MAX_LOGO_BYTES:
         raise HTTPException(status_code=413, detail="image too large (max 2 MB)")
+    data, ctype = images.optimize(data, file.content_type)
     asset = SiteAsset(
         organization_id=org_id,
         key=storage.save_file(org_id, file.filename or "image", data),
-        content_type=file.content_type,
+        content_type=ctype,
     )
     db.add(asset)
     db.commit()
@@ -3328,10 +3330,11 @@ async def upload_site_logo(
         raise HTTPException(status_code=422, detail="empty file")
     if len(data) > MAX_LOGO_BYTES:
         raise HTTPException(status_code=413, detail="image too large (max 2 MB)")
+    data, ctype = images.optimize(data, file.content_type)
     if org.site_logo_key:
         storage.delete_file(org.site_logo_key)
     org.site_logo_key = storage.save_file(org_id, file.filename or "logo", data)
-    org.site_logo_content_type = file.content_type
+    org.site_logo_content_type = ctype
     db.commit()
     db.refresh(org)
     return org
@@ -3390,10 +3393,11 @@ async def upload_person_image(
         raise HTTPException(status_code=422, detail="empty file")
     if len(data) > MAX_LOGO_BYTES:
         raise HTTPException(status_code=413, detail="image too large (max 2 MB)")
+    data, ctype = images.optimize(data, file.content_type)
     if org.person_image_key:
         storage.delete_file(org.person_image_key)
     org.person_image_key = storage.save_file(org_id, file.filename or "person", data)
-    org.person_image_content_type = file.content_type
+    org.person_image_content_type = ctype
     db.commit()
     db.refresh(org)
     return org
@@ -3504,10 +3508,11 @@ async def upload_my_photo(
         raise HTTPException(status_code=422, detail="empty file")
     if len(data) > MAX_LOGO_BYTES:
         raise HTTPException(status_code=413, detail="image too large (max 2 MB)")
+    data, ctype = images.optimize(data, file.content_type)
     if user.photo_key:
         storage.delete_file(user.photo_key)
     user.photo_key = storage.save_file(user.organization_id, file.filename or "photo", data)
-    user.photo_content_type = file.content_type
+    user.photo_content_type = ctype
     db.commit()
     db.refresh(user)
     org = db.get(Organization, user.organization_id)

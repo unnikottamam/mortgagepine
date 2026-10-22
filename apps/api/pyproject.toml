@@ -20,6 +20,7 @@ dependencies = [
     "python-multipart>=0.0.32",
     "boto3>=1.35",
     "cryptography>=43",
+    "pillow>=11",
 ]
 
 [dependency-groups]
