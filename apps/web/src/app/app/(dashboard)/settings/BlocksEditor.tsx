@@ -21,25 +21,36 @@ const KINDS: { kind: SiteBlockKind; label: string }[] = [
   { kind: "hero", label: "Hero banner" },
   { kind: "about", label: "About" },
   { kind: "services", label: "Services" },
+  { kind: "stats", label: "Stats / numbers" },
+  { kind: "steps", label: "Process steps" },
   { kind: "testimonials", label: "Testimonials" },
   { kind: "faq", label: "FAQ" },
+  { kind: "logos", label: "Lenders / partners" },
+  { kind: "contact", label: "Contact" },
   { kind: "cta", label: "Call to action" },
 ];
 const KIND_LABEL = Object.fromEntries(KINDS.map((k) => [k.kind, k.label]));
 
 // Default data + the item shape for list-based kinds.
 const DEFAULTS: Record<SiteBlockKind, Data> = {
-  hero: { heading: "", subheading: "" },
-  about: { heading: "About", body: "" },
-  services: { heading: "How I can help", items: [] },
-  testimonials: { heading: "What clients say", items: [] },
-  faq: { heading: "Common questions", items: [] },
+  hero: { eyebrow: "", heading: "", subheading: "", cta_label: "" },
+  about: { eyebrow: "", heading: "About", body: "" },
+  services: { eyebrow: "", heading: "How I can help", items: [] },
+  stats: { eyebrow: "", heading: "By the numbers", items: [] },
+  steps: { eyebrow: "", heading: "How it works", items: [] },
+  testimonials: { eyebrow: "", heading: "What clients say", items: [] },
+  faq: { eyebrow: "", heading: "Common questions", items: [] },
+  logos: { eyebrow: "", heading: "Lenders we work with", items: [] },
+  contact: { eyebrow: "", heading: "Get in touch", body: "", email: "", phone: "" },
   cta: { heading: "", body: "", button_label: "Get in touch" },
 };
 const ITEM_FIELDS: Partial<Record<SiteBlockKind, { key: string; label: string; area?: boolean }[]>> = {
   services: [{ key: "title", label: "Title" }, { key: "body", label: "Description", area: true }],
+  stats: [{ key: "value", label: "Value (e.g. $500M)" }, { key: "label", label: "Label" }],
+  steps: [{ key: "title", label: "Title" }, { key: "body", label: "Description", area: true }],
   testimonials: [{ key: "quote", label: "Quote", area: true }, { key: "author", label: "Author" }],
   faq: [{ key: "q", label: "Question" }, { key: "a", label: "Answer", area: true }],
+  logos: [{ key: "name", label: "Name" }],
 };
 
 export default function BlocksEditor({
@@ -173,8 +184,16 @@ function BlockFields({ block, onChange }: { block: SiteBlock; onChange: (d: Data
   const set = (k: string, v: unknown) => onChange({ ...d, [k]: v });
   const itemFields = ITEM_FIELDS[block.kind];
 
+  const hasEyebrow = "eyebrow" in DEFAULTS[block.kind];
+
   return (
     <div className="flex flex-col gap-3">
+      {hasEyebrow && (
+        <div className="flex flex-col gap-1.5">
+          <Label>Eyebrow (small label above the heading)</Label>
+          <Input value={s("eyebrow")} onChange={(e) => set("eyebrow", e.target.value)} placeholder="optional" />
+        </div>
+      )}
       {"heading" in DEFAULTS[block.kind] && (
         <div className="flex flex-col gap-1.5">
           <Label>Heading</Label>
@@ -182,15 +201,33 @@ function BlockFields({ block, onChange }: { block: SiteBlock; onChange: (d: Data
         </div>
       )}
       {block.kind === "hero" && (
-        <div className="flex flex-col gap-1.5">
-          <Label>Subheading</Label>
-          <Input value={s("subheading")} onChange={(e) => set("subheading", e.target.value)} />
-        </div>
+        <>
+          <div className="flex flex-col gap-1.5">
+            <Label>Subheading</Label>
+            <Input value={s("subheading")} onChange={(e) => set("subheading", e.target.value)} />
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <Label>Button label (optional)</Label>
+            <Input value={s("cta_label")} onChange={(e) => set("cta_label", e.target.value)} />
+          </div>
+        </>
       )}
-      {(block.kind === "about" || block.kind === "cta") && (
+      {(block.kind === "about" || block.kind === "cta" || block.kind === "contact") && (
         <div className="flex flex-col gap-1.5">
           <Label>Body</Label>
           <Textarea rows={3} value={s("body")} onChange={(e) => set("body", e.target.value)} />
+        </div>
+      )}
+      {block.kind === "contact" && (
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div className="flex flex-col gap-1.5">
+            <Label>Email</Label>
+            <Input type="email" value={s("email")} onChange={(e) => set("email", e.target.value)} />
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <Label>Phone</Label>
+            <Input value={s("phone")} onChange={(e) => set("phone", e.target.value)} />
+          </div>
         </div>
       )}
       {block.kind === "cta" && (

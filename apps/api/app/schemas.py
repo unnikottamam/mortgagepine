@@ -79,7 +79,10 @@ class SiteContent(BaseModel):
     has_person_image: bool = False
 
 
-SITE_BLOCK_KINDS = {"hero", "about", "services", "testimonials", "faq", "cta"}
+SITE_BLOCK_KINDS = {
+    "hero", "about", "services", "testimonials", "faq", "cta",
+    "stats", "steps", "logos", "contact",
+}
 
 
 class SiteBlockOut(BaseModel):

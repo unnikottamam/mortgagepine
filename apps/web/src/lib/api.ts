@@ -52,7 +52,9 @@ export type SiteContent = {
   has_person_image: boolean;
 };
 
-export type SiteBlockKind = "hero" | "about" | "services" | "testimonials" | "faq" | "cta";
+export type SiteBlockKind =
+  | "hero" | "about" | "services" | "testimonials" | "faq" | "cta"
+  | "stats" | "steps" | "logos" | "contact";
 
 export type SiteBlock = {
   id: string;

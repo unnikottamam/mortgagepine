@@ -213,12 +213,31 @@ def main() -> None:
 
         # --- Public-site content blocks (reorderable sections) ---
         db.add_all([
+            SiteBlock(organization_id="dev-org", kind="stats", position=0, data={
+                "eyebrow": "Track record",
+                "heading": "By the numbers",
+                "items": [
+                    {"value": "$500M+", "label": "funded"},
+                    {"value": "1,200+", "label": "families helped"},
+                    {"value": "4.9★", "label": "average rating"},
+                ],
+            }),
             SiteBlock(organization_id="dev-org", kind="services", position=1, data={
+                "eyebrow": "What we do",
                 "heading": "How I can help",
                 "items": [
                     {"title": "Purchase", "body": "First home or your next — pre-approval to close."},
                     {"title": "Refinance", "body": "Lower your rate or access your home's equity."},
                     {"title": "Renewal", "body": "Don't just sign the renewal letter — let's shop it."},
+                ],
+            }),
+            SiteBlock(organization_id="dev-org", kind="steps", position=1, data={
+                "eyebrow": "Simple process",
+                "heading": "How it works",
+                "items": [
+                    {"title": "Apply online", "body": "A few minutes — no impact on your credit."},
+                    {"title": "Get matched", "body": "We shop multiple lenders for your best rate."},
+                    {"title": "Close with confidence", "body": "We guide you to the keys."},
                 ],
             }),
             SiteBlock(organization_id="dev-org", kind="testimonials", position=2, data={
