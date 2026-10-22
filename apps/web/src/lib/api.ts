@@ -72,6 +72,13 @@ export type SitePage = {
   published: boolean;
 };
 
+export type SitePageRow = {
+  id: string;
+  slug: string;
+  title: string | null;
+  published: boolean;
+};
+
 export type BlogPostRow = {
   id: string;
   title: string;
@@ -805,21 +812,47 @@ export const api = {
   getTenantBlocks: (key: string) =>
     apiGet<SiteBlock[]>(`/v1/tenants/by-key/${encodeURIComponent(key)}/site-blocks`, [], {}),
 
-  // --- Visual builder (Puck) pages ---
-  getSitePage: (orgId: string) =>
-    apiGet<SitePage | null>(`/v1/orgs/${orgId}/site/page`, null, { auth: true }),
-  saveSitePage: (orgId: string, data: { data: Record<string, unknown>; title?: string; published?: boolean }) =>
-    apiPut<SitePage>(`/v1/orgs/${orgId}/site/page`, data),
-  getMySitePage: () =>
-    apiGet<SitePage | null>(`/v1/users/me/site/page`, null, { auth: true }),
-  saveMySitePage: (data: { data: Record<string, unknown>; title?: string; published?: boolean }) =>
-    apiPut<SitePage>(`/v1/users/me/site/page`, data),
+  // --- Visual builder (Puck) pages (multi-page) ---
+  getSitePage: (orgId: string, slug = "home") =>
+    apiGet<SitePage | null>(`/v1/orgs/${orgId}/site/page?slug=${encodeURIComponent(slug)}`, null, { auth: true }),
+  saveSitePage: (orgId: string, slug: string, data: { data: Record<string, unknown>; title?: string; published?: boolean }) =>
+    apiPut<SitePage>(`/v1/orgs/${orgId}/site/page?slug=${encodeURIComponent(slug)}`, data),
+  listSitePages: (orgId: string) =>
+    apiGet<SitePageRow[]>(`/v1/orgs/${orgId}/site/pages`, [], { auth: true }),
+  createSitePage: (orgId: string, data: { title: string; slug?: string }) =>
+    apiPostAuth<SitePage>(`/v1/orgs/${orgId}/site/pages`, data),
+  deleteSitePage: (orgId: string, id: string) =>
+    apiDelete(`/v1/orgs/${orgId}/site/pages/${id}`),
+
+  getMySitePage: (slug = "home") =>
+    apiGet<SitePage | null>(`/v1/users/me/site/page?slug=${encodeURIComponent(slug)}`, null, { auth: true }),
+  saveMySitePage: (slug: string, data: { data: Record<string, unknown>; title?: string; published?: boolean }) =>
+    apiPut<SitePage>(`/v1/users/me/site/page?slug=${encodeURIComponent(slug)}`, data),
+  listMySitePages: () =>
+    apiGet<SitePageRow[]>(`/v1/users/me/site/pages`, [], { auth: true }),
+  createMySitePage: (data: { title: string; slug?: string }) =>
+    apiPostAuth<SitePage>(`/v1/users/me/site/pages`, data),
+  deleteMySitePage: (id: string) =>
+    apiDelete(`/v1/users/me/site/pages/${id}`),
+
+  // Public
   getTenantPage: (key: string) =>
     apiGet<SitePage | null>(`/v1/tenants/by-key/${encodeURIComponent(key)}/page`, null, {}),
+  getTenantPageBySlug: (key: string, slug: string) =>
+    apiGet<SitePage | null>(`/v1/tenants/by-key/${encodeURIComponent(key)}/pages/${encodeURIComponent(slug)}`, null, {}),
+  listTenantPages: (key: string) =>
+    apiGet<SitePageRow[]>(`/v1/tenants/by-key/${encodeURIComponent(key)}/pages`, [], {}),
   getTenantAgentPage: (key: string, slug: string) =>
     apiGet<SitePage | null>(
-      `/v1/tenants/by-key/${encodeURIComponent(key)}/team/${encodeURIComponent(slug)}/page`,
-      null, {},
+      `/v1/tenants/by-key/${encodeURIComponent(key)}/team/${encodeURIComponent(slug)}/page`, null, {},
+    ),
+  getTenantAgentPageBySlug: (key: string, agent: string, pageSlug: string) =>
+    apiGet<SitePage | null>(
+      `/v1/tenants/by-key/${encodeURIComponent(key)}/team/${encodeURIComponent(agent)}/pages/${encodeURIComponent(pageSlug)}`, null, {},
+    ),
+  listTenantAgentPages: (key: string, agent: string) =>
+    apiGet<SitePageRow[]>(
+      `/v1/tenants/by-key/${encodeURIComponent(key)}/team/${encodeURIComponent(agent)}/pages`, [], {},
     ),
 
   // --- Individual agent site (the agent edits their own blocks) ---

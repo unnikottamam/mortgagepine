@@ -285,12 +285,17 @@ export default function ProfileForm({
               <Textarea id="site-about" rows={3} value={form.site_about}
                 onChange={(e) => set("site_about", e.target.value)} />
             </div>
-            {agentPageUrl && (
-              <a href={agentPageUrl} target="_blank" rel="noreferrer"
-                 className="text-primary inline-flex w-fit items-center gap-1 text-sm hover:underline">
-                <ExternalLink className="h-3.5 w-3.5" /> View my page
+            <div className="flex flex-wrap items-center gap-3">
+              <a href="/my-site" className="bg-primary text-primary-foreground rounded-lg px-4 py-2 text-sm font-medium">
+                Open my site builder
               </a>
-            )}
+              {agentPageUrl && (
+                <a href={agentPageUrl} target="_blank" rel="noreferrer"
+                   className="text-primary inline-flex w-fit items-center gap-1 text-sm hover:underline">
+                  <ExternalLink className="h-3.5 w-3.5" /> View my page
+                </a>
+              )}
+            </div>
           </>
         )}
       </div>

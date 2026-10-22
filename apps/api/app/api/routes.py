@@ -135,7 +135,9 @@ from app.schemas import (
     SiteBlockUpdate,
     SiteContent,
     SiteContentUpdate,
+    SitePageCreate,
     SitePageOut,
+    SitePageRow,
     SitePageSave,
     TaskCreate,
     TaskRow,
@@ -3065,81 +3067,207 @@ def _save_page(db: Session, page: SitePage, payload: SitePageSave) -> SitePage:
     return page
 
 
-@router.get("/orgs/{org_id}/site/page", response_model=SitePageOut)
-def get_site_page(
-    org_id: str, db: Session = Depends(get_db), user: User = Depends(get_current_user),
-) -> SitePage:
+def _page_slug(db: Session, org_id: str, user_id: str | None, title: str, given: str | None) -> str:
+    raw = (given or title).lower()
+    base = "-".join("".join(c if c.isalnum() else " " for c in raw).split()) or "page"
+    if base == "home":
+        base = "home-2"
+    slug, n = base, 2
+    while db.execute(
+        select(SitePage).where(
+            SitePage.organization_id == org_id, SitePage.user_id == user_id, SitePage.slug == slug,
+        )
+    ).scalar_one_or_none() is not None:
+        slug = f"{base}-{n}"
+        n += 1
+    return slug
+
+
+def _pages_for(db: Session, org_id: str, user_id: str | None) -> list[SitePage]:
+    _get_or_make_page(db, org_id, user_id)  # ensure 'home' exists/seeded
+    return list(db.execute(
+        select(SitePage)
+        .where(SitePage.organization_id == org_id, SitePage.user_id == user_id)
+        .order_by((SitePage.slug != "home"), SitePage.created_at)  # home first
+    ).scalars().all())
+
+
+def _page_by_slug(db: Session, org_id: str, user_id: str | None, slug: str) -> SitePage:
+    if slug == "home":
+        return _get_or_make_page(db, org_id, user_id)
+    page = db.execute(
+        select(SitePage).where(
+            SitePage.organization_id == org_id, SitePage.user_id == user_id, SitePage.slug == slug,
+        )
+    ).scalar_one_or_none()
+    if page is None:
+        raise HTTPException(status_code=404, detail="page not found")
+    return page
+
+
+def _create_page(db: Session, org_id: str, user_id: str | None, payload: SitePageCreate) -> SitePage:
+    page = SitePage(
+        organization_id=org_id, user_id=user_id,
+        slug=_page_slug(db, org_id, user_id, payload.title, payload.slug),
+        title=payload.title, data={"root": {}, "content": []}, published=True,
+    )
+    db.add(page)
+    db.commit()
+    db.refresh(page)
+    return page
+
+
+def _save_by_slug(db: Session, org_id: str, user_id: str | None, slug: str, payload: SitePageSave) -> SitePage:
+    page = _page_by_slug(db, org_id, user_id, slug)
+    return _save_page(db, page, payload)
+
+
+def _delete_page(db: Session, org_id: str, user_id: str | None, page_id: str) -> None:
+    page = db.get(SitePage, page_id)
+    if page is None or page.organization_id != org_id or page.user_id != user_id:
+        raise HTTPException(status_code=404, detail="page not found")
+    if page.slug == "home":
+        raise HTTPException(status_code=400, detail="the home page can't be deleted")
+    db.delete(page)
+    db.commit()
+
+
+# Brokerage pages
+@router.get("/orgs/{org_id}/site/pages", response_model=list[SitePageRow])
+def list_site_pages(org_id: str, db: Session = Depends(get_db), user: User = Depends(get_current_user)) -> list[SitePage]:
     require_org(user, org_id)
-    return _get_or_make_page(db, org_id, None)
+    return _pages_for(db, org_id, None)
+
+
+@router.post("/orgs/{org_id}/site/pages", response_model=SitePageOut, status_code=201)
+def create_site_page(org_id: str, payload: SitePageCreate, db: Session = Depends(get_db), user: User = Depends(get_current_user)) -> SitePage:
+    require_org(user, org_id)
+    return _create_page(db, org_id, None, payload)
+
+
+@router.delete("/orgs/{org_id}/site/pages/{page_id}", status_code=204)
+def delete_site_page(org_id: str, page_id: str, db: Session = Depends(get_db), user: User = Depends(get_current_user)) -> None:
+    require_org(user, org_id)
+    _delete_page(db, org_id, None, page_id)
+
+
+@router.get("/orgs/{org_id}/site/page", response_model=SitePageOut)
+def get_site_page(org_id: str, slug: str = "home", db: Session = Depends(get_db), user: User = Depends(get_current_user)) -> SitePage:
+    require_org(user, org_id)
+    return _page_by_slug(db, org_id, None, slug)
 
 
 @router.put("/orgs/{org_id}/site/page", response_model=SitePageOut)
-def save_site_page(
-    org_id: str, payload: SitePageSave,
-    db: Session = Depends(get_db), user: User = Depends(get_current_user),
-) -> SitePage:
+def save_site_page(org_id: str, payload: SitePageSave, slug: str = "home", db: Session = Depends(get_db), user: User = Depends(get_current_user)) -> SitePage:
     require_org(user, org_id)
-    return _save_page(db, _get_or_make_page(db, org_id, None), payload)
+    return _save_by_slug(db, org_id, None, slug, payload)
+
+
+# Agent pages (gated by the agent-site policy)
+@router.get("/users/me/site/pages", response_model=list[SitePageRow])
+def list_my_site_pages(db: Session = Depends(get_db), user: User = Depends(get_current_user)) -> list[SitePage]:
+    return _pages_for(db, user.organization_id, user.id)
+
+
+@router.post("/users/me/site/pages", response_model=SitePageOut, status_code=201)
+def create_my_site_page(payload: SitePageCreate, db: Session = Depends(get_db), user: User = Depends(get_current_user)) -> SitePage:
+    _require_agent_site(db, user)
+    return _create_page(db, user.organization_id, user.id, payload)
+
+
+@router.delete("/users/me/site/pages/{page_id}", status_code=204)
+def delete_my_site_page(page_id: str, db: Session = Depends(get_db), user: User = Depends(get_current_user)) -> None:
+    _require_agent_site(db, user)
+    _delete_page(db, user.organization_id, user.id, page_id)
 
 
 @router.get("/users/me/site/page", response_model=SitePageOut)
-def get_my_site_page(
-    db: Session = Depends(get_db), user: User = Depends(get_current_user),
-) -> SitePage:
-    return _get_or_make_page(db, user.organization_id, user.id)
+def get_my_site_page(slug: str = "home", db: Session = Depends(get_db), user: User = Depends(get_current_user)) -> SitePage:
+    return _page_by_slug(db, user.organization_id, user.id, slug)
 
 
 @router.put("/users/me/site/page", response_model=SitePageOut)
-def save_my_site_page(
-    payload: SitePageSave,
-    db: Session = Depends(get_db), user: User = Depends(get_current_user),
-) -> SitePage:
+def save_my_site_page(payload: SitePageSave, slug: str = "home", db: Session = Depends(get_db), user: User = Depends(get_current_user)) -> SitePage:
     _require_agent_site(db, user)
-    return _save_page(db, _get_or_make_page(db, user.organization_id, user.id), payload)
+    return _save_by_slug(db, user.organization_id, user.id, slug, payload)
 
 
-def _published_page(db: Session, org_id: str, user_id: str | None) -> SitePage | None:
+def _org_by_key(db: Session, key: str) -> Organization | None:
     return db.execute(
+        select(Organization).where(or_(Organization.slug == key, Organization.custom_domain == key))
+    ).scalar_one_or_none()
+
+
+def _published_page(db: Session, org_id: str, user_id: str | None, slug: str = "home") -> SitePage | None:
+    page = db.execute(
         select(SitePage).where(
-            SitePage.organization_id == org_id,
-            SitePage.user_id == user_id,
-            SitePage.slug == "home",
-            SitePage.published.is_(True),
+            SitePage.organization_id == org_id, SitePage.user_id == user_id,
+            SitePage.slug == slug, SitePage.published.is_(True),
         )
     ).scalar_one_or_none()
+    return page if (page and page.data.get("content")) else None
+
+
+def _published_nav(db: Session, org_id: str, user_id: str | None) -> list[SitePage]:
+    return list(db.execute(
+        select(SitePage)
+        .where(SitePage.organization_id == org_id, SitePage.user_id == user_id, SitePage.published.is_(True))
+        .order_by((SitePage.slug != "home"), SitePage.created_at)
+    ).scalars().all())
 
 
 @router.get("/tenants/by-key/{key}/page", response_model=SitePageOut | None)
 def get_tenant_page(key: str, db: Session = Depends(get_db)) -> SitePage | None:
     """PUBLIC: the brokerage's built home page (None => fall back to blocks)."""
-    org = db.execute(
-        select(Organization).where(
-            or_(Organization.slug == key, Organization.custom_domain == key)
-        )
-    ).scalar_one_or_none()
-    if org is None:
-        return None
-    page = _published_page(db, org.id, None)
-    return page if (page and page.data.get("content")) else None
+    org = _org_by_key(db, key)
+    return _published_page(db, org.id, None) if org else None
+
+
+@router.get("/tenants/by-key/{key}/pages", response_model=list[SitePageRow])
+def list_tenant_pages(key: str, db: Session = Depends(get_db)) -> list[SitePage]:
+    """PUBLIC: published brokerage pages (for the site nav)."""
+    org = _org_by_key(db, key)
+    return _published_nav(db, org.id, None) if org else []
+
+
+@router.get("/tenants/by-key/{key}/pages/{slug}", response_model=SitePageOut | None)
+def get_tenant_page_by_slug(key: str, slug: str, db: Session = Depends(get_db)) -> SitePage | None:
+    org = _org_by_key(db, key)
+    return _published_page(db, org.id, None, slug) if org else None
 
 
 @router.get("/tenants/by-key/{key}/team/{slug}/page", response_model=SitePageOut | None)
 def get_tenant_agent_page(key: str, slug: str, db: Session = Depends(get_db)) -> SitePage | None:
     """PUBLIC: an agent's built home page (None => fall back to profile+blocks)."""
-    org = db.execute(
-        select(Organization).where(
-            or_(Organization.slug == key, Organization.custom_domain == key)
-        )
-    ).scalar_one_or_none()
+    org = _org_by_key(db, key)
     if org is None:
         return None
     agent = db.execute(
         select(User).where(User.organization_id == org.id, User.site_slug == slug)
     ).scalar_one_or_none()
-    if agent is None:
+    return _published_page(db, org.id, agent.id) if agent else None
+
+
+@router.get("/tenants/by-key/{key}/team/{slug}/pages", response_model=list[SitePageRow])
+def list_tenant_agent_pages(key: str, slug: str, db: Session = Depends(get_db)) -> list[SitePage]:
+    org = _org_by_key(db, key)
+    if org is None:
+        return []
+    agent = db.execute(
+        select(User).where(User.organization_id == org.id, User.site_slug == slug)
+    ).scalar_one_or_none()
+    return _published_nav(db, org.id, agent.id) if agent else []
+
+
+@router.get("/tenants/by-key/{key}/team/{slug}/pages/{page_slug}", response_model=SitePageOut | None)
+def get_tenant_agent_page_by_slug(key: str, slug: str, page_slug: str, db: Session = Depends(get_db)) -> SitePage | None:
+    org = _org_by_key(db, key)
+    if org is None:
         return None
-    page = _published_page(db, org.id, agent.id)
-    return page if (page and page.data.get("content")) else None
+    agent = db.execute(
+        select(User).where(User.organization_id == org.id, User.site_slug == slug)
+    ).scalar_one_or_none()
+    return _published_page(db, org.id, agent.id, page_slug) if agent else None
 
 
 # --- Site image assets (for the builder: hero backgrounds, cards, carousel) ---

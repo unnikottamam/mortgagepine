@@ -103,7 +103,7 @@ is **not** a toggle for them. Central rule: `deps.agent_sees_all(user, org)`.
   gated by `allow_agent_branding`; `/team` index; edited in Settings → My profile.
 - ✅ **Per-site theme** — a `theme` JSON on org + agent (accent colour applied via
   a `--primary` override) so brokerage and each agent site can look different.
-  (Per-block style variants + multi-page-per-site are clean future extensions.)
+  (Per-block style variants are a clean future extension.)
 - ✅ **Brokerage custom domains** — admin sets `custom_domain` (Settings →
   Brokerage; normalized + unique); the proxy already resolves it. DNS/TLS steps
   in DEPLOY.md §6.1. ⏭ agent own-domains (host→agent) still to come.
@@ -117,10 +117,14 @@ is **not** a toggle for them. Central rule: `deps.agent_sees_all(user, org)`.
   published by default** (`services/site_templates.py`). **Images**: upload
   assets (`SiteAsset`, R2) for hero backgrounds, per-card images, a standalone
   Image block and a **carousel/slider** (Puck `ImageField` + `/api/site-asset*`).
-- ⏭ Builder follow-ups: **multi-page** sites for brokerage + agents (the
-  `SitePage` table already allows N pages per owner — needs page-manager UI +
-  public `/p/<slug>` routes), the agent builder UI route, and richer components.
-  The hand-built blocks remain as the fallback renderer.
+- ✅ **Multi-page sites** — brokerage and agents can add, rename and delete pages
+  beyond home (page-manager tabs in the builder). Brokerage extra pages render at
+  `/p/<slug>`, agent extra pages at `/team/<agent>/<slug>`; a `SiteNav` links the
+  published pages, and `home` can't be deleted. Agent builder lives at `/app/my-site`
+  (gated by `branding_enabled`), reusing the same `SiteBuilder`.
+- ⏭ Builder follow-ups: richer Puck components (columns, live calculator/estimator
+  blocks), per-block style variants, nested slots. The hand-built blocks remain as
+  the fallback renderer.
 - SEO-friendly, fast, mobile-first.
 - Blog / content pages for SEO.
 - All CTAs create leads in the CRM.

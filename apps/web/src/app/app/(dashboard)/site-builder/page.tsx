@@ -9,15 +9,45 @@ export const dynamic = "force-dynamic";
 export default async function SiteBuilderPage() {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
-  const page = await api.getSitePage(user.organizationId);
+  const [pages, home] = await Promise.all([
+    api.listSitePages(user.organizationId),
+    api.getSitePage(user.organizationId, "home"),
+  ]);
 
-  async function save(data: Data): Promise<boolean> {
+  async function loadPage(slug: string) {
+    "use server";
+    const u = await getCurrentUser();
+    if (!u) return null;
+    return api.getSitePage(u.organizationId, slug);
+  }
+  async function savePage(slug: string, data: Data): Promise<boolean> {
     "use server";
     const u = await getCurrentUser();
     if (!u) return false;
-    const res = await api.saveSitePage(u.organizationId, { data, published: true });
-    return res !== null;
+    return (await api.saveSitePage(u.organizationId, slug, { data, published: true })) !== null;
+  }
+  async function createPage(title: string) {
+    "use server";
+    const u = await getCurrentUser();
+    if (!u) return null;
+    const res = await api.createSitePage(u.organizationId, { title });
+    return res ? { id: res.id, slug: res.slug, title: res.title, published: res.published } : null;
+  }
+  async function deletePage(id: string): Promise<boolean> {
+    "use server";
+    const u = await getCurrentUser();
+    if (!u) return false;
+    return api.deleteSitePage(u.organizationId, id);
   }
 
-  return <SiteBuilder initialData={(page?.data as Data) ?? null} save={save} />;
+  return (
+    <SiteBuilder
+      initialPages={pages}
+      home={home}
+      loadPage={loadPage}
+      savePage={savePage}
+      createPage={createPage}
+      deletePage={deletePage}
+    />
+  );
 }

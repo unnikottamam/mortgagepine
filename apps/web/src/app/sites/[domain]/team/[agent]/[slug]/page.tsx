@@ -1,0 +1,42 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import { api } from "@/lib/api";
+import { getTenantByKey } from "@/lib/tenant";
+import PuckRender from "../../../PuckRender";
+
+export const dynamic = "force-dynamic";
+
+export async function generateMetadata({ params }: PageProps<"/sites/[domain]/team/[agent]/[slug]">): Promise<Metadata> {
+  const { domain, agent, slug } = await params;
+  const key = decodeURIComponent(domain);
+  const [tenant, page] = await Promise.all([
+    getTenantByKey(key),
+    api.getTenantAgentPageBySlug(key, decodeURIComponent(agent), decodeURIComponent(slug)),
+  ]);
+  if (!tenant || !page) return { title: "Not found", robots: { index: false, follow: false } };
+  return { title: `${page.title || page.slug} — ${tenant.name}`, robots: { index: true, follow: true } };
+}
+
+export default async function AgentExtraPage({ params }: PageProps<"/sites/[domain]/team/[agent]/[slug]">) {
+  const { domain, agent, slug } = await params;
+  const key = decodeURIComponent(domain);
+  const [tenant, page, agentSite] = await Promise.all([
+    getTenantByKey(key),
+    api.getTenantAgentPageBySlug(key, decodeURIComponent(agent), decodeURIComponent(slug)),
+    api.getTenantAgentSite(key, decodeURIComponent(agent)),
+  ]);
+  if (!tenant || !page || !agentSite) notFound();
+
+  return (
+    <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-8 px-4 py-12">
+      <Link href={`/team/${decodeURIComponent(agent)}`} className="text-primary text-sm hover:underline">
+        ← {agentSite.name}
+      </Link>
+      <PuckRender data={page.data} />
+      <footer className="text-muted-foreground border-t pt-6 text-center text-xs">
+        {agentSite.name} · {agentSite.brokerage_name} · Powered by MortgagePine
+      </footer>
+    </main>
+  );
+}

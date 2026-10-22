@@ -12,6 +12,7 @@ import PublicCalculators from "./PublicCalculators";
 import PublicBlocks from "./PublicBlocks";
 import PuckRender from "./PuckRender";
 import StructuredData from "./StructuredData";
+import SiteNav from "./SiteNav";
 import ContactRequestForm from "./ContactRequestForm";
 import BookingWidget from "./BookingWidget";
 
@@ -56,6 +57,7 @@ export default async function TenantSite({ params }: PageProps<"/sites/[domain]"
   const orgId = tenant.id;
   const blocks = await api.getTenantBlocks(decodeURIComponent(domain));
   const builtPage = await api.getTenantPage(decodeURIComponent(domain));
+  const navPages = await api.listTenantPages(decodeURIComponent(domain));
   const host = (await headers()).get("host") ?? "";
   const siteUrl = host ? `${IS_PROD ? "https" : "http"}://${host}` : undefined;
   const accent = tenant.theme && typeof tenant.theme.accent === "string" ? tenant.theme.accent : null;
@@ -135,6 +137,7 @@ export default async function TenantSite({ params }: PageProps<"/sites/[domain]"
   return (
     <main style={accentStyle} className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-8 px-4 py-16">
       <StructuredData tenant={tenant} url={siteUrl} />
+      <SiteNav pages={navPages} base="" activeSlug="home" />
       <header className="flex flex-col gap-3">
         {tenant.has_logo ? (
           // eslint-disable-next-line @next/next/no-img-element

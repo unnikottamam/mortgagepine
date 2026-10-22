@@ -169,10 +169,33 @@ class SitePageOut(BaseModel):
     published: bool
 
 
+class SitePageRow(BaseModel):
+    """List/nav view — no `data`."""
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    slug: str
+    title: str | None = None
+    published: bool
+
+
 class SitePageSave(BaseModel):
     data: dict
     title: str | None = None
     published: bool | None = None
+
+
+class SitePageCreate(BaseModel):
+    title: str
+    slug: str | None = None
+
+    @field_validator("title")
+    @classmethod
+    def _title(cls, v: str) -> str:
+        v = (v or "").strip()
+        if not v:
+            raise ValueError("title is required")
+        return v
 
 
 class SiteContentUpdate(BaseModel):
