@@ -4,7 +4,17 @@ import QualifyCalculator from "./QualifyCalculator";
 
 export const dynamic = "force-dynamic";
 
-export default function QualifyPage() {
+export default async function QualifyPage({ searchParams }: PageProps<"/app/qualify">) {
+  const sp = await searchParams;
+  const segmentCode = typeof sp?.segment === "string" ? sp.segment : undefined;
+  // Pre-enable rental mode when arriving from a rental/investment deal.
+  let rentalDefault = false;
+  if (segmentCode) {
+    const catalog = await api.getSegments();
+    rentalDefault =
+      catalog.segments.find((s) => s.code === segmentCode)?.qualifying_method === "rental";
+  }
+
   async function runQualify(input: QualificationInput): Promise<QualificationResult | null> {
     "use server";
     return api.qualify(input);
@@ -19,7 +29,7 @@ export default function QualifyPage() {
           stress test. This is an estimate, not a lender approval.
         </p>
       </div>
-      <QualifyCalculator runQualify={runQualify} />
+      <QualifyCalculator runQualify={runQualify} rentalDefault={rentalDefault} />
     </div>
   );
 }

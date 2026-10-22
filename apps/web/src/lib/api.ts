@@ -500,6 +500,8 @@ export type QualificationInput = {
   first_time_buyer?: boolean;
   toronto?: boolean;
   new_build?: boolean; // new build → 30yr insured amortization w/ first-time buyer
+  rental_income_monthly?: number; // gross monthly rent (investment property)
+  rental_offset_rate?: number; // fraction of rent counted (add-back), e.g. 0.5
 };
 
 export type QualificationResult = {
@@ -511,6 +513,9 @@ export type QualificationResult = {
   max_mortgage: number;
   is_estimate: boolean;
   amortization_years: number;
+  rental_income_monthly: number | null;
+  rental_offset_rate: number | null;
+  counted_rental_income: number | null;
   down_payment: number | null;
   purchase_price: number | null;
   ltv: number | null;

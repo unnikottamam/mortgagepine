@@ -147,6 +147,10 @@ class QualificationInput:
     property_taxes_monthly: float = 0.0
     heating_monthly: float = 0.0
     condo_fees_monthly: float = 0.0
+    # Rental / investment property: gross monthly rent, and the fraction a lender
+    # counts toward qualifying income (add-back method; commonly 50%, up to ~80%).
+    rental_income_monthly: float = 0.0
+    rental_offset_rate: float = 0.50
     contract_rate: float = 0.05  # annual, e.g. 0.05 = 5%
     amortization_years: int = 25
     down_payment: float = 0.0  # optional; enables purchase-price / LTV / CMHC
@@ -171,6 +175,10 @@ class QualificationResult:
     max_mortgage: float
     is_estimate: bool = True
     amortization_years: int = 25  # the amortization actually used in the estimate
+    # Rental income folded into qualifying income (add-back), when supplied:
+    rental_income_monthly: float | None = None
+    rental_offset_rate: float | None = None
+    counted_rental_income: float | None = None
     # Down-payment-derived (only populated when down_payment > 0):
     down_payment: float | None = None
     purchase_price: float | None = None
@@ -265,6 +273,10 @@ def qualify(data: QualificationInput) -> QualificationResult:
     CMHC insurance is required, and the premium.
     """
     monthly_income = data.annual_income / 12.0
+    # Rental add-back: count a fraction of gross rent as qualifying income.
+    offset_rate = min(max(data.rental_offset_rate, 0.0), 1.0)
+    counted_rent = max(0.0, data.rental_income_monthly) * offset_rate
+    monthly_income += counted_rent
     qualifying_rate = max(data.contract_rate + STRESS_BUFFER, STRESS_FLOOR)
 
     housing_costs = (
@@ -316,6 +328,16 @@ def qualify(data: QualificationInput) -> QualificationResult:
         amortization_years=effective_amort,
         notes=notes,
     )
+
+    if counted_rent > 0:
+        result.rental_income_monthly = round(data.rental_income_monthly, 2)
+        result.rental_offset_rate = round(offset_rate, 2)
+        result.counted_rental_income = round(counted_rent, 2)
+        notes.append(
+            f"Rental income: {round(offset_rate * 100)}% of "
+            f"{data.rental_income_monthly:,.0f}/mo rent counted as qualifying income "
+            "(add-back; lenders vary — offset vs add-back, 50–80%)."
+        )
 
     if down and down > 0 and max_mortgage > 0:
         purchase_price = max_mortgage + down

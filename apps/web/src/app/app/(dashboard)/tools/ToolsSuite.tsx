@@ -160,7 +160,7 @@ export default function ToolsSuite({
         <div className="rounded-md border border-sky-300 bg-sky-50 px-3 py-2 text-sm text-sky-900 dark:border-sky-500/40 dark:bg-sky-500/10 dark:text-sky-200">
           <strong>{seg?.label}</strong> qualifies on income ({seg?.qualifying_method}). Size it in
           the{" "}
-          <Link href="/qualify" className="font-medium underline">Affordability Estimator</Link>
+          <Link href={`/qualify?segment=${seg?.code ?? ""}`} className="font-medium underline">Affordability Estimator</Link>
           {seg?.qualifying_method === "rental" && " (add the property's rental income)"} — the tabs
           below cover payment, penalty and tax math for any mortgage.
         </div>

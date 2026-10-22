@@ -60,6 +60,8 @@ type FormState = {
   contract_rate: string;
   amortization_years: string;
   credit_score: string;
+  rental_income_monthly: string;
+  rental_offset_rate: string; // percent
 };
 
 const DEFAULTS: FormState = {
@@ -72,18 +74,23 @@ const DEFAULTS: FormState = {
   contract_rate: "5",
   amortization_years: "25",
   credit_score: "740",
+  rental_income_monthly: "2500",
+  rental_offset_rate: "50",
 };
 
 export default function QualifyCalculator({
   runQualify,
+  rentalDefault = false,
 }: {
   runQualify: (input: QualificationInput) => Promise<QualificationResult | null>;
+  rentalDefault?: boolean;
 }) {
   const [form, setForm] = useState<FormState>(DEFAULTS);
   const [province, setProvince] = useState("ON");
   const [firstTime, setFirstTime] = useState(false);
   const [toronto, setToronto] = useState(false);
   const [newBuild, setNewBuild] = useState(false);
+  const [rental, setRental] = useState(rentalDefault);
   const [result, setResult] = useState<QualificationResult | null>(null);
   const [pending, start] = useTransition();
 
@@ -107,6 +114,12 @@ export default function QualifyCalculator({
       first_time_buyer: firstTime,
       toronto: province === "ON" ? toronto : false,
       new_build: newBuild,
+      ...(rental
+        ? {
+            rental_income_monthly: num(form.rental_income_monthly),
+            rental_offset_rate: (num(form.rental_offset_rate) || 50) / 100,
+          }
+        : {}),
     };
     if (input.annual_income <= 0) {
       toast.error("Enter an annual income.");
@@ -167,6 +180,35 @@ export default function QualifyCalculator({
               <Checkbox checked={newBuild} onCheckedChange={(c) => setNewBuild(c === true)} />
               Newly built home
             </label>
+            <label className="flex items-center gap-2 text-sm">
+              <Checkbox checked={rental} onCheckedChange={(c) => setRental(c === true)} />
+              Investment / rental property
+            </label>
+            {rental && (
+              <div className="bg-muted/40 grid gap-3 rounded-md border p-3 sm:grid-cols-2">
+                <div className="flex flex-col gap-1.5">
+                  <Label htmlFor="rent">Gross monthly rent ($/mo)</Label>
+                  <Input
+                    id="rent"
+                    inputMode="decimal"
+                    value={form.rental_income_monthly}
+                    onChange={(e) => set("rental_income_monthly", e.target.value)}
+                  />
+                </div>
+                <div className="flex flex-col gap-1.5">
+                  <Label htmlFor="rent-pct">Rent counted (%)</Label>
+                  <Input
+                    id="rent-pct"
+                    inputMode="decimal"
+                    value={form.rental_offset_rate}
+                    onChange={(e) => set("rental_offset_rate", e.target.value)}
+                  />
+                  <span className="text-muted-foreground text-xs">
+                    Lenders count ~50–80% of rent (add-back vs offset varies).
+                  </span>
+                </div>
+              </div>
+            )}
             {province === "ON" && (
               <label className="flex items-center gap-2 text-sm">
                 <Checkbox checked={toronto} onCheckedChange={(c) => setToronto(c === true)} />
@@ -242,6 +284,12 @@ export default function QualifyCalculator({
                   />
                 )}
                 <Row label="Qualifying (stress) rate" value={`${(result.qualifying_rate * 100).toFixed(2)}%`} />
+                {result.counted_rental_income != null && (
+                  <Row
+                    label={`Rental income counted (${Math.round((result.rental_offset_rate ?? 0) * 100)}%)`}
+                    value={`+${money.format(result.counted_rental_income)}/mo`}
+                  />
+                )}
                 <Row label="Max monthly payment" value={money.format(result.max_monthly_payment)} />
                 <Row label="Rule version" value={result.rules_version} muted />
               </dl>

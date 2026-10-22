@@ -184,3 +184,23 @@ def test_saskatchewan_title_fee_in_closing_costs():
     assert r.land_transfer_tax == 0.0  # SK has no LTT
     assert r.closing_costs is not None and "title_transfer_fee" in r.closing_costs
     assert r.closing_costs["title_transfer_fee"] > 0
+
+
+def test_rental_income_addback_increases_buying_power():
+    base = qualify(QualificationInput(annual_income=90_000, contract_rate=0.05))
+    withrent = qualify(
+        QualificationInput(
+            annual_income=90_000, contract_rate=0.05,
+            rental_income_monthly=2_000, rental_offset_rate=0.5,
+        )
+    )
+    # 50% of $2,000/mo = $1,000/mo counted as income -> larger max mortgage.
+    assert withrent.counted_rental_income == 1_000
+    assert withrent.rental_offset_rate == 0.5
+    assert withrent.max_mortgage > base.max_mortgage
+
+
+def test_rental_fields_absent_when_no_rent():
+    r = qualify(QualificationInput(annual_income=90_000))
+    assert r.counted_rental_income is None
+    assert r.rental_income_monthly is None
