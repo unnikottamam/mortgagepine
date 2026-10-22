@@ -170,37 +170,45 @@ def dashboard(
     user: User = Depends(get_current_user),
 ) -> DashboardStats:
     require_org(user, org_id)
+    # Counts respect visibility: in 'own' mode an agent sees only their own book,
+    # so the dashboard matches what the leads/contacts/deals/tasks lists show.
+    sees_all = agent_sees_all(user, db.get(Organization, org_id))
 
     def count(stmt) -> int:
         return db.execute(stmt).scalar_one()
 
-    # New-lead count respects lead visibility: agents only count their own.
     new_leads = (
         select(func.count())
         .select_from(Lead)
         .where(Lead.organization_id == org_id, Lead.status == LeadStatus.NEW)
     )
-    if not is_admin(user):
+    if not is_admin(user):  # leads are always own-only for agents (matches list_leads)
         new_leads = new_leads.where(Lead.assignee_id == user.id)
+
+    contacts = select(func.count()).select_from(Contact).where(Contact.organization_id == org_id)
+    open_deals = (
+        select(func.count())
+        .select_from(Deal)
+        .where(
+            Deal.organization_id == org_id,
+            Deal.stage.notin_([DealStage.FUNDED, DealStage.LOST]),
+        )
+    )
+    open_tasks = (
+        select(func.count())
+        .select_from(Task)
+        .where(Task.organization_id == org_id, Task.done.is_(False))
+    )
+    if not sees_all:
+        contacts = contacts.where(Contact.owner_id == user.id)
+        open_deals = open_deals.where(Deal.owner_id == user.id)
+        open_tasks = open_tasks.where(Task.assignee_id == user.id)
 
     return DashboardStats(
         leads=count(new_leads),
-        contacts=count(
-            select(func.count()).select_from(Contact).where(Contact.organization_id == org_id)
-        ),
-        open_deals=count(
-            select(func.count())
-            .select_from(Deal)
-            .where(
-                Deal.organization_id == org_id,
-                Deal.stage.notin_([DealStage.FUNDED, DealStage.LOST]),
-            )
-        ),
-        open_tasks=count(
-            select(func.count())
-            .select_from(Task)
-            .where(Task.organization_id == org_id, Task.done.is_(False))
-        ),
+        contacts=count(contacts),
+        open_deals=count(open_deals),
+        open_tasks=count(open_tasks),
     )
 
 
@@ -214,13 +222,14 @@ def recent_activities(
     """Most recent activities across the org (for the dashboard feed)."""
     require_org(user, org_id)
     limit = max(1, min(limit, 50))
-    rows = db.execute(
+    stmt = (
         select(Activity, Contact)
         .join(Contact, Activity.contact_id == Contact.id)
         .where(Activity.organization_id == org_id)
-        .order_by(Activity.created_at.desc())
-        .limit(limit)
-    ).all()
+    )
+    if not agent_sees_all(user, db.get(Organization, org_id)):
+        stmt = stmt.where(Contact.owner_id == user.id)
+    rows = db.execute(stmt.order_by(Activity.created_at.desc()).limit(limit)).all()
     return [
         ActivityFeedRow(
             id=a.id,
@@ -249,6 +258,10 @@ def reports(
     of a finder's fee, not a payout — fees vary by lender/product)."""
     require_org(user, org_id)
     org_rate = _org_commission_rate(db, org_id)
+    # In 'own' mode an agent's reports cover only their own deals/leads.
+    sees_all = agent_sees_all(user, db.get(Organization, org_id))
+    deal_scope = [] if sees_all else [Deal.owner_id == user.id]
+    lead_scope = [] if is_admin(user) else [Lead.assignee_id == user.id]
 
     def amt(x) -> float:
         return float(x) if x is not None else 0.0
@@ -260,6 +273,7 @@ def reports(
                 Deal.organization_id == org_id,
                 Deal.stage.in_(stages),
                 Deal.loan_amount.isnot(None),
+                *deal_scope,
             )
         ).all()
         total = Decimal(0)
@@ -271,7 +285,7 @@ def reports(
     active = [s for s in DealStage if s not in (DealStage.LOST, DealStage.FUNDED)]
     stage_rows = db.execute(
         select(Deal.stage, func.count(), func.coalesce(func.sum(Deal.loan_amount), 0))
-        .where(Deal.organization_id == org_id, Deal.stage.in_(active))
+        .where(Deal.organization_id == org_id, Deal.stage.in_(active), *deal_scope)
         .group_by(Deal.stage)
     ).all()
     by_stage = {s: (c, v) for s, c, v in stage_rows}
@@ -285,7 +299,7 @@ def reports(
     # Funded totals.
     funded_count, funded_sum = db.execute(
         select(func.count(), func.coalesce(func.sum(Deal.loan_amount), 0)).where(
-            Deal.organization_id == org_id, Deal.stage == DealStage.FUNDED
+            Deal.organization_id == org_id, Deal.stage == DealStage.FUNDED, *deal_scope
         )
     ).one()
     funded_volume = amt(funded_sum)
@@ -294,7 +308,7 @@ def reports(
     period = func.date_trunc("month", func.coalesce(Deal.closing_date, Deal.created_at))
     month_rows = db.execute(
         select(period.label("m"), func.count(), func.coalesce(func.sum(Deal.loan_amount), 0))
-        .where(Deal.organization_id == org_id, Deal.stage == DealStage.FUNDED)
+        .where(Deal.organization_id == org_id, Deal.stage == DealStage.FUNDED, *deal_scope)
         .group_by("m")
         .order_by(period.desc())
         .limit(6)
@@ -311,7 +325,7 @@ def reports(
             func.count(),
             func.count().filter(Lead.status == LeadStatus.CONVERTED),
         )
-        .where(Lead.organization_id == org_id)
+        .where(Lead.organization_id == org_id, *lead_scope)
         .group_by(Lead.source)
     ).all()
     sources = [
@@ -1647,6 +1661,9 @@ def list_tasks(
         .join(Contact, Task.contact_id == Contact.id, isouter=True)
         .where(Task.organization_id == org_id)
     )
+    # In 'own' mode an agent sees only tasks assigned to them.
+    if not agent_sees_all(user, db.get(Organization, org_id)):
+        stmt = stmt.where(Task.assignee_id == user.id)
     if status == "open":
         stmt = stmt.where(Task.done.is_(False))
     elif status == "done":
