@@ -3148,6 +3148,24 @@ def calc_prepayment_penalty(data: calculators.PrepaymentPenaltyIn) -> dict:
     )
 
 
+@router.post("/calc/dscr")
+def calc_dscr(data: calculators.DscrIn) -> dict:
+    """Commercial DSCR sizing — max loan at a min coverage ratio (and the DSCR of
+    a given loan). Used by commercial/multi-residential segments."""
+    if data.noi <= 0 or data.amortization_years <= 0 or data.min_dscr <= 0:
+        raise HTTPException(status_code=422, detail="NOI, amortization and min DSCR must be positive")
+    return dataclasses.asdict(calculators.dscr(data))
+
+
+@router.post("/calc/ltv")
+def calc_ltv(data: calculators.LtvIn) -> dict:
+    """Equity/LTV sizing — max loan from property value (private, bridge, land,
+    HELOC, reverse)."""
+    if data.property_value <= 0 or not (0 < data.max_ltv <= 1):
+        raise HTTPException(status_code=422, detail="property value > 0 and 0 < max LTV <= 1")
+    return dataclasses.asdict(calculators.max_loan_by_ltv(data))
+
+
 @router.post("/calc/land-transfer-tax")
 def calc_land_transfer_tax(data: LandTransferIn) -> dict:
     """Land-transfer tax + first-time-buyer rebate for a purchase price."""

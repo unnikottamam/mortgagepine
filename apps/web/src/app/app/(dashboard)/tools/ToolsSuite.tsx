@@ -4,7 +4,9 @@ import { useState, useTransition } from "react";
 import { toast } from "sonner";
 import type {
   AmortizationResult,
+  DscrResult,
   LandTransferResult,
+  LtvResult,
   PaymentInput,
   PaymentResult,
   PrepaymentPenaltyResult,
@@ -42,6 +44,8 @@ const TABS = [
   { key: "amortization", label: "Amortization" },
   { key: "prepayment", label: "Prepayment penalty" },
   { key: "ltt", label: "Land transfer tax" },
+  { key: "dscr", label: "Commercial (DSCR)" },
+  { key: "ltv", label: "Equity / LTV" },
 ] as const;
 
 function Stat({ label, value, sub }: { label: string; value: string; sub?: string }) {
@@ -65,6 +69,8 @@ export default function ToolsSuite({
   amortization,
   prepayment,
   landTransfer,
+  dscr,
+  ltv,
 }: {
   payment: (i: PaymentInput) => Promise<PaymentResult | null>;
   amortization: (i: PaymentInput & { extra_payment?: number }) => Promise<AmortizationResult | null>;
@@ -75,6 +81,11 @@ export default function ToolsSuite({
   landTransfer: (i: {
     price: number; province?: string; first_time_buyer?: boolean; toronto?: boolean;
   }) => Promise<LandTransferResult | null>;
+  dscr: (i: {
+    noi: number; annual_rate: number; amortization_years: number;
+    loan_amount?: number | null; min_dscr: number;
+  }) => Promise<DscrResult | null>;
+  ltv: (i: { property_value: number; max_ltv: number; existing_debt?: number }) => Promise<LtvResult | null>;
 }) {
   const [tab, setTab] = useState<string>("payment");
 
@@ -102,7 +113,117 @@ export default function ToolsSuite({
       {tab === "amortization" && <AmortizationTool run={amortization} />}
       {tab === "prepayment" && <PrepaymentTool run={prepayment} />}
       {tab === "ltt" && <LttTool run={landTransfer} />}
+      {tab === "dscr" && <DscrTool run={dscr} />}
+      {tab === "ltv" && <LtvTool run={ltv} />}
     </div>
+  );
+}
+
+function DscrTool({
+  run,
+}: {
+  run: (i: {
+    noi: number; annual_rate: number; amortization_years: number;
+    loan_amount?: number | null; min_dscr: number;
+  }) => Promise<DscrResult | null>;
+}) {
+  const [pending, start] = useTransition();
+  const [f, setF] = useState({ noi: "120000", rate: "6.0", amort: "25", mindscr: "1.20", loan: "" });
+  const [res, setRes] = useState<DscrResult | null>(null);
+
+  function go() {
+    start(async () => {
+      const r = await run({
+        noi: Number(f.noi),
+        annual_rate: Number(f.rate) / 100,
+        amortization_years: Number(f.amort),
+        min_dscr: Number(f.mindscr),
+        loan_amount: f.loan.trim() ? Number(f.loan) : null,
+      });
+      if (r) setRes(r);
+      else toast.error("Check your inputs.");
+    });
+  }
+
+  return (
+    <Card>
+      <CardContent className="flex flex-col gap-4">
+        <p className="text-muted-foreground text-sm">
+          Commercial / multi-residential sizing on debt-service coverage (NOI ÷ debt service).
+          Conventional lenders want ~1.20–1.30; CMHC-insured multi-family ~1.10.
+        </p>
+        <div className="grid gap-3 sm:grid-cols-5">
+          <Field label="Annual NOI (CAD)" value={f.noi} onChange={(v) => setF({ ...f, noi: v })} />
+          <Field label="Rate (%)" value={f.rate} onChange={(v) => setF({ ...f, rate: v })} />
+          <Field label="Amort (yrs)" value={f.amort} onChange={(v) => setF({ ...f, amort: v })} />
+          <Field label="Min DSCR" value={f.mindscr} onChange={(v) => setF({ ...f, mindscr: v })} />
+          <Field label="Loan to test (opt.)" value={f.loan} onChange={(v) => setF({ ...f, loan: v })} />
+        </div>
+        <Button className="w-fit" onClick={go} disabled={pending}>Calculate</Button>
+        {res && (
+          <>
+            <div className="grid gap-3 sm:grid-cols-3">
+              <Stat label={`Max loan @ DSCR ${res.min_dscr.toFixed(2)}`} value={money.format(res.max_loan)} />
+              <Stat label="Payment at max" value={money2.format(res.monthly_payment_at_max)} sub="per month" />
+              {res.dscr != null && (
+                <Stat
+                  label="DSCR of your loan"
+                  value={res.dscr.toFixed(2)}
+                  sub={res.passes ? "meets minimum" : "below minimum"}
+                />
+              )}
+            </div>
+            {res.notes.map((n, i) => <p key={i} className="text-muted-foreground text-xs">{n}</p>)}
+          </>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+function LtvTool({
+  run,
+}: {
+  run: (i: { property_value: number; max_ltv: number; existing_debt?: number }) => Promise<LtvResult | null>;
+}) {
+  const [pending, start] = useTransition();
+  const [f, setF] = useState({ value: "1000000", ltv: "65", debt: "400000" });
+  const [res, setRes] = useState<LtvResult | null>(null);
+
+  function go() {
+    start(async () => {
+      const r = await run({
+        property_value: Number(f.value),
+        max_ltv: Number(f.ltv) / 100,
+        existing_debt: Number(f.debt) || 0,
+      });
+      if (r) setRes(r);
+      else toast.error("Check your inputs.");
+    });
+  }
+
+  return (
+    <Card>
+      <CardContent className="flex flex-col gap-4">
+        <p className="text-muted-foreground text-sm">
+          Equity-driven sizing for products qualified on value, not income — private/alternative,
+          bridge, land, HELOC (max 65%), reverse (~55%).
+        </p>
+        <div className="grid gap-3 sm:grid-cols-3">
+          <Field label="Property value (CAD)" value={f.value} onChange={(v) => setF({ ...f, value: v })} />
+          <Field label="Max LTV (%)" value={f.ltv} onChange={(v) => setF({ ...f, ltv: v })} />
+          <Field label="Existing debt (CAD)" value={f.debt} onChange={(v) => setF({ ...f, debt: v })} />
+        </div>
+        <Button className="w-fit" onClick={go} disabled={pending}>Calculate</Button>
+        {res && (
+          <div className="grid gap-3 sm:grid-cols-3">
+            <Stat label={`Max loan @ ${Math.round(res.max_ltv * 100)}% LTV`} value={money.format(res.gross_max_loan)} />
+            <Stat label="Existing debt" value={money.format(res.existing_debt)} />
+            <Stat label="Available to borrow" value={money.format(res.available)} />
+          </div>
+        )}
+      </CardContent>
+    </Card>
   );
 }
 

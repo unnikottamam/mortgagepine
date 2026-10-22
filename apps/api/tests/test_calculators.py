@@ -1,8 +1,12 @@
 import math
 
 from app.services.calculators import (
+    DscrIn,
+    LtvIn,
     amortization,
+    dscr,
     level_payment,
+    max_loan_by_ltv,
     payment,
     periodic_rate,
     prepayment_penalty,
@@ -75,3 +79,30 @@ def test_prepayment_penalty_variable_is_three_month():
     r = prepayment_penalty(300_000, 0.05, 36, "variable")
     assert r.penalty == r.three_month_interest
     assert abs(r.three_month_interest - 300_000 * 0.05 * 3 / 12) < 0.01
+
+
+def test_dscr_max_loan_meets_min_dscr():
+    r = dscr(DscrIn(noi=120_000, annual_rate=0.06, amortization_years=25, min_dscr=1.20))
+    assert r.max_loan > 0
+    # The max loan's own DSCR should be ~ the minimum (debt service = NOI / min_dscr).
+    check = dscr(DscrIn(noi=120_000, annual_rate=0.06, amortization_years=25,
+                        min_dscr=1.20, loan_amount=r.max_loan))
+    assert abs((check.dscr or 0) - 1.20) < 0.01
+
+
+def test_dscr_pass_fail_for_given_loan():
+    strong = dscr(DscrIn(noi=120_000, annual_rate=0.06, amortization_years=25,
+                         min_dscr=1.20, loan_amount=800_000))
+    assert strong.passes is True and (strong.dscr or 0) >= 1.20
+    weak = dscr(DscrIn(noi=120_000, annual_rate=0.06, amortization_years=25,
+                       min_dscr=1.20, loan_amount=1_400_000))
+    assert weak.passes is False
+
+
+def test_ltv_available_nets_existing_debt():
+    r = max_loan_by_ltv(LtvIn(property_value=1_000_000, max_ltv=0.65, existing_debt=400_000))
+    assert r.gross_max_loan == 650_000
+    assert r.available == 250_000
+    # Over-levered: never negative room.
+    r2 = max_loan_by_ltv(LtvIn(property_value=500_000, max_ltv=0.80, existing_debt=450_000))
+    assert r2.available == 0.0

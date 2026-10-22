@@ -58,6 +58,22 @@ class PrepaymentPenaltyIn:
     comparison_rate: float | None = None
 
 
+@dataclass
+class DscrIn:
+    noi: float  # annual net operating income (rents − vacancy − operating costs)
+    annual_rate: float = 0.06
+    amortization_years: int = 25
+    loan_amount: float | None = None  # optional: the DSCR at this loan
+    min_dscr: float = 1.20  # lender's required coverage (≈1.10 insured / 1.20–1.30 conv)
+
+
+@dataclass
+class LtvIn:
+    property_value: float
+    max_ltv: float = 0.80  # fraction; segment-specific (e.g. 0.65 HELOC, 0.55 reverse)
+    existing_debt: float = 0.0  # mortgages/liens already on title
+
+
 def periodic_rate(annual_nominal: float, payments_per_year: int) -> float:
     """Per-period rate under Canadian semi-annual compounding."""
     if annual_nominal <= 0:
@@ -276,4 +292,81 @@ def prepayment_penalty(
         penalty=round(penalty, 2),
         method=method,
         notes=notes,
+    )
+
+
+@dataclass
+class DscrResult:
+    noi: float
+    min_dscr: float
+    annual_rate: float
+    amortization_years: int
+    max_loan: float  # largest loan whose debt service meets the min DSCR
+    monthly_payment_at_max: float
+    # Only when a loan_amount is supplied:
+    loan_amount: float | None = None
+    annual_debt_service: float | None = None
+    dscr: float | None = None
+    passes: bool | None = None
+    notes: list[str] = field(default_factory=list)
+
+
+def _payment_factor(annual_rate: float, years: int) -> float:
+    """Monthly payment per $1 of loan (semi-annual compounding)."""
+    per = periodic_rate(annual_rate, 12)
+    n = years * 12
+    if per == 0:
+        return 1.0 / n
+    return per / (1 - (1 + per) ** -n)
+
+
+def dscr(data: DscrIn) -> DscrResult:
+    """Commercial debt-service-coverage sizing: the max loan whose annual debt
+    service keeps DSCR (NOI ÷ debt service) at or above the lender minimum, and
+    the DSCR of a specific loan if one is given."""
+    factor = _payment_factor(data.annual_rate, data.amortization_years)
+    annual_per_dollar = 12 * factor
+    # NOI / (min_dscr) = max annual debt service; divide by per-dollar annual cost.
+    max_loan = (data.noi / data.min_dscr) / annual_per_dollar if annual_per_dollar else 0.0
+    notes = [
+        "ESTIMATE ONLY — lenders also apply LTV caps, cap-rate and sponsor review.",
+        f"Sized to a minimum DSCR of {data.min_dscr:.2f}.",
+    ]
+    result = DscrResult(
+        noi=round(data.noi, 2),
+        min_dscr=data.min_dscr,
+        annual_rate=data.annual_rate,
+        amortization_years=data.amortization_years,
+        max_loan=round(max(0.0, max_loan), 2),
+        monthly_payment_at_max=round(max(0.0, max_loan) * factor, 2),
+        notes=notes,
+    )
+    if data.loan_amount and data.loan_amount > 0:
+        ads = data.loan_amount * annual_per_dollar
+        result.loan_amount = round(data.loan_amount, 2)
+        result.annual_debt_service = round(ads, 2)
+        result.dscr = round(data.noi / ads, 3) if ads else None
+        result.passes = result.dscr is not None and result.dscr >= data.min_dscr
+    return result
+
+
+@dataclass
+class LtvResult:
+    property_value: float
+    max_ltv: float
+    gross_max_loan: float
+    existing_debt: float
+    available: float  # new borrowing room after clearing existing debt
+
+
+def max_loan_by_ltv(data: LtvIn) -> LtvResult:
+    """Equity/LTV-driven sizing for products qualified on equity rather than
+    income (private, bridge, land, HELOC, reverse)."""
+    gross = data.property_value * data.max_ltv
+    return LtvResult(
+        property_value=round(data.property_value, 2),
+        max_ltv=data.max_ltv,
+        gross_max_loan=round(gross, 2),
+        existing_debt=round(data.existing_debt, 2),
+        available=round(max(0.0, gross - data.existing_debt), 2),
     )

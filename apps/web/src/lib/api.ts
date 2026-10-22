@@ -125,6 +125,28 @@ export type LandTransferResult = {
   net_ltt: number;
 };
 
+export type DscrResult = {
+  noi: number;
+  min_dscr: number;
+  annual_rate: number;
+  amortization_years: number;
+  max_loan: number;
+  monthly_payment_at_max: number;
+  loan_amount: number | null;
+  annual_debt_service: number | null;
+  dscr: number | null;
+  passes: boolean | null;
+  notes: string[];
+};
+
+export type LtvResult = {
+  property_value: number;
+  max_ltv: number;
+  gross_max_loan: number;
+  existing_debt: number;
+  available: number;
+};
+
 export type PlatformOrg = {
   id: string;
   name: string;
@@ -766,6 +788,17 @@ export const api = {
     first_time_buyer?: boolean;
     toronto?: boolean;
   }) => apiPost<LandTransferResult>(`/v1/calc/land-transfer-tax`, input),
+
+  calcDscr: (input: {
+    noi: number;
+    annual_rate: number;
+    amortization_years: number;
+    loan_amount?: number | null;
+    min_dscr: number;
+  }) => apiPost<DscrResult>(`/v1/calc/dscr`, input),
+
+  calcLtv: (input: { property_value: number; max_ltv: number; existing_debt?: number }) =>
+    apiPost<LtvResult>(`/v1/calc/ltv`, input),
 
   getDocuments: (orgId: string, contactId: string) =>
     apiGet<Document[]>(`/v1/orgs/${orgId}/contacts/${contactId}/documents`, [], {

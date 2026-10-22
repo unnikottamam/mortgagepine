@@ -1,7 +1,9 @@
 import { api } from "@/lib/api";
 import type {
   AmortizationResult,
+  DscrResult,
   LandTransferResult,
+  LtvResult,
   PaymentInput,
   PaymentResult,
   PrepaymentPenaltyResult,
@@ -40,6 +42,24 @@ export default function ToolsPage() {
     "use server";
     return api.calcLandTransfer(input);
   }
+  async function dscr(input: {
+    noi: number;
+    annual_rate: number;
+    amortization_years: number;
+    loan_amount?: number | null;
+    min_dscr: number;
+  }): Promise<DscrResult | null> {
+    "use server";
+    return api.calcDscr(input);
+  }
+  async function ltv(input: {
+    property_value: number;
+    max_ltv: number;
+    existing_debt?: number;
+  }): Promise<LtvResult | null> {
+    "use server";
+    return api.calcLtv(input);
+  }
 
   return (
     <div className="flex max-w-5xl flex-col gap-6">
@@ -55,6 +75,8 @@ export default function ToolsPage() {
         amortization={amortization}
         prepayment={prepayment}
         landTransfer={landTransfer}
+        dscr={dscr}
+        ltv={ltv}
       />
     </div>
   );
