@@ -8,6 +8,7 @@ import { getTenantByKey } from "@/lib/tenant";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import PublicEstimator from "./PublicEstimator";
 import PublicCalculators from "./PublicCalculators";
+import PublicBlocks from "./PublicBlocks";
 import ContactRequestForm from "./ContactRequestForm";
 import BookingWidget from "./BookingWidget";
 
@@ -50,6 +51,7 @@ export default async function TenantSite({ params }: PageProps<"/sites/[domain]"
   const tenant = await getTenantByKey(decodeURIComponent(domain));
   if (!tenant) notFound();
   const orgId = tenant.id;
+  const blocks = await api.getTenantBlocks(decodeURIComponent(domain));
 
   async function estimate(input: QualificationInput): Promise<QualificationResult | null> {
     "use server";
@@ -172,6 +174,8 @@ export default async function TenantSite({ params }: PageProps<"/sites/[domain]"
         gstRebate={calcGstRebate}
         capture={captureCalcLead}
       />
+
+      <PublicBlocks blocks={blocks} />
 
       <BookingWidget orgName={tenant.name} loadSlots={loadSlots} book={book} />
 

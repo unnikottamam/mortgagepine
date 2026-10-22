@@ -78,6 +78,40 @@ class SiteContent(BaseModel):
     has_person_image: bool = False
 
 
+SITE_BLOCK_KINDS = {"hero", "about", "services", "testimonials", "faq", "cta"}
+
+
+class SiteBlockOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    kind: str
+    position: int
+    visible: bool
+    data: dict
+
+
+class SiteBlockCreate(BaseModel):
+    kind: str
+    data: dict = {}
+
+    @field_validator("kind")
+    @classmethod
+    def _kind(cls, v: str) -> str:
+        if v not in SITE_BLOCK_KINDS:
+            raise ValueError(f"unknown block kind: {v}")
+        return v
+
+
+class SiteBlockUpdate(BaseModel):
+    data: dict | None = None
+    visible: bool | None = None
+
+
+class SiteBlockReorder(BaseModel):
+    ids: list[str]
+
+
 class SiteContentUpdate(BaseModel):
     site_headline: str | None = None
     site_subheadline: str | None = None

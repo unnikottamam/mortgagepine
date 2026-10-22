@@ -5,6 +5,8 @@ import {
   type AgentProfile,
   type AvailabilityBlock,
   type OrgSettings,
+  type SiteBlock,
+  type SiteBlockKind,
   type SiteContent,
 } from "@/lib/api";
 import { getCurrentUser } from "@/lib/session";
@@ -13,6 +15,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import SettingsForm from "./SettingsForm";
 import SiteForm from "./SiteForm";
+import BlocksEditor from "./BlocksEditor";
 import CommissionForm from "./CommissionForm";
 import SignatureForm from "./SignatureForm";
 import SocialForm from "./SocialForm";
@@ -46,13 +49,14 @@ export default async function SettingsPage({ searchParams }: PageProps<"/app/set
   const TABS = isAdmin ? [...BASE_TABS, ...ADMIN_TABS] : [...BASE_TABS];
   const sp = await searchParams;
   const tab = TABS.some((t) => t.key === sp?.tab) ? (sp!.tab as string) : "profile";
-  const [settings, webhook, site, blocks, users, profile] = await Promise.all([
+  const [settings, webhook, site, blocks, users, profile, siteBlocks] = await Promise.all([
     api.getOrgSettings(orgId),
     api.getWebhookInfo(orgId),
     api.getSite(orgId),
     api.getAvailabilityBlocks(orgId),
     isAdmin ? api.getUsers(orgId) : Promise.resolve([]),
     api.getMyProfile(),
+    api.getSiteBlocks(orgId),
   ]);
 
   async function save(data: Partial<OrgSettings>): Promise<boolean> {
@@ -114,6 +118,45 @@ export default async function SettingsPage({ searchParams }: PageProps<"/app/set
     const ok = await api.deleteMyPhoto();
     revalidatePath("/settings");
     return ok;
+  }
+
+  async function createSection(kind: SiteBlockKind): Promise<SiteBlock | null> {
+    "use server";
+    const u = await getCurrentUser();
+    if (!u) return null;
+    const res = await api.createSiteBlock(u.organizationId, { kind, data: {} });
+    revalidatePath("/settings");
+    return res;
+  }
+
+  async function updateSection(
+    id: string,
+    patch: { data?: Record<string, unknown>; visible?: boolean },
+  ): Promise<boolean> {
+    "use server";
+    const u = await getCurrentUser();
+    if (!u) return false;
+    const res = await api.updateSiteBlock(u.organizationId, id, patch);
+    revalidatePath("/settings");
+    return res !== null;
+  }
+
+  async function removeSection(id: string): Promise<boolean> {
+    "use server";
+    const u = await getCurrentUser();
+    if (!u) return false;
+    const ok = await api.deleteSiteBlock(u.organizationId, id);
+    revalidatePath("/settings");
+    return ok;
+  }
+
+  async function reorderSections(ids: string[]): Promise<boolean> {
+    "use server";
+    const u = await getCurrentUser();
+    if (!u) return false;
+    const res = await api.reorderSiteBlocks(u.organizationId, ids);
+    revalidatePath("/settings");
+    return res !== null;
   }
 
   async function saveSite(data: Partial<SiteContent>): Promise<boolean> {
@@ -233,15 +276,26 @@ export default async function SettingsPage({ searchParams }: PageProps<"/app/set
             ))}
 
           {active.key === "website" && (
-            <SiteForm
-              site={site}
-              save={saveSite}
-              orgId={orgId}
-              uploadLogo={uploadLogo}
-              removeLogo={removeLogo}
-              uploadPerson={uploadPerson}
-              removePerson={removePerson}
-            />
+            <>
+              <SiteForm
+                site={site}
+                save={saveSite}
+                orgId={orgId}
+                uploadLogo={uploadLogo}
+                removeLogo={removeLogo}
+                uploadPerson={uploadPerson}
+                removePerson={removePerson}
+              />
+              <div className="border-t pt-6">
+                <BlocksEditor
+                  initialBlocks={siteBlocks}
+                  create={createSection}
+                  update={updateSection}
+                  remove={removeSection}
+                  reorder={reorderSections}
+                />
+              </div>
+            </>
           )}
 
           {active.key === "calendar" && (

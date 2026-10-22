@@ -52,6 +52,16 @@ export type SiteContent = {
   has_person_image: boolean;
 };
 
+export type SiteBlockKind = "hero" | "about" | "services" | "testimonials" | "faq" | "cta";
+
+export type SiteBlock = {
+  id: string;
+  kind: SiteBlockKind;
+  position: number;
+  visible: boolean;
+  data: Record<string, unknown>;
+};
+
 export type Tenant = SiteContent & {
   id: string;
   name: string;
@@ -698,6 +708,27 @@ async function apiPatch<T>(path: string, body: unknown): Promise<T | null> {
 }
 
 export const api = {
+  getSiteBlocks: (orgId: string) =>
+    apiGet<SiteBlock[]>(`/v1/orgs/${orgId}/site/blocks`, [], { auth: true }),
+
+  createSiteBlock: (orgId: string, data: { kind: SiteBlockKind; data: Record<string, unknown> }) =>
+    apiPostAuth<SiteBlock>(`/v1/orgs/${orgId}/site/blocks`, data),
+
+  updateSiteBlock: (
+    orgId: string,
+    id: string,
+    data: { data?: Record<string, unknown>; visible?: boolean },
+  ) => apiPatch<SiteBlock>(`/v1/orgs/${orgId}/site/blocks/${id}`, data),
+
+  deleteSiteBlock: (orgId: string, id: string) =>
+    apiDelete(`/v1/orgs/${orgId}/site/blocks/${id}`),
+
+  reorderSiteBlocks: (orgId: string, ids: string[]) =>
+    apiPostAuth<SiteBlock[]>(`/v1/orgs/${orgId}/site/blocks/reorder`, { ids }),
+
+  getTenantBlocks: (key: string) =>
+    apiGet<SiteBlock[]>(`/v1/tenants/by-key/${encodeURIComponent(key)}/site-blocks`, [], {}),
+
   getTenantByKey: (key: string) =>
     apiGet<Tenant | null>(`/v1/tenants/by-key/${encodeURIComponent(key)}`, null),
 

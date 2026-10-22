@@ -52,6 +52,7 @@ from app.models import (
     SequenceEnrollment,
     SequenceStep,
     SequenceTrigger,
+    SiteBlock,
     Task,
     User,
 )
@@ -118,6 +119,10 @@ from app.schemas import (
     SequenceOut,
     SequenceSave,
     SequenceStepOut,
+    SiteBlockCreate,
+    SiteBlockOut,
+    SiteBlockReorder,
+    SiteBlockUpdate,
     SiteContent,
     SiteContentUpdate,
     TaskCreate,
@@ -161,6 +166,25 @@ def get_tenant_by_key(key: str, db: Session = Depends(get_db)) -> Organization |
         or_(Organization.slug == key, Organization.custom_domain == key)
     )
     return db.execute(stmt).scalar_one_or_none()
+
+
+@router.get("/tenants/by-key/{key}/site-blocks", response_model=list[SiteBlockOut])
+def get_tenant_site_blocks(key: str, db: Session = Depends(get_db)) -> list[SiteBlock]:
+    """PUBLIC: visible content blocks for a broker's site, in display order."""
+    org = db.execute(
+        select(Organization).where(
+            or_(Organization.slug == key, Organization.custom_domain == key)
+        )
+    ).scalar_one_or_none()
+    if org is None:
+        return []
+    return list(
+        db.execute(
+            select(SiteBlock)
+            .where(SiteBlock.organization_id == org.id, SiteBlock.visible.is_(True))
+            .order_by(SiteBlock.position, SiteBlock.created_at)
+        ).scalars().all()
+    )
 
 
 @router.get("/orgs/{org_id}/dashboard", response_model=DashboardStats)
@@ -2675,6 +2699,104 @@ def get_site_content(
     if org is None:
         raise HTTPException(status_code=404, detail="organization not found")
     return org
+
+
+# --- Public-site content blocks (reorderable sections) ---
+def _blocks_for(db: Session, org_id: str) -> list[SiteBlock]:
+    return list(
+        db.execute(
+            select(SiteBlock)
+            .where(SiteBlock.organization_id == org_id)
+            .order_by(SiteBlock.position, SiteBlock.created_at)
+        ).scalars().all()
+    )
+
+
+@router.get("/orgs/{org_id}/site/blocks", response_model=list[SiteBlockOut])
+def list_site_blocks(
+    org_id: str,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> list[SiteBlock]:
+    require_org(user, org_id)
+    return _blocks_for(db, org_id)
+
+
+@router.post("/orgs/{org_id}/site/blocks", response_model=SiteBlockOut, status_code=201)
+def create_site_block(
+    org_id: str,
+    payload: SiteBlockCreate,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> SiteBlock:
+    require_org(user, org_id)
+    last = db.execute(
+        select(func.max(SiteBlock.position)).where(SiteBlock.organization_id == org_id)
+    ).scalar_one()
+    block = SiteBlock(
+        organization_id=org_id, kind=payload.kind, data=payload.data or {},
+        position=(last or 0) + 1,
+    )
+    db.add(block)
+    db.commit()
+    db.refresh(block)
+    return block
+
+
+@router.patch("/orgs/{org_id}/site/blocks/{block_id}", response_model=SiteBlockOut)
+def update_site_block(
+    org_id: str,
+    block_id: str,
+    payload: SiteBlockUpdate,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> SiteBlock:
+    require_org(user, org_id)
+    block = db.get(SiteBlock, block_id)
+    if block is None or block.organization_id != org_id:
+        raise HTTPException(status_code=404, detail="block not found")
+    if payload.data is not None:
+        block.data = payload.data
+    if payload.visible is not None:
+        block.visible = payload.visible
+    db.commit()
+    db.refresh(block)
+    return block
+
+
+@router.delete("/orgs/{org_id}/site/blocks/{block_id}", status_code=204)
+def delete_site_block(
+    org_id: str,
+    block_id: str,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> None:
+    require_org(user, org_id)
+    block = db.get(SiteBlock, block_id)
+    if block is None or block.organization_id != org_id:
+        raise HTTPException(status_code=404, detail="block not found")
+    db.delete(block)
+    db.commit()
+
+
+@router.post("/orgs/{org_id}/site/blocks/reorder", response_model=list[SiteBlockOut])
+def reorder_site_blocks(
+    org_id: str,
+    payload: SiteBlockReorder,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> list[SiteBlock]:
+    """Set block order from a list of ids (only this org's blocks are touched)."""
+    require_org(user, org_id)
+    owned = {b.id: b for b in _blocks_for(db, org_id)}
+    pos = 1
+    for bid in payload.ids:
+        b = owned.get(bid)
+        if b is not None:
+            b.position = pos
+            pos += 1
+    db.commit()
+    return _blocks_for(db, org_id)
 
 
 @router.patch("/orgs/{org_id}/site", response_model=SiteContent)

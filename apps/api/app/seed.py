@@ -37,6 +37,7 @@ from app.models import (
     SequenceEnrollment,
     SequenceStep,
     SequenceTrigger,
+    SiteBlock,
     Task,
     User,
 )
@@ -46,7 +47,7 @@ _WIPE_ORDER = [
     SequenceEnrollment, SequenceStep, Sequence, EmailTemplate,
     ChecklistItem, Document, MeetingAttendee, Meeting, Activity,
     DealApplicant, Deal, LeadApplicant, Lead, Task, AvailabilityBlock,
-    AuditLog, Contact, LandingPage, User, Organization,
+    SiteBlock, AuditLog, Contact, LandingPage, User, Organization,
 ]
 
 
@@ -207,6 +208,33 @@ def main() -> None:
                      body="Intro call — looking to pre-approve for a $775k purchase in Toronto."),
             Activity(organization_id="dev-org", contact_id=jordan.id, type=ActivityType.NOTE,
                      body="Applying jointly with Taylor; combined household income."),
+        ])
+
+        # --- Public-site content blocks (reorderable sections) ---
+        db.add_all([
+            SiteBlock(organization_id="dev-org", kind="services", position=1, data={
+                "heading": "How I can help",
+                "items": [
+                    {"title": "Purchase", "body": "First home or your next — pre-approval to close."},
+                    {"title": "Refinance", "body": "Lower your rate or access your home's equity."},
+                    {"title": "Renewal", "body": "Don't just sign the renewal letter — let's shop it."},
+                ],
+            }),
+            SiteBlock(organization_id="dev-org", kind="testimonials", position=2, data={
+                "heading": "What clients say",
+                "items": [
+                    {"quote": "Made our first purchase painless.", "author": "Jordan & Taylor R."},
+                    {"quote": "Saved us thousands at renewal.", "author": "Morgan L."},
+                ],
+            }),
+            SiteBlock(organization_id="dev-org", kind="faq", position=3, data={
+                "heading": "Common questions",
+                "items": [
+                    {"q": "How much do I need for a down payment?",
+                     "a": "As little as 5% on the first $500k — try the calculators above."},
+                    {"q": "Does a pre-approval cost anything?", "a": "No — and it won't affect your credit here."},
+                ],
+            }),
         ])
 
         # --- An upcoming appointment ---

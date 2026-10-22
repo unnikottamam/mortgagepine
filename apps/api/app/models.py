@@ -389,6 +389,24 @@ class LandingPage(AuditMixin, Base):
     )
 
 
+class SiteBlock(AuditMixin, Base):
+    """A reorderable content section on a broker's public site (hero, about,
+    services, testimonials, FAQ, CTA). `kind` selects the renderer; `data` holds
+    the kind-specific fields (JSON). Edited in-app; served to the public site."""
+
+    __tablename__ = "site_blocks"
+
+    id: Mapped[str] = mapped_column(String, primary_key=True, default=_id)
+    kind: Mapped[str] = mapped_column(String)  # hero | about | services | testimonials | faq | cta
+    position: Mapped[int] = mapped_column(default=0, index=True)
+    visible: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true")
+    data: Mapped[dict] = mapped_column(JSON, default=dict)
+
+    organization_id: Mapped[str] = mapped_column(
+        ForeignKey("organizations.id", ondelete="CASCADE"), index=True
+    )
+
+
 class Meeting(AuditMixin, Base):
     """A scheduled appointment with a contact. Times are floating local wall-clock;
     exported via the iCalendar (ICS) standard — calendar-provider agnostic."""
