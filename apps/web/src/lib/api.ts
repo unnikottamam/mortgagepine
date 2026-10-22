@@ -924,6 +924,7 @@ export const api = {
     price: number; down_payment: number; province?: string;
     first_time_buyer?: boolean; toronto?: boolean; amortization_years?: number;
   }) => apiPost<ClosingCostsResult>(`/v1/calc/closing-costs`, input),
+  // (amortization_years feeds the CMHC 30-yr premium surcharge)
 
   getDocuments: (orgId: string, contactId: string) =>
     apiGet<Document[]>(`/v1/orgs/${orgId}/contacts/${contactId}/documents`, [], {

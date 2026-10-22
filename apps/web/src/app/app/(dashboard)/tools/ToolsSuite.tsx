@@ -129,11 +129,12 @@ export default function ToolsSuite({
     monthly_rent: number; home_price: number; down_payment: number;
     horizon_years: number; mortgage_rate?: number; appreciation?: number;
     investment_return?: number; rent_growth?: number; property_tax_monthly?: number;
-    maintenance_monthly?: number; closing_costs?: number; selling_cost_pct?: number;
+    maintenance_monthly?: number; condo_fees_monthly?: number; closing_costs?: number;
+    selling_cost_pct?: number;
   }) => Promise<RentVsBuyResult | null>;
   closingCosts: (i: {
     price: number; down_payment: number; province?: string;
-    first_time_buyer?: boolean; toronto?: boolean;
+    first_time_buyer?: boolean; toronto?: boolean; amortization_years?: number;
   }) => Promise<ClosingCostsResult | null>;
   bridge: (i: { amount: number; annual_rate: number; days: number; admin_fee?: number }) => Promise<BridgeResult | null>;
   rentalCashflow: (i: {
@@ -261,10 +262,10 @@ function RefinanceTool({
           <Field label="Remaining amort (yrs)" value={f.camort} onChange={(v) => setF({ ...f, camort: v })} />
           <Field label="New rate (%)" value={f.nrate} onChange={(v) => setF({ ...f, nrate: v })} />
           <Field label="New amort (yrs)" value={f.namort} onChange={(v) => setF({ ...f, namort: v })} />
-          <Field label="Equity take-out" value={f.extra} onChange={(v) => setF({ ...f, extra: v })} />
-          <Field label="Prepayment penalty" value={f.penalty} onChange={(v) => setF({ ...f, penalty: v })} />
-          <Field label="Other costs" value={f.costs} onChange={(v) => setF({ ...f, costs: v })} />
-          <Field label="Property value" value={f.value} onChange={(v) => setF({ ...f, value: v })} />
+          <Field label="Equity take-out" value={f.extra} onChange={(v) => setF({ ...f, extra: v })} hint="cash out / debt to roll in (added to the new loan)" />
+          <Field label="Prepayment penalty" value={f.penalty} onChange={(v) => setF({ ...f, penalty: v })} hint="use the Prepayment penalty tab to estimate" />
+          <Field label="Other costs" value={f.costs} onChange={(v) => setF({ ...f, costs: v })} hint="legal, appraisal, discharge" />
+          <Field label="Property value" value={f.value} onChange={(v) => setF({ ...f, value: v })} hint="to check the 80% refinance cap" />
         </div>
         <Button className="w-fit" onClick={go} disabled={pending}>Compare</Button>
         {res && (
@@ -365,13 +366,15 @@ function RentVsBuyTool({
     monthly_rent: number; home_price: number; down_payment: number;
     horizon_years: number; mortgage_rate?: number; appreciation?: number;
     investment_return?: number; rent_growth?: number; property_tax_monthly?: number;
-    maintenance_monthly?: number; closing_costs?: number; selling_cost_pct?: number;
+    maintenance_monthly?: number; condo_fees_monthly?: number; closing_costs?: number;
+    selling_cost_pct?: number;
   }) => Promise<RentVsBuyResult | null>;
 }) {
   const [pending, start] = useTransition();
   const [f, setF] = useState({
     rent: "2500", price: "600000", down: "120000", horizon: "10", rate: "5.0",
-    appr: "3.0", inv: "5.0", growth: "3.0", tax: "400", maint: "200", closing: "15000",
+    appr: "3.0", inv: "5.0", growth: "3.0", tax: "400", maint: "200", condo: "0",
+    closing: "15000", sellpct: "5",
   });
   const [res, setRes] = useState<RentVsBuyResult | null>(null);
 
@@ -388,7 +391,9 @@ function RentVsBuyTool({
         rent_growth: Number(f.growth) / 100,
         property_tax_monthly: Number(f.tax) || 0,
         maintenance_monthly: Number(f.maint) || 0,
+        condo_fees_monthly: Number(f.condo) || 0,
         closing_costs: Number(f.closing) || 0,
+        selling_cost_pct: (Number(f.sellpct) || 0) / 100,
       });
       if (r) setRes(r);
       else toast.error("Check your inputs.");
@@ -414,7 +419,9 @@ function RentVsBuyTool({
           <Field label="Rent growth (%/yr)" value={f.growth} onChange={(v) => setF({ ...f, growth: v })} />
           <Field label="Property tax ($/mo)" value={f.tax} onChange={(v) => setF({ ...f, tax: v })} />
           <Field label="Maintenance ($/mo)" value={f.maint} onChange={(v) => setF({ ...f, maint: v })} />
-          <Field label="Closing costs" value={f.closing} onChange={(v) => setF({ ...f, closing: v })} />
+          <Field label="Condo fees ($/mo)" value={f.condo} onChange={(v) => setF({ ...f, condo: v })} />
+          <Field label="Closing costs" value={f.closing} onChange={(v) => setF({ ...f, closing: v })} hint="LTT, legal, etc. — paid on purchase" />
+          <Field label="Selling cost (%)" value={f.sellpct} onChange={(v) => setF({ ...f, sellpct: v })} hint="realtor + legal at the horizon" />
         </div>
         <Button className="w-fit" onClick={go} disabled={pending}>Compare</Button>
         {res && (
@@ -460,11 +467,11 @@ function ClosingTool({
 }: {
   run: (i: {
     price: number; down_payment: number; province?: string;
-    first_time_buyer?: boolean; toronto?: boolean;
+    first_time_buyer?: boolean; toronto?: boolean; amortization_years?: number;
   }) => Promise<ClosingCostsResult | null>;
 }) {
   const [pending, start] = useTransition();
-  const [f, setF] = useState({ price: "700000", down: "140000", province: "ON", ftb: false, toronto: false });
+  const [f, setF] = useState({ price: "700000", down: "140000", province: "ON", amort: "25", ftb: false, toronto: false });
   const [res, setRes] = useState<ClosingCostsResult | null>(null);
 
   function go() {
@@ -475,6 +482,7 @@ function ClosingTool({
         province: f.province,
         first_time_buyer: f.ftb,
         toronto: f.province === "ON" && f.toronto,
+        amortization_years: Number(f.amort) || 25,
       });
       if (r) setRes(r);
       else toast.error("Check your inputs.");
@@ -490,13 +498,23 @@ function ClosingTool({
         </p>
         <div className="grid gap-3 sm:grid-cols-3">
           <Field label="Purchase price" value={f.price} onChange={(v) => setF({ ...f, price: v })} />
-          <Field label="Down payment" value={f.down} onChange={(v) => setF({ ...f, down: v })} />
+          <Field label="Down payment" value={f.down} onChange={(v) => setF({ ...f, down: v })} hint="under 20% → insured (CMHC premium applies)" />
           <div className="flex flex-col gap-1.5">
             <Label>Province</Label>
             <Select value={f.province} onValueChange={(v) => v && setF({ ...f, province: String(v) })}>
               <SelectTrigger><SelectValue /></SelectTrigger>
               <SelectContent>
                 {PROVINCES.map(([v, l]) => <SelectItem key={v} value={v}>{l}</SelectItem>)}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="flex flex-col gap-1.5">
+            <Label>Amortization</Label>
+            <Select value={f.amort} onValueChange={(v) => v && setF({ ...f, amort: String(v) })}>
+              <SelectTrigger><SelectValue /></SelectTrigger>
+              <SelectContent>
+                <SelectItem value="25">25 years</SelectItem>
+                <SelectItem value="30">30 years (+0.20% insured premium)</SelectItem>
               </SelectContent>
             </Select>
           </div>
@@ -528,6 +546,22 @@ function ClosingTool({
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
                 <tbody>
+                  <tr className="border-b">
+                    <td className="text-muted-foreground px-3 py-1.5">Land transfer tax (net)</td>
+                    <td className="px-3 py-1.5 text-right tabular-nums">{money2.format(res.land_transfer_tax)}</td>
+                  </tr>
+                  {res.insured && (
+                    <>
+                      <tr className="border-b">
+                        <td className="text-muted-foreground px-3 py-1.5">CMHC premium (financed into the mortgage)</td>
+                        <td className="px-3 py-1.5 text-right tabular-nums">{money2.format(res.cmhc_premium)}</td>
+                      </tr>
+                      <tr className="border-b">
+                        <td className="text-muted-foreground px-3 py-1.5">PST on CMHC premium (cash)</td>
+                        <td className="px-3 py-1.5 text-right tabular-nums">{money2.format(res.pst_on_premium)}</td>
+                      </tr>
+                    </>
+                  )}
                   {Object.entries(res.closing_items).map(([k, v]) => (
                     <tr key={k} className="border-b last:border-0">
                       <td className="text-muted-foreground px-3 py-1.5 capitalize">{k.replace(/_/g, " ")}</td>
@@ -591,8 +625,8 @@ function RentalTool({
           <Field label="Monthly rent" value={f.rent} onChange={(v) => setF({ ...f, rent: v })} />
           <Field label="Mortgage rate (%)" value={f.rate} onChange={(v) => setF({ ...f, rate: v })} />
           <Field label="Amortization (yrs)" value={f.amort} onChange={(v) => setF({ ...f, amort: v })} />
-          <Field label="Vacancy (%)" value={f.vac} onChange={(v) => setF({ ...f, vac: v })} />
-          <Field label="Operating costs ($/mo)" value={f.opex} onChange={(v) => setF({ ...f, opex: v })} />
+          <Field label="Vacancy (%)" value={f.vac} onChange={(v) => setF({ ...f, vac: v })} hint="% of rent lost to vacancy" />
+          <Field label="Operating costs ($/mo)" value={f.opex} onChange={(v) => setF({ ...f, opex: v })} hint="tax, insurance, maintenance, mgmt, condo" />
           <Field label="Closing costs" value={f.closing} onChange={(v) => setF({ ...f, closing: v })} />
         </div>
         <Button className="w-fit" onClick={go} disabled={pending}>Calculate</Button>
@@ -649,9 +683,9 @@ function BridgeTool({
           daily interest plus the lender&apos;s admin fee.
         </p>
         <div className="grid gap-3 sm:grid-cols-4">
-          <Field label="Bridge amount" value={f.amount} onChange={(v) => setF({ ...f, amount: v })} />
+          <Field label="Bridge amount" value={f.amount} onChange={(v) => setF({ ...f, amount: v })} hint="equity needed before your sale closes" />
           <Field label="Rate (%)" value={f.rate} onChange={(v) => setF({ ...f, rate: v })} />
-          <Field label="Days" value={f.days} onChange={(v) => setF({ ...f, days: v })} />
+          <Field label="Days" value={f.days} onChange={(v) => setF({ ...f, days: v })} hint="until your current home sale closes" />
           <Field label="Admin fee" value={f.fee} onChange={(v) => setF({ ...f, fee: v })} />
         </div>
         <Button className="w-fit" onClick={go} disabled={pending}>Calculate</Button>
@@ -706,11 +740,11 @@ function DscrTool({
           Conventional lenders want ~1.20–1.30; CMHC-insured multi-family ~1.10.
         </p>
         <div className="grid gap-3 sm:grid-cols-5">
-          <Field label="Annual NOI (CAD)" value={f.noi} onChange={(v) => setF({ ...f, noi: v })} />
+          <Field label="Annual NOI (CAD)" value={f.noi} onChange={(v) => setF({ ...f, noi: v })} hint="rent − vacancy − operating costs (before the mortgage)" />
           <Field label="Rate (%)" value={f.rate} onChange={(v) => setF({ ...f, rate: v })} />
           <Field label="Amort (yrs)" value={f.amort} onChange={(v) => setF({ ...f, amort: v })} />
-          <Field label="Min DSCR" value={f.mindscr} onChange={(v) => setF({ ...f, mindscr: v })} />
-          <Field label="Loan to test (opt.)" value={f.loan} onChange={(v) => setF({ ...f, loan: v })} />
+          <Field label="Min DSCR" value={f.mindscr} onChange={(v) => setF({ ...f, mindscr: v })} hint="lender's required coverage" />
+          <Field label="Loan to test (opt.)" value={f.loan} onChange={(v) => setF({ ...f, loan: v })} hint="check one loan's DSCR" />
         </div>
         <Button className="w-fit" onClick={go} disabled={pending}>Calculate</Button>
         {res && (
@@ -962,6 +996,7 @@ function PrepaymentTool({
             value={f.cmp}
             onChange={(v) => setF({ ...f, cmp: v })}
             disabled={f.type !== "fixed"}
+            hint="lender's rate for a term matching your time left (for IRD)"
           />
         </div>
         <Button className="w-fit" onClick={go} disabled={pending}>Estimate penalty</Button>
@@ -1047,14 +1082,15 @@ function LttTool({
 }
 
 function Field({
-  label, value, onChange, disabled,
+  label, value, onChange, disabled, hint,
 }: {
-  label: string; value: string; onChange: (v: string) => void; disabled?: boolean;
+  label: string; value: string; onChange: (v: string) => void; disabled?: boolean; hint?: string;
 }) {
   return (
     <div className="flex flex-col gap-1.5">
       <Label>{label}</Label>
       <Input inputMode="decimal" value={value} disabled={disabled} onChange={(e) => onChange(e.target.value)} />
+      {hint && <span className="text-muted-foreground text-xs">{hint}</span>}
     </div>
   );
 }

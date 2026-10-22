@@ -111,7 +111,7 @@ export default async function ToolsPage({ searchParams }: PageProps<"/app/tools"
   }
   async function closingCosts(input: {
     price: number; down_payment: number; province?: string;
-    first_time_buyer?: boolean; toronto?: boolean;
+    first_time_buyer?: boolean; toronto?: boolean; amortization_years?: number;
   }): Promise<ClosingCostsResult | null> {
     "use server";
     return api.calcClosingCosts(input);
