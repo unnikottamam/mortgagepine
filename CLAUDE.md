@@ -44,8 +44,12 @@ Deployment, environments, and release process live in **`DEPLOY.md`**.
   PostgreSQL. Owns the database and domain logic. Managed with **uv**.
 - **Async tasks:** **Celery + Redis** (`app/workers/`). **Airflow** later for
   scheduled data/ML batch pipelines.
-- **CMS — `apps/cms`:** **Sanity** (managed headless, embeddable Studio) for
-  per-broker site content; tenant-scoped by an `organization` field — to scaffold.
+- **CMS — DB-backed (decided 2026-10-22):** per-broker site content lives in our
+  own Postgres — editable `SiteBlock` sections (hero/about/services/testimonials/
+  FAQ/CTA, JSON data) edited in-app (Settings → Public website) and served to the
+  public site. Chosen over Sanity for cost at many-tenant scale, hard
+  `organization_id` isolation, and one auth/backup/compliance surface. (`apps/cms`
+  / Sanity is **not** used; the earlier plan is superseded — see PLAN.md §3.2.)
 - **Doc extraction:** Anthropic API (Claude vision), Phase 6.
 - **Auth (built, Phase 1):** FastAPI owns identity — bcrypt passwords + JWT
   (`/v1/auth/login|me|register`). The web stores the JWT in an **httpOnly cookie**

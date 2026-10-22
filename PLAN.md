@@ -83,7 +83,13 @@ is **not** a toggle for them. Central rule: `deps.agent_sees_all(user, org)`.
   transfer / first-time-buyer GST rebate — the public `/v1/calc/*` engines), a
   booking widget and a callback form — **every tool captures a lead** (tagged by
   source). Compliance footer discloses the brokerage name + licence #.
-- ⏭ Editable per-broker landing content (Sanity CMS) + blog + SEO depth.
+- ✅ **Editable content blocks (DB-backed CMS)**: reorderable sections (hero,
+  about, services, testimonials, FAQ, CTA) stored in our own Postgres
+  (`SiteBlock`, JSON data), edited in-app (Settings → Public website), served to
+  the public site. **Decision:** keep content in our DB rather than Sanity —
+  cheaper at many-tenant scale, hard `organization_id` isolation, one
+  auth/backup/compliance surface (supersedes CLAUDE.md's "Sanity" note).
+- ⏭ Per-broker blog + deeper SEO (structured data, sitemaps).
 - SEO-friendly, fast, mobile-first.
 - Blog / content pages for SEO.
 - All CTAs create leads in the CRM.
