@@ -53,6 +53,7 @@ from app.models import (
     SequenceEnrollment,
     SequenceStep,
     SequenceTrigger,
+    SiteAsset,
     SiteBlock,
     SitePage,
     Task,
@@ -127,6 +128,7 @@ from app.schemas import (
     SequenceOut,
     SequenceSave,
     SequenceStepOut,
+    SiteAssetOut,
     SiteBlockCreate,
     SiteBlockOut,
     SiteBlockReorder,
@@ -3038,7 +3040,7 @@ def _get_or_make_page(db: Session, org_id: str, user_id: str | None) -> SitePage
     if page is None:
         page = SitePage(
             organization_id=org_id, user_id=user_id, slug="home",
-            data=_starter_template(db, org_id, user_id),
+            data=_starter_template(db, org_id, user_id), published=True,
         )
         db.add(page)
         db.commit()
@@ -3137,6 +3139,50 @@ def get_tenant_agent_page(key: str, slug: str, db: Session = Depends(get_db)) ->
         return None
     page = _published_page(db, org.id, agent.id)
     return page if (page and page.data.get("content")) else None
+
+
+# --- Site image assets (for the builder: hero backgrounds, cards, carousel) ---
+@router.post("/orgs/{org_id}/site/assets", response_model=SiteAssetOut, status_code=201)
+async def upload_site_asset(
+    org_id: str,
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> SiteAssetOut:
+    require_org(user, org_id)
+    if (file.content_type or "") not in _LOGO_TYPES:
+        raise HTTPException(status_code=422, detail="image files only (png, jpg, webp, svg, gif)")
+    data = await file.read()
+    if not data:
+        raise HTTPException(status_code=422, detail="empty file")
+    if len(data) > MAX_LOGO_BYTES:
+        raise HTTPException(status_code=413, detail="image too large (max 2 MB)")
+    asset = SiteAsset(
+        organization_id=org_id,
+        key=storage.save_file(org_id, file.filename or "image", data),
+        content_type=file.content_type,
+    )
+    db.add(asset)
+    db.commit()
+    db.refresh(asset)
+    return SiteAssetOut(id=asset.id, url=f"{settings.web_base_url}/api/site-asset/{asset.id}")
+
+
+@router.get("/site-assets/{asset_id}")
+def get_site_asset(asset_id: str, db: Session = Depends(get_db)) -> Response:
+    """PUBLIC: serve an uploaded site image by id."""
+    asset = db.get(SiteAsset, asset_id)
+    if asset is None:
+        raise HTTPException(status_code=404, detail="not found")
+    try:
+        data = storage.read_file(asset.key)
+    except Exception as err:
+        raise HTTPException(status_code=404, detail="not found") from err
+    return Response(
+        content=data,
+        media_type=asset.content_type or "image/png",
+        headers={"Cache-Control": "public, max-age=3600"},
+    )
 
 
 # --- Blog posts (admin editor) ---

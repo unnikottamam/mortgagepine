@@ -38,6 +38,7 @@ from app.models import (
     SequenceEnrollment,
     SequenceStep,
     SequenceTrigger,
+    SiteAsset,
     SiteBlock,
     SitePage,
     Task,
@@ -50,7 +51,7 @@ _WIPE_ORDER = [
     SequenceEnrollment, SequenceStep, Sequence, EmailTemplate,
     ChecklistItem, Document, MeetingAttendee, Meeting, Activity,
     DealApplicant, Deal, LeadApplicant, Lead, Task, AvailabilityBlock,
-    SitePage, SiteBlock, BlogPost, AuditLog, Contact, LandingPage, User, Organization,
+    SitePage, SiteAsset, SiteBlock, BlogPost, AuditLog, Contact, LandingPage, User, Organization,
 ]
 
 

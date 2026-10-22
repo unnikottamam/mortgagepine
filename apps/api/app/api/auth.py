@@ -83,7 +83,7 @@ def register(payload: RegisterIn, db: Session = Depends(get_db)) -> TokenOut:
     db.flush()
     # Start the brokerage with a modern, styled site (customizable in the builder).
     db.add(SitePage(
-        organization_id=org.id, slug="home",
+        organization_id=org.id, slug="home", published=True,
         data=site_templates.brokerage_template(org.name),
     ))
     user = User(

@@ -154,6 +154,11 @@ class BlogPostUpdate(BaseModel):
     published: bool | None = None
 
 
+class SiteAssetOut(BaseModel):
+    id: str
+    url: str
+
+
 class SitePageOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 

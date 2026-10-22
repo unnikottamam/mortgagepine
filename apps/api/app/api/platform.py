@@ -79,7 +79,7 @@ def create_org(
     db.add(org)
     db.flush()
     db.add(SitePage(
-        organization_id=org.id, slug="home",
+        organization_id=org.id, slug="home", published=True,
         data=site_templates.brokerage_template(org.name),
     ))
 

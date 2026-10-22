@@ -463,6 +463,22 @@ class SitePage(AuditMixin, Base):
     )
 
 
+class SiteAsset(AuditMixin, Base):
+    """An uploaded image used in a brokerage/agent site (hero backgrounds, card
+    images, carousel slides). Served publicly by id; the stored key points at R2
+    (or the local-dev filesystem)."""
+
+    __tablename__ = "site_assets"
+
+    id: Mapped[str] = mapped_column(String, primary_key=True, default=_id)
+    key: Mapped[str] = mapped_column(String)  # storage key
+    content_type: Mapped[str | None] = mapped_column(String, nullable=True)
+
+    organization_id: Mapped[str] = mapped_column(
+        ForeignKey("organizations.id", ondelete="CASCADE"), index=True
+    )
+
+
 class Meeting(AuditMixin, Base):
     """A scheduled appointment with a contact. Times are floating local wall-clock;
     exported via the iCalendar (ICS) standard — calendar-provider agnostic."""
