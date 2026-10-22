@@ -169,15 +169,18 @@ export default function ToolsSuite({
       return acc;
     }, {}),
   );
+  const routedTab = seg ? tabForMethod(seg.qualifying_method) : null;
+  const routedTabLabel = TABS.find((t) => t.key === routedTab)?.label;
 
   return (
     <div className="flex flex-col gap-4">
+      {/* Optional shortcut: picking a deal type just jumps to the matching tab. */}
       {segments.length > 0 && (
-        <div className="flex flex-col gap-2 rounded-lg border p-3 sm:flex-row sm:items-end sm:gap-3">
-          <div className="flex flex-1 flex-col gap-1.5">
-            <Label>Start from a mortgage type (optional)</Label>
+        <div className="bg-muted/40 flex flex-col gap-2 rounded-lg border p-3">
+          <div className="flex flex-col gap-1.5 sm:max-w-md">
+            <Label className="font-medium">Not sure which one? Start from your deal type</Label>
             <Select value={segment} onValueChange={(v) => v && pickSegment(String(v))}>
-              <SelectTrigger><SelectValue placeholder="Pick a segment to open the right tool" /></SelectTrigger>
+              <SelectTrigger><SelectValue placeholder="Pick a mortgage type (optional)" /></SelectTrigger>
               <SelectContent>
                 {grouped.map(([cat, items]) => (
                   <SelectGroup key={cat}>
@@ -187,13 +190,20 @@ export default function ToolsSuite({
                 ))}
               </SelectContent>
             </Select>
+            <p className="text-muted-foreground text-xs">
+              Optional — this opens the matching calculator with its rules prefilled. Or skip it and
+              just pick a calculator from the tabs below.
+            </p>
           </div>
-          {seg && (
-            <p className="text-muted-foreground flex-1 text-xs">
-              {seg.description} <br />
-              Down {seg.min_down_label}
-              {seg.max_ltv != null && ` · max LTV ${Math.round(seg.max_ltv * 100)}%`}
-              {` · qualifies on ${seg.qualifying_method}`}
+          {seg && !incomeQualified && routedTabLabel && (
+            <p className="text-xs">
+              → Opened the <strong>{routedTabLabel}</strong> calculator for{" "}
+              <strong>{seg.label}</strong>.
+              <span className="text-muted-foreground">
+                {" "}Down {seg.min_down_label}
+                {seg.max_ltv != null && ` · max LTV ${Math.round(seg.max_ltv * 100)}%`}
+                {` · qualifies on ${seg.qualifying_method}`}
+              </span>
             </p>
           )}
         </div>
@@ -204,27 +214,32 @@ export default function ToolsSuite({
           <strong>{seg?.label}</strong> qualifies on income ({seg?.qualifying_method}). Size it in
           the{" "}
           <Link href={`/qualify?segment=${seg?.code ?? ""}`} className="font-medium underline">Affordability Estimator</Link>
-          {seg?.qualifying_method === "rental" && " (add the property's rental income)"} — the tabs
-          below cover payment, penalty and tax math for any mortgage.
+          {seg?.qualifying_method === "rental" && " (add the property's rental income)"} — the
+          calculators below cover payment, penalty and tax math for any mortgage.
         </div>
       )}
 
-      <div className="flex flex-wrap gap-4 border-b text-sm">
-        {TABS.map((t) => (
-          <button
-            key={t.key}
-            type="button"
-            onClick={() => setTab(t.key)}
-            className={cn(
-              "-mb-px border-b-2 px-1 pb-2 font-medium transition-colors",
-              t.key === tab
-                ? "border-primary text-foreground"
-                : "border-transparent text-muted-foreground hover:text-foreground",
-            )}
-          >
-            {t.label}
-          </button>
-        ))}
+      <div className="flex flex-col gap-1.5">
+        <p className="text-muted-foreground text-xs font-medium tracking-wide uppercase">
+          Calculators
+        </p>
+        <div className="flex flex-wrap gap-4 border-b text-sm">
+          {TABS.map((t) => (
+            <button
+              key={t.key}
+              type="button"
+              onClick={() => setTab(t.key)}
+              className={cn(
+                "-mb-px border-b-2 px-1 pb-2 font-medium transition-colors",
+                t.key === tab
+                  ? "border-primary text-foreground"
+                  : "border-transparent text-muted-foreground hover:text-foreground",
+              )}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
       </div>
 
       {tab === "payment" && <PaymentTool run={payment} />}
