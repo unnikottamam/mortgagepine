@@ -31,6 +31,7 @@ from app.models import (
     ApplicantRole,
     AuditLog,
     AvailabilityBlock,
+    BlogPost,
     ChecklistItem,
     Contact,
     Deal,
@@ -69,6 +70,10 @@ from app.schemas import (
     AuditPage,
     AvailabilityBlockCreate,
     AvailabilityBlockOut,
+    BlogPostCreate,
+    BlogPostOut,
+    BlogPostRow,
+    BlogPostUpdate,
     BookingOut,
     BookingRequest,
     BookingSlots,
@@ -185,6 +190,56 @@ def get_tenant_site_blocks(key: str, db: Session = Depends(get_db)) -> list[Site
             .order_by(SiteBlock.position, SiteBlock.created_at)
         ).scalars().all()
     )
+
+
+def _blog_slug(db: Session, org_id: str, title: str) -> str:
+    base = "-".join("".join(c if c.isalnum() else " " for c in title.lower()).split()) or "post"
+    slug = base
+    n = 2
+    while db.execute(
+        select(BlogPost).where(BlogPost.organization_id == org_id, BlogPost.slug == slug)
+    ).scalar_one_or_none() is not None:
+        slug = f"{base}-{n}"
+        n += 1
+    return slug
+
+
+@router.get("/tenants/by-key/{key}/blog", response_model=list[BlogPostRow])
+def get_tenant_blog(key: str, db: Session = Depends(get_db)) -> list[BlogPost]:
+    """PUBLIC: a broker's published blog posts, newest first."""
+    org = db.execute(
+        select(Organization).where(
+            or_(Organization.slug == key, Organization.custom_domain == key)
+        )
+    ).scalar_one_or_none()
+    if org is None:
+        return []
+    return list(
+        db.execute(
+            select(BlogPost)
+            .where(BlogPost.organization_id == org.id, BlogPost.published.is_(True))
+            .order_by(BlogPost.published_at.desc().nulls_last(), BlogPost.created_at.desc())
+        ).scalars().all()
+    )
+
+
+@router.get("/tenants/by-key/{key}/blog/{slug}", response_model=BlogPostOut | None)
+def get_tenant_blog_post(key: str, slug: str, db: Session = Depends(get_db)) -> BlogPost | None:
+    """PUBLIC: a single published blog post by slug."""
+    org = db.execute(
+        select(Organization).where(
+            or_(Organization.slug == key, Organization.custom_domain == key)
+        )
+    ).scalar_one_or_none()
+    if org is None:
+        return None
+    return db.execute(
+        select(BlogPost).where(
+            BlogPost.organization_id == org.id,
+            BlogPost.slug == slug,
+            BlogPost.published.is_(True),
+        )
+    ).scalar_one_or_none()
 
 
 @router.get("/orgs/{org_id}/dashboard", response_model=DashboardStats)
@@ -2797,6 +2852,104 @@ def reorder_site_blocks(
             pos += 1
     db.commit()
     return _blocks_for(db, org_id)
+
+
+# --- Blog posts (admin editor) ---
+@router.get("/orgs/{org_id}/blog/posts", response_model=list[BlogPostRow])
+def list_blog_posts(
+    org_id: str,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> list[BlogPost]:
+    require_org(user, org_id)
+    return list(
+        db.execute(
+            select(BlogPost)
+            .where(BlogPost.organization_id == org_id)
+            .order_by(BlogPost.created_at.desc())
+        ).scalars().all()
+    )
+
+
+@router.get("/orgs/{org_id}/blog/posts/{post_id}", response_model=BlogPostOut)
+def get_blog_post(
+    org_id: str,
+    post_id: str,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> BlogPost:
+    require_org(user, org_id)
+    post = db.get(BlogPost, post_id)
+    if post is None or post.organization_id != org_id:
+        raise HTTPException(status_code=404, detail="post not found")
+    return post
+
+
+@router.post("/orgs/{org_id}/blog/posts", response_model=BlogPostOut, status_code=201)
+def create_blog_post(
+    org_id: str,
+    payload: BlogPostCreate,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> BlogPost:
+    require_org(user, org_id)
+    post = BlogPost(
+        organization_id=org_id,
+        title=payload.title,
+        slug=_blog_slug(db, org_id, payload.title),
+        excerpt=(payload.excerpt or "").strip() or None,
+        body=payload.body or "",
+        published=payload.published,
+        published_at=datetime.now(UTC) if payload.published else None,
+    )
+    db.add(post)
+    db.commit()
+    db.refresh(post)
+    return post
+
+
+@router.patch("/orgs/{org_id}/blog/posts/{post_id}", response_model=BlogPostOut)
+def update_blog_post(
+    org_id: str,
+    post_id: str,
+    payload: BlogPostUpdate,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> BlogPost:
+    require_org(user, org_id)
+    post = db.get(BlogPost, post_id)
+    if post is None or post.organization_id != org_id:
+        raise HTTPException(status_code=404, detail="post not found")
+    data = payload.model_dump(exclude_unset=True)
+    if "title" in data and (data["title"] or "").strip():
+        post.title = data["title"].strip()
+    if "excerpt" in data:
+        post.excerpt = (data["excerpt"] or "").strip() or None
+    if "body" in data:
+        post.body = data["body"] or ""
+    if "published" in data and data["published"] is not None:
+        was = post.published
+        post.published = bool(data["published"])
+        if post.published and not was and post.published_at is None:
+            post.published_at = datetime.now(UTC)
+    db.commit()
+    db.refresh(post)
+    return post
+
+
+@router.delete("/orgs/{org_id}/blog/posts/{post_id}", status_code=204)
+def delete_blog_post(
+    org_id: str,
+    post_id: str,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+) -> None:
+    require_org(user, org_id)
+    post = db.get(BlogPost, post_id)
+    if post is None or post.organization_id != org_id:
+        raise HTTPException(status_code=404, detail="post not found")
+    db.delete(post)
+    db.commit()
 
 
 @router.patch("/orgs/{org_id}/site", response_model=SiteContent)

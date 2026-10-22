@@ -192,6 +192,12 @@ export default async function TenantSite({ params }: PageProps<"/sites/[domain]"
         </CardContent>
       </Card>
 
+      <div className="text-center">
+        <a href="/blog" className="text-primary text-sm font-medium hover:underline">
+          Read the blog →
+        </a>
+      </div>
+
       <footer className="text-muted-foreground flex flex-col gap-1 border-t pt-6 text-center text-xs">
         {(tenant.legal_name || tenant.license_number) && (
           <p>

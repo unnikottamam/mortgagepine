@@ -112,6 +112,44 @@ class SiteBlockReorder(BaseModel):
     ids: list[str]
 
 
+class BlogPostRow(BaseModel):
+    """List view (no body) for the in-app editor and public index."""
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    title: str
+    slug: str
+    excerpt: str | None = None
+    published: bool
+    published_at: datetime | None = None
+
+
+class BlogPostOut(BlogPostRow):
+    body: str = ""
+
+
+class BlogPostCreate(BaseModel):
+    title: str
+    excerpt: str | None = None
+    body: str = ""
+    published: bool = False
+
+    @field_validator("title")
+    @classmethod
+    def _title(cls, v: str) -> str:
+        v = (v or "").strip()
+        if not v:
+            raise ValueError("title is required")
+        return v
+
+
+class BlogPostUpdate(BaseModel):
+    title: str | None = None
+    excerpt: str | None = None
+    body: str | None = None
+    published: bool | None = None
+
+
 class SiteContentUpdate(BaseModel):
     site_headline: str | None = None
     site_subheadline: str | None = None
@@ -860,6 +898,7 @@ class OrgSettings(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     name: str
+    slug: str = ""  # tenant key for the public site URL (read-only)
     timezone: str
     work_start_hour: int
     work_end_hour: int

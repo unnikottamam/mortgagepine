@@ -18,6 +18,7 @@ from app.models import (
     ApplicantRole,
     AuditLog,
     AvailabilityBlock,
+    BlogPost,
     ChecklistItem,
     Contact,
     Deal,
@@ -47,7 +48,7 @@ _WIPE_ORDER = [
     SequenceEnrollment, SequenceStep, Sequence, EmailTemplate,
     ChecklistItem, Document, MeetingAttendee, Meeting, Activity,
     DealApplicant, Deal, LeadApplicant, Lead, Task, AvailabilityBlock,
-    SiteBlock, AuditLog, Contact, LandingPage, User, Organization,
+    SiteBlock, BlogPost, AuditLog, Contact, LandingPage, User, Organization,
 ]
 
 
@@ -236,6 +237,23 @@ def main() -> None:
                 ],
             }),
         ])
+
+        # --- A published blog post ---
+        db.add(BlogPost(
+            organization_id="dev-org", title="5 things to know before your first mortgage",
+            slug="first-mortgage-tips",
+            excerpt="A quick primer on down payments, the stress test, and getting pre-approved.",
+            body=(
+                "Buying your first home is exciting — and a little overwhelming. Here are five "
+                "things worth knowing before you start.\n\n"
+                "1. Your down payment can be as little as 5% on the first $500,000.\n"
+                "2. Lenders qualify you at a stress-tested rate, not your contract rate.\n"
+                "3. A pre-approval is free and doesn't affect your credit here.\n"
+                "4. Budget for closing costs — land transfer tax, legal, and more.\n"
+                "5. Talk to a broker early; we shop multiple lenders for you."
+            ),
+            published=True, published_at=now,
+        ))
 
         # --- An upcoming appointment ---
         start = now + timedelta(days=2)

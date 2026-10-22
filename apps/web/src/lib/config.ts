@@ -13,3 +13,8 @@ export const API_URL = process.env.API_URL ?? "http://localhost:8000";
 
 export const APP_ENV = process.env.APP_ENV ?? "development";
 export const IS_PROD = process.env.NODE_ENV === "production";
+
+/** Public URL of a brokerage's tenant site: <slug>.<root> (custom domains differ). */
+export function publicSiteUrl(slug: string): string {
+  return `${IS_PROD ? "https" : "http"}://${slug}.${ROOT_DOMAIN}`;
+}

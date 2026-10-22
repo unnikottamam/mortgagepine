@@ -407,6 +407,25 @@ class SiteBlock(AuditMixin, Base):
     )
 
 
+class BlogPost(AuditMixin, Base):
+    """A post on a broker's public site. Slug is unique per organization."""
+
+    __tablename__ = "blog_posts"
+    __table_args__ = (UniqueConstraint("organization_id", "slug", name="uq_blog_org_slug"),)
+
+    id: Mapped[str] = mapped_column(String, primary_key=True, default=_id)
+    title: Mapped[str] = mapped_column(String)
+    slug: Mapped[str] = mapped_column(String, index=True)
+    excerpt: Mapped[str | None] = mapped_column(Text, nullable=True)
+    body: Mapped[str] = mapped_column(Text, default="")
+    published: Mapped[bool] = mapped_column(Boolean, default=False)
+    published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+    organization_id: Mapped[str] = mapped_column(
+        ForeignKey("organizations.id", ondelete="CASCADE"), index=True
+    )
+
+
 class Meeting(AuditMixin, Base):
     """A scheduled appointment with a contact. Times are floating local wall-clock;
     exported via the iCalendar (ICS) standard — calendar-provider agnostic."""

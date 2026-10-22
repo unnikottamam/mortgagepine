@@ -62,6 +62,17 @@ export type SiteBlock = {
   data: Record<string, unknown>;
 };
 
+export type BlogPostRow = {
+  id: string;
+  title: string;
+  slug: string;
+  excerpt: string | null;
+  published: boolean;
+  published_at: string | null;
+};
+
+export type BlogPost = BlogPostRow & { body: string };
+
 export type Tenant = SiteContent & {
   id: string;
   name: string;
@@ -559,6 +570,7 @@ export type AuditPage = {
 
 export type OrgSettings = {
   name: string;
+  slug: string;
   timezone: string;
   work_start_hour: number;
   work_end_hour: number;
@@ -728,6 +740,34 @@ export const api = {
 
   getTenantBlocks: (key: string) =>
     apiGet<SiteBlock[]>(`/v1/tenants/by-key/${encodeURIComponent(key)}/site-blocks`, [], {}),
+
+  // --- Blog ---
+  getBlogPosts: (orgId: string) =>
+    apiGet<BlogPostRow[]>(`/v1/orgs/${orgId}/blog/posts`, [], { auth: true }),
+
+  getBlogPost: (orgId: string, id: string) =>
+    apiGet<BlogPost | null>(`/v1/orgs/${orgId}/blog/posts/${id}`, null, { auth: true }),
+
+  createBlogPost: (orgId: string, data: { title: string; excerpt?: string; body?: string; published?: boolean }) =>
+    apiPostAuth<BlogPost>(`/v1/orgs/${orgId}/blog/posts`, data),
+
+  updateBlogPost: (
+    orgId: string,
+    id: string,
+    data: { title?: string; excerpt?: string; body?: string; published?: boolean },
+  ) => apiPatch<BlogPost>(`/v1/orgs/${orgId}/blog/posts/${id}`, data),
+
+  deleteBlogPost: (orgId: string, id: string) =>
+    apiDelete(`/v1/orgs/${orgId}/blog/posts/${id}`),
+
+  getTenantBlog: (key: string) =>
+    apiGet<BlogPostRow[]>(`/v1/tenants/by-key/${encodeURIComponent(key)}/blog`, [], {}),
+
+  getTenantBlogPost: (key: string, slug: string) =>
+    apiGet<BlogPost | null>(
+      `/v1/tenants/by-key/${encodeURIComponent(key)}/blog/${encodeURIComponent(slug)}`,
+      null, {},
+    ),
 
   getTenantByKey: (key: string) =>
     apiGet<Tenant | null>(`/v1/tenants/by-key/${encodeURIComponent(key)}`, null),
@@ -1266,6 +1306,7 @@ export const api = {
       `/v1/orgs/${orgId}/settings`,
       {
         name: "",
+        slug: "",
         timezone: "America/Toronto",
         work_start_hour: 9,
         work_end_hour: 17,

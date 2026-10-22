@@ -9,6 +9,7 @@ import {
   type SiteBlockKind,
   type SiteContent,
 } from "@/lib/api";
+import { publicSiteUrl } from "@/lib/config";
 import { getCurrentUser } from "@/lib/session";
 import { cn } from "@/lib/utils";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -16,6 +17,7 @@ import { Label } from "@/components/ui/label";
 import SettingsForm from "./SettingsForm";
 import SiteForm from "./SiteForm";
 import BlocksEditor from "./BlocksEditor";
+import BlogManager from "./BlogManager";
 import CommissionForm from "./CommissionForm";
 import SignatureForm from "./SignatureForm";
 import SocialForm from "./SocialForm";
@@ -30,6 +32,7 @@ export const dynamic = "force-dynamic";
 const BASE_TABS = [
   { key: "profile", label: "My profile" },
   { key: "website", label: "Public website" },
+  { key: "blog", label: "Blog" },
   { key: "calendar", label: "Calendar & booking" },
   { key: "commission", label: "Commission" },
   { key: "social", label: "Social & links" },
@@ -58,6 +61,8 @@ export default async function SettingsPage({ searchParams }: PageProps<"/app/set
     api.getMyProfile(),
     api.getSiteBlocks(orgId),
   ]);
+  const blogPosts = await api.getBlogPosts(orgId);
+  const siteUrl = settings.slug ? publicSiteUrl(settings.slug) : "";
 
   async function save(data: Partial<OrgSettings>): Promise<boolean> {
     "use server";
@@ -157,6 +162,38 @@ export default async function SettingsPage({ searchParams }: PageProps<"/app/set
     const res = await api.reorderSiteBlocks(u.organizationId, ids);
     revalidatePath("/settings");
     return res !== null;
+  }
+
+  type PostFull = { id: string; title: string; excerpt: string | null; body: string; published: boolean };
+  async function createPost(d: { title: string; excerpt?: string; body?: string; published?: boolean }): Promise<PostFull | null> {
+    "use server";
+    const u = await getCurrentUser();
+    if (!u) return null;
+    const res = await api.createBlogPost(u.organizationId, d);
+    revalidatePath("/settings");
+    return res;
+  }
+  async function updatePost(id: string, d: { title?: string; excerpt?: string; body?: string; published?: boolean }): Promise<boolean> {
+    "use server";
+    const u = await getCurrentUser();
+    if (!u) return false;
+    const res = await api.updateBlogPost(u.organizationId, id, d);
+    revalidatePath("/settings");
+    return res !== null;
+  }
+  async function removePost(id: string): Promise<boolean> {
+    "use server";
+    const u = await getCurrentUser();
+    if (!u) return false;
+    const ok = await api.deleteBlogPost(u.organizationId, id);
+    revalidatePath("/settings");
+    return ok;
+  }
+  async function loadPost(id: string): Promise<PostFull | null> {
+    "use server";
+    const u = await getCurrentUser();
+    if (!u) return null;
+    return api.getBlogPost(u.organizationId, id);
   }
 
   async function saveSite(data: Partial<SiteContent>): Promise<boolean> {
@@ -277,6 +314,26 @@ export default async function SettingsPage({ searchParams }: PageProps<"/app/set
 
           {active.key === "website" && (
             <>
+              {siteUrl && (
+                <div className="bg-muted/40 flex flex-col gap-1.5 rounded-lg border p-3 text-sm">
+                  <span className="font-medium">Your public site</span>
+                  <a href={siteUrl} target="_blank" rel="noreferrer" className="text-primary w-fit break-all hover:underline">
+                    {siteUrl}
+                  </a>
+                  <span className="text-muted-foreground text-xs">
+                    Individual pages:{" "}
+                    <a href={siteUrl} target="_blank" rel="noreferrer" className="hover:underline">Home</a>
+                    {" · "}
+                    <a href={`${siteUrl}/blog`} target="_blank" rel="noreferrer" className="hover:underline">Blog</a>
+                    {blogPosts.filter((p) => p.published).map((p) => (
+                      <span key={p.id}>
+                        {" · "}
+                        <a href={`${siteUrl}/blog/${p.slug}`} target="_blank" rel="noreferrer" className="hover:underline">{p.title}</a>
+                      </span>
+                    ))}
+                  </span>
+                </div>
+              )}
               <SiteForm
                 site={site}
                 save={saveSite}
@@ -296,6 +353,17 @@ export default async function SettingsPage({ searchParams }: PageProps<"/app/set
                 />
               </div>
             </>
+          )}
+
+          {active.key === "blog" && (
+            <BlogManager
+              posts={blogPosts}
+              siteUrl={siteUrl}
+              create={createPost}
+              update={updatePost}
+              remove={removePost}
+              load={loadPost}
+            />
           )}
 
           {active.key === "calendar" && (
