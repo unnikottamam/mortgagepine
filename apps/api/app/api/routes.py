@@ -3190,6 +3190,22 @@ def calc_renewal(data: calculators.RenewalIn) -> dict:
         raise HTTPException(status_code=422, detail=str(err)) from err
 
 
+@router.post("/calc/bridge")
+def calc_bridge(data: calculators.BridgeIn) -> dict:
+    """Cost of short-term bridge financing (daily interest + admin fee)."""
+    if data.amount <= 0 or data.days <= 0:
+        raise HTTPException(status_code=422, detail="amount and days must be positive")
+    return dataclasses.asdict(calculators.bridge_cost(data))
+
+
+@router.post("/calc/rental-cashflow")
+def calc_rental_cashflow(data: calculators.RentalCashflowIn) -> dict:
+    """Rental cash flow, cap rate and cash-on-cash return for an investment property."""
+    if data.purchase_price <= 0:
+        raise HTTPException(status_code=422, detail="purchase price must be positive")
+    return dataclasses.asdict(calculators.rental_cashflow(data))
+
+
 @router.post("/calc/rent-vs-buy")
 def calc_rent_vs_buy(data: calculators.RentVsBuyIn) -> dict:
     """Net-worth comparison of renting vs buying over a horizon."""

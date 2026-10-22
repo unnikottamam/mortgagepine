@@ -200,3 +200,35 @@ def test_estimate_closing_conventional_no_premium():
     assert r["insured"] is False
     assert r["cmhc_premium"] == 0
     assert r["land_transfer_tax"] == 0.0
+
+
+def test_bridge_cost_simple_daily_interest():
+    from app.services.calculators import BridgeIn, bridge_cost
+    r = bridge_cost(BridgeIn(amount=300_000, annual_rate=0.09, days=45, admin_fee=500))
+    expected_interest = round(300_000 * 0.09 / 365 * 45, 2)
+    assert r.interest == expected_interest
+    assert r.total_cost == round(expected_interest + 500, 2)
+
+
+def test_rental_cashflow_noi_cap_rate_and_coc():
+    from app.services.calculators import RentalCashflowIn, rental_cashflow
+    r = rental_cashflow(RentalCashflowIn(
+        purchase_price=500_000, down_payment=125_000, monthly_rent=3_000,
+        mortgage_rate=0.05, amortization_years=30, vacancy_rate=0.03,
+        operating_costs_monthly=800, closing_costs=10_000,
+    ))
+    # NOI = (36000 - 3%) - 9600 opex
+    assert r.gross_annual_rent == 36_000
+    assert r.noi == round(36_000 * 0.97 - 9_600, 2)
+    assert r.cap_rate == round(r.noi / 500_000, 4)
+    assert r.cash_invested == 135_000
+    assert r.cash_on_cash_return is not None
+
+
+def test_rental_cashflow_negative_when_overleveraged():
+    from app.services.calculators import RentalCashflowIn, rental_cashflow
+    r = rental_cashflow(RentalCashflowIn(
+        purchase_price=800_000, down_payment=160_000, monthly_rent=2_000,
+        operating_costs_monthly=1_000,
+    ))
+    assert r.monthly_cash_flow < 0  # rent doesn't cover costs + mortgage

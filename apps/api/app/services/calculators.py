@@ -100,6 +100,26 @@ class RenewalIn:
 
 
 @dataclass
+class BridgeIn:
+    amount: float
+    annual_rate: float = 0.09
+    days: int = 30
+    admin_fee: float = 500.0  # lender set-up / admin fee (plus legal, often)
+
+
+@dataclass
+class RentalCashflowIn:
+    purchase_price: float
+    down_payment: float
+    monthly_rent: float
+    mortgage_rate: float = 0.05
+    amortization_years: int = 30
+    vacancy_rate: float = 0.03  # fraction of gross rent lost to vacancy
+    operating_costs_monthly: float = 0.0  # tax + insurance + maintenance + mgmt + condo
+    closing_costs: float = 0.0  # added to cash invested for cash-on-cash
+
+
+@dataclass
 class RentVsBuyIn:
     monthly_rent: float
     home_price: float
@@ -526,6 +546,85 @@ def renewal(data: RenewalIn) -> RenewalResult:
         balance_end_offer=round(bal_offer, 2),
         frequency=data.frequency,
         notes=notes,
+    )
+
+
+@dataclass
+class BridgeResult:
+    amount: float
+    annual_rate: float
+    days: int
+    daily_interest: float
+    interest: float
+    admin_fee: float
+    total_cost: float
+    notes: list[str] = field(default_factory=list)
+
+
+def bridge_cost(data: BridgeIn) -> BridgeResult:
+    """Cost of short-term bridge financing — simple daily interest + admin fee."""
+    daily = data.amount * data.annual_rate / 365
+    interest = daily * data.days
+    return BridgeResult(
+        amount=round(data.amount, 2),
+        annual_rate=data.annual_rate,
+        days=data.days,
+        daily_interest=round(daily, 2),
+        interest=round(interest, 2),
+        admin_fee=round(data.admin_fee, 2),
+        total_cost=round(interest + data.admin_fee, 2),
+        notes=[
+            "ESTIMATE ONLY — simple daily interest; lenders may add legal/discharge fees.",
+            "Bridge loans are secured against your existing home's equity.",
+        ],
+    )
+
+
+@dataclass
+class RentalCashflowResult:
+    gross_annual_rent: float
+    vacancy_loss: float
+    effective_gross_income: float
+    operating_costs_annual: float
+    noi: float  # net operating income (before debt service)
+    cap_rate: float  # NOI / purchase price
+    mortgage_payment_monthly: float
+    annual_debt_service: float
+    monthly_cash_flow: float
+    annual_cash_flow: float
+    cash_invested: float
+    cash_on_cash_return: float | None  # annual cash flow / cash invested
+    notes: list[str] = field(default_factory=list)
+
+
+def rental_cashflow(data: RentalCashflowIn) -> RentalCashflowResult:
+    """Investor view of a rental: NOI, cap rate, monthly cash flow after the
+    mortgage, and cash-on-cash return."""
+    gross = data.monthly_rent * 12
+    vacancy = gross * min(max(data.vacancy_rate, 0.0), 1.0)
+    egi = gross - vacancy
+    opex = data.operating_costs_monthly * 12
+    noi = egi - opex
+    mort = max(0.0, data.purchase_price - data.down_payment)
+    pmt = payment(mort, data.mortgage_rate, data.amortization_years, "monthly").payment
+    ads = pmt * 12
+    annual_cf = noi - ads
+    cash_in = data.down_payment + data.closing_costs
+    coc = (annual_cf / cash_in) if cash_in > 0 else None
+    return RentalCashflowResult(
+        gross_annual_rent=round(gross, 2),
+        vacancy_loss=round(vacancy, 2),
+        effective_gross_income=round(egi, 2),
+        operating_costs_annual=round(opex, 2),
+        noi=round(noi, 2),
+        cap_rate=round(noi / data.purchase_price, 4) if data.purchase_price > 0 else 0.0,
+        mortgage_payment_monthly=pmt,
+        annual_debt_service=round(ads, 2),
+        monthly_cash_flow=round(annual_cf / 12, 2),
+        annual_cash_flow=round(annual_cf, 2),
+        cash_invested=round(cash_in, 2),
+        cash_on_cash_return=round(coc, 4) if coc is not None else None,
+        notes=["ESTIMATE ONLY — operating costs and vacancy vary by property and market."],
     )
 
 

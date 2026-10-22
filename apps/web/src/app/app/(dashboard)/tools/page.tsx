@@ -1,8 +1,10 @@
 import { api } from "@/lib/api";
 import type {
   AmortizationResult,
+  BridgeResult,
   ClosingCostsResult,
   DscrResult,
+  RentalCashflowResult,
   LandTransferResult,
   LtvResult,
   PaymentInput,
@@ -83,6 +85,20 @@ export default async function ToolsPage({ searchParams }: PageProps<"/app/tools"
     "use server";
     return api.calcRenewal(input);
   }
+  async function bridge(input: {
+    amount: number; annual_rate: number; days: number; admin_fee?: number;
+  }): Promise<BridgeResult | null> {
+    "use server";
+    return api.calcBridge(input);
+  }
+  async function rentalCashflow(input: {
+    purchase_price: number; down_payment: number; monthly_rent: number;
+    mortgage_rate?: number; amortization_years?: number; vacancy_rate?: number;
+    operating_costs_monthly?: number; closing_costs?: number;
+  }): Promise<RentalCashflowResult | null> {
+    "use server";
+    return api.calcRentalCashflow(input);
+  }
   async function rentVsBuy(input: {
     monthly_rent: number; home_price: number; down_payment: number;
     mortgage_rate?: number; amortization_years?: number; horizon_years: number;
@@ -121,6 +137,8 @@ export default async function ToolsPage({ searchParams }: PageProps<"/app/tools"
         renewal={renewal}
         rentVsBuy={rentVsBuy}
         closingCosts={closingCosts}
+        bridge={bridge}
+        rentalCashflow={rentalCashflow}
         segments={catalog.segments}
         initialSegment={initialSegment}
       />

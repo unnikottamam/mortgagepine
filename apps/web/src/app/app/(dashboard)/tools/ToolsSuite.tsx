@@ -5,8 +5,10 @@ import Link from "next/link";
 import { toast } from "sonner";
 import type {
   AmortizationResult,
+  BridgeResult,
   ClosingCostsResult,
   DscrResult,
+  RentalCashflowResult,
   LandTransferResult,
   LtvResult,
   MortgageSegment,
@@ -51,11 +53,13 @@ const TABS = [
   { key: "refinance", label: "Refinance" },
   { key: "renewal", label: "Renewal" },
   { key: "rentbuy", label: "Rent vs buy" },
+  { key: "rental", label: "Rental cash flow" },
   { key: "prepayment", label: "Prepayment penalty" },
   { key: "ltt", label: "Land transfer tax" },
   { key: "closing", label: "Closing costs" },
   { key: "dscr", label: "Commercial (DSCR)" },
   { key: "ltv", label: "Equity / LTV" },
+  { key: "bridge", label: "Bridge" },
 ] as const;
 
 // Which calculator tab fits a segment's qualifying method. Income-qualified
@@ -93,6 +97,8 @@ export default function ToolsSuite({
   renewal,
   rentVsBuy,
   closingCosts,
+  bridge,
+  rentalCashflow,
   segments,
   initialSegment,
 }: {
@@ -129,6 +135,12 @@ export default function ToolsSuite({
     price: number; down_payment: number; province?: string;
     first_time_buyer?: boolean; toronto?: boolean;
   }) => Promise<ClosingCostsResult | null>;
+  bridge: (i: { amount: number; annual_rate: number; days: number; admin_fee?: number }) => Promise<BridgeResult | null>;
+  rentalCashflow: (i: {
+    purchase_price: number; down_payment: number; monthly_rent: number;
+    mortgage_rate?: number; amortization_years?: number; vacancy_rate?: number;
+    operating_costs_monthly?: number; closing_costs?: number;
+  }) => Promise<RentalCashflowResult | null>;
   segments: MortgageSegment[];
   initialSegment?: string;
 }) {
@@ -220,11 +232,13 @@ export default function ToolsSuite({
       {tab === "refinance" && <RefinanceTool run={refinance} />}
       {tab === "renewal" && <RenewalTool run={renewal} />}
       {tab === "rentbuy" && <RentVsBuyTool run={rentVsBuy} />}
+      {tab === "rental" && <RentalTool run={rentalCashflow} />}
       {tab === "prepayment" && <PrepaymentTool run={prepayment} />}
       {tab === "ltt" && <LttTool run={landTransfer} />}
       {tab === "closing" && <ClosingTool run={closingCosts} />}
       {tab === "dscr" && <DscrTool key={`dscr-${segment}`} run={dscr} initialMinDscr={seedMinDscr} />}
       {tab === "ltv" && <LtvTool key={`ltv-${segment}`} run={ltv} initialMaxLtv={seedMaxLtv} />}
+      {tab === "bridge" && <BridgeTool run={bridge} />}
     </div>
   );
 }
@@ -552,6 +566,132 @@ function ClosingTool({
                 </tbody>
               </table>
             </div>
+          </>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+function RentalTool({
+  run,
+}: {
+  run: (i: {
+    purchase_price: number; down_payment: number; monthly_rent: number;
+    mortgage_rate?: number; amortization_years?: number; vacancy_rate?: number;
+    operating_costs_monthly?: number; closing_costs?: number;
+  }) => Promise<RentalCashflowResult | null>;
+}) {
+  const [pending, start] = useTransition();
+  const [f, setF] = useState({
+    price: "600000", down: "150000", rent: "3000", rate: "5.0", amort: "30",
+    vac: "3", opex: "900", closing: "12000",
+  });
+  const [res, setRes] = useState<RentalCashflowResult | null>(null);
+
+  function go() {
+    start(async () => {
+      const r = await run({
+        purchase_price: Number(f.price),
+        down_payment: Number(f.down),
+        monthly_rent: Number(f.rent),
+        mortgage_rate: Number(f.rate) / 100,
+        amortization_years: Number(f.amort),
+        vacancy_rate: Number(f.vac) / 100,
+        operating_costs_monthly: Number(f.opex) || 0,
+        closing_costs: Number(f.closing) || 0,
+      });
+      if (r) setRes(r);
+      else toast.error("Check your inputs.");
+    });
+  }
+
+  return (
+    <Card>
+      <CardContent className="flex flex-col gap-4">
+        <p className="text-muted-foreground text-sm">
+          Investor view of a rental property — net operating income, cap rate, monthly cash flow
+          after the mortgage, and cash-on-cash return. Operating costs = tax + insurance +
+          maintenance + management + condo fees.
+        </p>
+        <div className="grid gap-3 sm:grid-cols-4">
+          <Field label="Purchase price" value={f.price} onChange={(v) => setF({ ...f, price: v })} />
+          <Field label="Down payment" value={f.down} onChange={(v) => setF({ ...f, down: v })} />
+          <Field label="Monthly rent" value={f.rent} onChange={(v) => setF({ ...f, rent: v })} />
+          <Field label="Mortgage rate (%)" value={f.rate} onChange={(v) => setF({ ...f, rate: v })} />
+          <Field label="Amortization (yrs)" value={f.amort} onChange={(v) => setF({ ...f, amort: v })} />
+          <Field label="Vacancy (%)" value={f.vac} onChange={(v) => setF({ ...f, vac: v })} />
+          <Field label="Operating costs ($/mo)" value={f.opex} onChange={(v) => setF({ ...f, opex: v })} />
+          <Field label="Closing costs" value={f.closing} onChange={(v) => setF({ ...f, closing: v })} />
+        </div>
+        <Button className="w-fit" onClick={go} disabled={pending}>Calculate</Button>
+        {res && (
+          <>
+            <div className="grid gap-3 sm:grid-cols-3">
+              <Stat
+                label="Monthly cash flow"
+                value={money2.format(res.monthly_cash_flow)}
+                sub={res.monthly_cash_flow >= 0 ? "positive" : "negative"}
+              />
+              <Stat label="Cap rate" value={`${(res.cap_rate * 100).toFixed(2)}%`} sub={`NOI ${money.format(res.noi)}/yr`} />
+              <Stat
+                label="Cash-on-cash"
+                value={res.cash_on_cash_return != null ? `${(res.cash_on_cash_return * 100).toFixed(2)}%` : "—"}
+                sub={`on ${money.format(res.cash_invested)} invested`}
+              />
+            </div>
+            {res.notes.map((n, i) => <p key={i} className="text-muted-foreground text-xs">{n}</p>)}
+          </>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+function BridgeTool({
+  run,
+}: {
+  run: (i: { amount: number; annual_rate: number; days: number; admin_fee?: number }) => Promise<BridgeResult | null>;
+}) {
+  const [pending, start] = useTransition();
+  const [f, setF] = useState({ amount: "300000", rate: "9.0", days: "45", fee: "500" });
+  const [res, setRes] = useState<BridgeResult | null>(null);
+
+  function go() {
+    start(async () => {
+      const r = await run({
+        amount: Number(f.amount),
+        annual_rate: Number(f.rate) / 100,
+        days: Number(f.days),
+        admin_fee: Number(f.fee) || 0,
+      });
+      if (r) setRes(r);
+      else toast.error("Check your inputs.");
+    });
+  }
+
+  return (
+    <Card>
+      <CardContent className="flex flex-col gap-4">
+        <p className="text-muted-foreground text-sm">
+          Cost of short-term bridge financing to cover a buy-before-sell closing gap — simple
+          daily interest plus the lender&apos;s admin fee.
+        </p>
+        <div className="grid gap-3 sm:grid-cols-4">
+          <Field label="Bridge amount" value={f.amount} onChange={(v) => setF({ ...f, amount: v })} />
+          <Field label="Rate (%)" value={f.rate} onChange={(v) => setF({ ...f, rate: v })} />
+          <Field label="Days" value={f.days} onChange={(v) => setF({ ...f, days: v })} />
+          <Field label="Admin fee" value={f.fee} onChange={(v) => setF({ ...f, fee: v })} />
+        </div>
+        <Button className="w-fit" onClick={go} disabled={pending}>Calculate</Button>
+        {res && (
+          <>
+            <div className="grid gap-3 sm:grid-cols-3">
+              <Stat label="Interest" value={money2.format(res.interest)} sub={`${money2.format(res.daily_interest)}/day`} />
+              <Stat label="Admin fee" value={money2.format(res.admin_fee)} />
+              <Stat label="Total cost" value={money2.format(res.total_cost)} sub={`${res.days} days`} />
+            </div>
+            {res.notes.map((n, i) => <p key={i} className="text-muted-foreground text-xs">{n}</p>)}
           </>
         )}
       </CardContent>

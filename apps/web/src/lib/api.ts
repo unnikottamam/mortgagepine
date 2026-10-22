@@ -176,6 +176,33 @@ export type RenewalResult = {
   notes: string[];
 };
 
+export type BridgeResult = {
+  amount: number;
+  annual_rate: number;
+  days: number;
+  daily_interest: number;
+  interest: number;
+  admin_fee: number;
+  total_cost: number;
+  notes: string[];
+};
+
+export type RentalCashflowResult = {
+  gross_annual_rent: number;
+  vacancy_loss: number;
+  effective_gross_income: number;
+  operating_costs_annual: number;
+  noi: number;
+  cap_rate: number;
+  mortgage_payment_monthly: number;
+  annual_debt_service: number;
+  monthly_cash_flow: number;
+  annual_cash_flow: number;
+  cash_invested: number;
+  cash_on_cash_return: number | null;
+  notes: string[];
+};
+
 export type RentVsBuyYear = { year: number; buy_net: number; rent_net: number };
 
 export type RentVsBuyResult = {
@@ -875,6 +902,15 @@ export const api = {
     balance: number; remaining_amortization_years: number; term_years: number;
     offer_rate: number; market_rate?: number; frequency?: string;
   }) => apiPost<RenewalResult>(`/v1/calc/renewal`, input),
+
+  calcBridge: (input: { amount: number; annual_rate: number; days: number; admin_fee?: number }) =>
+    apiPost<BridgeResult>(`/v1/calc/bridge`, input),
+
+  calcRentalCashflow: (input: {
+    purchase_price: number; down_payment: number; monthly_rent: number;
+    mortgage_rate?: number; amortization_years?: number; vacancy_rate?: number;
+    operating_costs_monthly?: number; closing_costs?: number;
+  }) => apiPost<RentalCashflowResult>(`/v1/calc/rental-cashflow`, input),
 
   calcRentVsBuy: (input: {
     monthly_rent: number; home_price: number; down_payment: number;
