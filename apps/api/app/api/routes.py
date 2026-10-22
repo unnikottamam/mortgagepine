@@ -54,6 +54,7 @@ from app.models import (
     SequenceStep,
     SequenceTrigger,
     SiteBlock,
+    SitePage,
     Task,
     User,
 )
@@ -132,6 +133,8 @@ from app.schemas import (
     SiteBlockUpdate,
     SiteContent,
     SiteContentUpdate,
+    SitePageOut,
+    SitePageSave,
     TaskCreate,
     TaskRow,
     TaskUpdate,
@@ -3011,6 +3014,111 @@ def get_tenant_agent_site(key: str, slug: str, db: Session = Depends(get_db)) ->
         blocks=[SiteBlockOut.model_validate(b) for b in blocks],
         brokerage_name=org.name, brokerage_license=org.license_number, province=org.province,
     )
+
+
+# --- Visual-builder pages (Puck documents) ---
+def _get_or_make_page(db: Session, org_id: str, user_id: str | None) -> SitePage:
+    page = db.execute(
+        select(SitePage).where(
+            SitePage.organization_id == org_id,
+            SitePage.user_id == user_id,
+            SitePage.slug == "home",
+        )
+    ).scalar_one_or_none()
+    if page is None:
+        page = SitePage(organization_id=org_id, user_id=user_id, slug="home", data={})
+        db.add(page)
+        db.commit()
+        db.refresh(page)
+    return page
+
+
+def _save_page(db: Session, page: SitePage, payload: SitePageSave) -> SitePage:
+    page.data = payload.data
+    if payload.title is not None:
+        page.title = payload.title.strip() or None
+    if payload.published is not None:
+        page.published = payload.published
+    db.commit()
+    db.refresh(page)
+    return page
+
+
+@router.get("/orgs/{org_id}/site/page", response_model=SitePageOut)
+def get_site_page(
+    org_id: str, db: Session = Depends(get_db), user: User = Depends(get_current_user),
+) -> SitePage:
+    require_org(user, org_id)
+    return _get_or_make_page(db, org_id, None)
+
+
+@router.put("/orgs/{org_id}/site/page", response_model=SitePageOut)
+def save_site_page(
+    org_id: str, payload: SitePageSave,
+    db: Session = Depends(get_db), user: User = Depends(get_current_user),
+) -> SitePage:
+    require_org(user, org_id)
+    return _save_page(db, _get_or_make_page(db, org_id, None), payload)
+
+
+@router.get("/users/me/site/page", response_model=SitePageOut)
+def get_my_site_page(
+    db: Session = Depends(get_db), user: User = Depends(get_current_user),
+) -> SitePage:
+    return _get_or_make_page(db, user.organization_id, user.id)
+
+
+@router.put("/users/me/site/page", response_model=SitePageOut)
+def save_my_site_page(
+    payload: SitePageSave,
+    db: Session = Depends(get_db), user: User = Depends(get_current_user),
+) -> SitePage:
+    _require_agent_site(db, user)
+    return _save_page(db, _get_or_make_page(db, user.organization_id, user.id), payload)
+
+
+def _published_page(db: Session, org_id: str, user_id: str | None) -> SitePage | None:
+    return db.execute(
+        select(SitePage).where(
+            SitePage.organization_id == org_id,
+            SitePage.user_id == user_id,
+            SitePage.slug == "home",
+            SitePage.published.is_(True),
+        )
+    ).scalar_one_or_none()
+
+
+@router.get("/tenants/by-key/{key}/page", response_model=SitePageOut | None)
+def get_tenant_page(key: str, db: Session = Depends(get_db)) -> SitePage | None:
+    """PUBLIC: the brokerage's built home page (None => fall back to blocks)."""
+    org = db.execute(
+        select(Organization).where(
+            or_(Organization.slug == key, Organization.custom_domain == key)
+        )
+    ).scalar_one_or_none()
+    if org is None:
+        return None
+    page = _published_page(db, org.id, None)
+    return page if (page and page.data.get("content")) else None
+
+
+@router.get("/tenants/by-key/{key}/team/{slug}/page", response_model=SitePageOut | None)
+def get_tenant_agent_page(key: str, slug: str, db: Session = Depends(get_db)) -> SitePage | None:
+    """PUBLIC: an agent's built home page (None => fall back to profile+blocks)."""
+    org = db.execute(
+        select(Organization).where(
+            or_(Organization.slug == key, Organization.custom_domain == key)
+        )
+    ).scalar_one_or_none()
+    if org is None:
+        return None
+    agent = db.execute(
+        select(User).where(User.organization_id == org.id, User.site_slug == slug)
+    ).scalar_one_or_none()
+    if agent is None:
+        return None
+    page = _published_page(db, org.id, agent.id)
+    return page if (page and page.data.get("content")) else None
 
 
 # --- Blog posts (admin editor) ---

@@ -355,6 +355,15 @@ export default async function SettingsPage({ searchParams }: PageProps<"/app/set
 
           {active.key === "website" && (
             <>
+              <div className="border-primary/30 bg-primary/5 flex items-center justify-between gap-3 rounded-lg border p-3">
+                <div className="text-sm">
+                  <p className="font-medium">Visual site builder</p>
+                  <p className="text-muted-foreground text-xs">Drag-and-drop design for your brokerage home page.</p>
+                </div>
+                <Link href="/site-builder" className="bg-primary text-primary-foreground shrink-0 rounded-lg px-4 py-2 text-sm font-medium">
+                  Open builder
+                </Link>
+              </div>
               {siteUrl && (
                 <div className="bg-muted/40 flex flex-col gap-1.5 rounded-lg border p-3 text-sm">
                   <span className="font-medium">Your public site</span>

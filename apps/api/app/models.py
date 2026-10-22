@@ -439,6 +439,30 @@ class BlogPost(AuditMixin, Base):
     )
 
 
+class SitePage(AuditMixin, Base):
+    """A visual-builder page (Puck document stored as JSON) for a brokerage site
+    (user_id NULL) or an individual agent site (user_id set). One row per page;
+    `data` is the Puck `Data` object. v1 uses a single 'home' page per owner."""
+
+    __tablename__ = "site_pages"
+    __table_args__ = (
+        UniqueConstraint("organization_id", "user_id", "slug", name="uq_site_page_owner_slug"),
+    )
+
+    id: Mapped[str] = mapped_column(String, primary_key=True, default=_id)
+    slug: Mapped[str] = mapped_column(String, default="home")
+    title: Mapped[str | None] = mapped_column(String, nullable=True)
+    data: Mapped[dict] = mapped_column(JSON, default=dict)  # Puck Data (content/root/zones)
+    published: Mapped[bool] = mapped_column(Boolean, default=True, server_default="true")
+
+    organization_id: Mapped[str] = mapped_column(
+        ForeignKey("organizations.id", ondelete="CASCADE"), index=True
+    )
+    user_id: Mapped[str | None] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), nullable=True, index=True
+    )
+
+
 class Meeting(AuditMixin, Base):
     """A scheduled appointment with a contact. Times are floating local wall-clock;
     exported via the iCalendar (ICS) standard — calendar-provider agnostic."""

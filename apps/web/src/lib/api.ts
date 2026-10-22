@@ -64,6 +64,14 @@ export type SiteBlock = {
   data: Record<string, unknown>;
 };
 
+export type SitePage = {
+  id: string;
+  slug: string;
+  title: string | null;
+  data: Record<string, unknown>; // Puck Data (content/root/zones)
+  published: boolean;
+};
+
 export type BlogPostRow = {
   id: string;
   title: string;
@@ -757,6 +765,24 @@ async function apiPatch<T>(path: string, body: unknown): Promise<T | null> {
   }
 }
 
+async function apiPut<T>(path: string, body: unknown): Promise<T | null> {
+  try {
+    const res = await fetch(`${API_URL}${path}`, {
+      method: "PUT",
+      headers: {
+        "content-type": "application/json",
+        accept: "application/json",
+        ...(await authHeader()),
+      },
+      body: JSON.stringify(body),
+    });
+    if (!res.ok) return null;
+    return (await res.json()) as T;
+  } catch {
+    return null;
+  }
+}
+
 export const api = {
   getSiteBlocks: (orgId: string) =>
     apiGet<SiteBlock[]>(`/v1/orgs/${orgId}/site/blocks`, [], { auth: true }),
@@ -778,6 +804,23 @@ export const api = {
 
   getTenantBlocks: (key: string) =>
     apiGet<SiteBlock[]>(`/v1/tenants/by-key/${encodeURIComponent(key)}/site-blocks`, [], {}),
+
+  // --- Visual builder (Puck) pages ---
+  getSitePage: (orgId: string) =>
+    apiGet<SitePage | null>(`/v1/orgs/${orgId}/site/page`, null, { auth: true }),
+  saveSitePage: (orgId: string, data: { data: Record<string, unknown>; title?: string; published?: boolean }) =>
+    apiPut<SitePage>(`/v1/orgs/${orgId}/site/page`, data),
+  getMySitePage: () =>
+    apiGet<SitePage | null>(`/v1/users/me/site/page`, null, { auth: true }),
+  saveMySitePage: (data: { data: Record<string, unknown>; title?: string; published?: boolean }) =>
+    apiPut<SitePage>(`/v1/users/me/site/page`, data),
+  getTenantPage: (key: string) =>
+    apiGet<SitePage | null>(`/v1/tenants/by-key/${encodeURIComponent(key)}/page`, null, {}),
+  getTenantAgentPage: (key: string, slug: string) =>
+    apiGet<SitePage | null>(
+      `/v1/tenants/by-key/${encodeURIComponent(key)}/team/${encodeURIComponent(slug)}/page`,
+      null, {},
+    ),
 
   // --- Individual agent site (the agent edits their own blocks) ---
   getMySiteBlocks: () =>

@@ -154,6 +154,22 @@ class BlogPostUpdate(BaseModel):
     published: bool | None = None
 
 
+class SitePageOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    slug: str
+    title: str | None = None
+    data: dict
+    published: bool
+
+
+class SitePageSave(BaseModel):
+    data: dict
+    title: str | None = None
+    published: bool | None = None
+
+
 class SiteContentUpdate(BaseModel):
     site_headline: str | None = None
     site_subheadline: str | None = None

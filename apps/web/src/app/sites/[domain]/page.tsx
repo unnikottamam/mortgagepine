@@ -10,6 +10,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import PublicEstimator from "./PublicEstimator";
 import PublicCalculators from "./PublicCalculators";
 import PublicBlocks from "./PublicBlocks";
+import PuckRender from "./PuckRender";
 import StructuredData from "./StructuredData";
 import ContactRequestForm from "./ContactRequestForm";
 import BookingWidget from "./BookingWidget";
@@ -54,6 +55,7 @@ export default async function TenantSite({ params }: PageProps<"/sites/[domain]"
   if (!tenant) notFound();
   const orgId = tenant.id;
   const blocks = await api.getTenantBlocks(decodeURIComponent(domain));
+  const builtPage = await api.getTenantPage(decodeURIComponent(domain));
   const host = (await headers()).get("host") ?? "";
   const siteUrl = host ? `${IS_PROD ? "https" : "http"}://${host}` : undefined;
   const accent = tenant.theme && typeof tenant.theme.accent === "string" ? tenant.theme.accent : null;
@@ -182,7 +184,7 @@ export default async function TenantSite({ params }: PageProps<"/sites/[domain]"
         capture={captureCalcLead}
       />
 
-      <PublicBlocks blocks={blocks} />
+      {builtPage ? <PuckRender data={builtPage.data} /> : <PublicBlocks blocks={blocks} />}
 
       <BookingWidget orgName={tenant.name} loadSlots={loadSlots} book={book} />
 

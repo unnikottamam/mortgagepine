@@ -16,6 +16,7 @@ import {
   ScrollText,
   Building2,
   Percent,
+  LayoutTemplate,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -29,6 +30,7 @@ const ITEMS = [
   { label: "Reports", href: "/reports", icon: BarChart3 },
   { label: "Estimator", href: "/qualify", icon: Calculator },
   { label: "Calculators", href: "/tools", icon: Percent },
+  { label: "Site builder", href: "/site-builder", icon: LayoutTemplate },
   { label: "Automations", href: "/automations", icon: Workflow },
   { label: "Audit log", href: "/audit", icon: ScrollText },
   { label: "Settings", href: "/settings", icon: Settings },
