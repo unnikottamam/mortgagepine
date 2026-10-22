@@ -89,7 +89,10 @@ is **not** a toggle for them. Central rule: `deps.agent_sees_all(user, org)`.
   the public site. **Decision:** keep content in our DB rather than Sanity —
   cheaper at many-tenant scale, hard `organization_id` isolation, one
   auth/backup/compliance surface (supersedes CLAUDE.md's "Sanity" note).
-- ⏭ Per-broker blog + deeper SEO (structured data, sitemaps).
+- ✅ **SEO:** per-broker JSON-LD (schema.org FinancialService — name, licence,
+  areaServed, social `sameAs`), and host-aware `robots.txt` + `sitemap.xml`
+  (public sites indexable; `/app` + `/login` disallowed).
+- ⏭ Per-broker blog (feeds more SEO pages + the sitemap).
 - SEO-friendly, fast, mobile-first.
 - Blog / content pages for SEO.
 - All CTAs create leads in the CRM.
