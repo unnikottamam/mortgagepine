@@ -110,11 +110,17 @@ is **not** a toggle for them. Central rule: `deps.agent_sees_all(user, org)`.
 - ✅ **Block library + modern design** — 10 section kinds (hero, about, services,
   stats, steps, testimonials, faq, logos, contact, cta) with an "eyebrow", cards,
   gradient hero and per-site accent; the same editor serves brokerage + agent sites.
-- ✅ **Visual website builder (v1)** — a real drag-and-drop builder (Puck,
+- ✅ **Visual website builder** — a real drag-and-drop builder (Puck,
   `@puckeditor/core`, MIT; DB-backed, no CMS) at `/app/site-builder`. Page stored
-  as JSON in `SitePage`; public home renders it server-side (falls back to the
-  blocks). v1 = brokerage single page; ⏭ agent builder UI, multi-page, richer
-  components. The hand-built blocks remain as the fallback renderer.
+  as JSON in `SitePage`; public home renders it server-side (falls back to blocks).
+  Every brokerage + agent site **starts from a modern, personalized template,
+  published by default** (`services/site_templates.py`). **Images**: upload
+  assets (`SiteAsset`, R2) for hero backgrounds, per-card images, a standalone
+  Image block and a **carousel/slider** (Puck `ImageField` + `/api/site-asset*`).
+- ⏭ Builder follow-ups: **multi-page** sites for brokerage + agents (the
+  `SitePage` table already allows N pages per owner — needs page-manager UI +
+  public `/p/<slug>` routes), the agent builder UI route, and richer components.
+  The hand-built blocks remain as the fallback renderer.
 - SEO-friendly, fast, mobile-first.
 - Blog / content pages for SEO.
 - All CTAs create leads in the CRM.
