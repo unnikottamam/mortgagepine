@@ -26,7 +26,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
-  Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue,
+  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
 
 const money = new Intl.NumberFormat("en-CA", { style: "currency", currency: "CAD", maximumFractionDigits: 0 });
@@ -145,67 +145,28 @@ export default function ToolsSuite({
   initialSegment?: string;
 }) {
   const initialSeg = segments.find((s) => s.code === initialSegment);
-  const [segment, setSegment] = useState<string>(initialSeg ? initialSeg.code : "");
+  const segment = initialSeg?.code ?? "";
   const [tab, setTab] = useState<string>(
     initialSeg ? (tabForMethod(initialSeg.qualifying_method) ?? "payment") : "payment",
   );
-  const seg = segments.find((s) => s.code === segment);
+  const seg = initialSeg;
   const incomeQualified = seg != null && tabForMethod(seg.qualifying_method) === null;
-  // Seed the DSCR/LTV tools from the chosen segment's rules.
+  // Seed the DSCR/LTV tools from a deal's segment (when deep-linked from a deal).
   const seedMinDscr = seg?.insurable ? "1.10" : "1.20";
   const seedMaxLtv = seg?.max_ltv != null ? String(Math.round(seg.max_ltv * 100)) : "65";
-
-  function pickSegment(code: string) {
-    setSegment(code);
-    const s = segments.find((x) => x.code === code);
-    if (!s) return;
-    const t = tabForMethod(s.qualifying_method);
-    if (t) setTab(t);
-  }
-
-  const grouped = Object.entries(
-    segments.reduce<Record<string, MortgageSegment[]>>((acc, s) => {
-      (acc[s.category] ??= []).push(s);
-      return acc;
-    }, {}),
-  );
-  const routedTab = seg ? tabForMethod(seg.qualifying_method) : null;
-  const routedTabLabel = TABS.find((t) => t.key === routedTab)?.label;
+  const routedTabLabel = TABS.find((t) => t.key === tabForMethod(seg?.qualifying_method ?? ""))?.label;
 
   return (
     <div className="flex flex-col gap-4">
-      {/* Optional shortcut: picking a deal type just jumps to the matching tab. */}
-      {segments.length > 0 && (
-        <div className="bg-muted/40 flex flex-col gap-2 rounded-lg border p-3">
-          <div className="flex flex-col gap-1.5 sm:max-w-md">
-            <Label className="font-medium">Not sure which one? Start from your deal type</Label>
-            <Select value={segment} onValueChange={(v) => v && pickSegment(String(v))}>
-              <SelectTrigger><SelectValue placeholder="Pick a mortgage type (optional)" /></SelectTrigger>
-              <SelectContent>
-                {grouped.map(([cat, items]) => (
-                  <SelectGroup key={cat}>
-                    <SelectLabel className="capitalize">{cat.replace(/_/g, " ")}</SelectLabel>
-                    {items.map((s) => <SelectItem key={s.code} value={s.code}>{s.label}</SelectItem>)}
-                  </SelectGroup>
-                ))}
-              </SelectContent>
-            </Select>
-            <p className="text-muted-foreground text-xs">
-              Optional — this opens the matching calculator with its rules prefilled. Or skip it and
-              just pick a calculator from the tabs below.
-            </p>
-          </div>
-          {seg && !incomeQualified && routedTabLabel && (
-            <p className="text-xs">
-              → Opened the <strong>{routedTabLabel}</strong> calculator for{" "}
-              <strong>{seg.label}</strong>.
-              <span className="text-muted-foreground">
-                {" "}Down {seg.min_down_label}
-                {seg.max_ltv != null && ` · max LTV ${Math.round(seg.max_ltv * 100)}%`}
-                {` · qualifies on ${seg.qualifying_method}`}
-              </span>
-            </p>
-          )}
+      {/* Context note only when arriving from a deal (?segment=…). */}
+      {seg && !incomeQualified && routedTabLabel && (
+        <div className="bg-muted/40 rounded-lg border px-3 py-2 text-xs">
+          Showing the <strong>{routedTabLabel}</strong> calculator for <strong>{seg.label}</strong>.
+          <span className="text-muted-foreground">
+            {" "}Down {seg.min_down_label}
+            {seg.max_ltv != null && ` · max LTV ${Math.round(seg.max_ltv * 100)}%`}
+            {` · qualifies on ${seg.qualifying_method}`}
+          </span>
         </div>
       )}
 
@@ -219,27 +180,22 @@ export default function ToolsSuite({
         </div>
       )}
 
-      <div className="flex flex-col gap-1.5">
-        <p className="text-muted-foreground text-xs font-medium tracking-wide uppercase">
-          Calculators
-        </p>
-        <div className="flex flex-wrap gap-4 border-b text-sm">
-          {TABS.map((t) => (
-            <button
-              key={t.key}
-              type="button"
-              onClick={() => setTab(t.key)}
-              className={cn(
-                "-mb-px border-b-2 px-1 pb-2 font-medium transition-colors",
-                t.key === tab
-                  ? "border-primary text-foreground"
-                  : "border-transparent text-muted-foreground hover:text-foreground",
-              )}
-            >
-              {t.label}
-            </button>
-          ))}
-        </div>
+      <div className="flex flex-wrap gap-4 border-b text-sm">
+        {TABS.map((t) => (
+          <button
+            key={t.key}
+            type="button"
+            onClick={() => setTab(t.key)}
+            className={cn(
+              "-mb-px border-b-2 px-1 pb-2 font-medium transition-colors",
+              t.key === tab
+                ? "border-primary text-foreground"
+                : "border-transparent text-muted-foreground hover:text-foreground",
+            )}
+          >
+            {t.label}
+          </button>
+        ))}
       </div>
 
       {tab === "payment" && <PaymentTool run={payment} />}
