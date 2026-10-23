@@ -187,7 +187,22 @@ export default async function TenantSite({ params }: PageProps<"/sites/[domain]"
         capture={captureCalcLead}
       />
 
-      {builtPage ? <PuckRender data={builtPage.data} /> : <PublicBlocks blocks={blocks} />}
+      {builtPage ? (
+        <PuckRender
+          data={builtPage.data}
+          linkBase="/p"
+          calc={{
+            orgName: tenant.name,
+            payment: calcPayment,
+            landTransfer: calcLandTransfer,
+            gstRebate: calcGstRebate,
+            estimate,
+            capture: captureCalcLead,
+          }}
+        />
+      ) : (
+        <PublicBlocks blocks={blocks} />
+      )}
 
       <BookingWidget orgName={tenant.name} loadSlots={loadSlots} book={book} />
 

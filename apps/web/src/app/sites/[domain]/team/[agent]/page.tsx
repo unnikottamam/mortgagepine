@@ -7,6 +7,7 @@ import { getTenantByKey } from "@/lib/tenant";
 import PublicBlocks from "../../PublicBlocks";
 import PuckRender from "../../PuckRender";
 import SiteNav from "../../SiteNav";
+import * as pub from "../../public-actions";
 
 export const dynamic = "force-dynamic";
 
@@ -36,13 +37,22 @@ export default async function AgentSitePage({ params }: PageProps<"/sites/[domai
   const { domain, agent } = await params;
   const key = decodeURIComponent(domain);
   const agentSlug = decodeURIComponent(agent);
-  const [site, builtPage, navPages] = await Promise.all([
+  const [tenant, site, builtPage, navPages] = await Promise.all([
+    getTenantByKey(key),
     api.getTenantAgentSite(key, agentSlug),
     api.getTenantAgentPage(key, agentSlug),
     api.listTenantAgentPages(key, agentSlug),
   ]);
-  if (!site) notFound();
+  if (!site || !tenant) notFound();
   const base = `/team/${agentSlug}`;
+  const calc = {
+    orgName: site.name,
+    payment: pub.calcPayment,
+    landTransfer: pub.calcLandTransfer,
+    gstRebate: pub.calcGstRebate,
+    estimate: pub.estimate,
+    capture: pub.captureLead.bind(null, tenant.id, "calculator"),
+  };
 
   return (
     <main style={accentStyle(site.theme)} className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-8 px-4 py-16">
@@ -64,7 +74,7 @@ export default async function AgentSitePage({ params }: PageProps<"/sites/[domai
       </header>
       {site.about && <p className="text-muted-foreground whitespace-pre-wrap">{site.about}</p>}
 
-      {builtPage ? <PuckRender data={builtPage.data} linkBase={base} /> : <PublicBlocks blocks={site.blocks} />}
+      {builtPage ? <PuckRender data={builtPage.data} linkBase={base} calc={calc} /> : <PublicBlocks blocks={site.blocks} />}
 
       <footer className="text-muted-foreground flex flex-col gap-1 border-t pt-6 text-center text-xs">
         <p>

@@ -179,6 +179,11 @@ def _brokerage_services(name: str) -> dict:
                  "a": "Dozens — major banks, credit unions and specialty lenders — so we can match your situation."},
             ],
         }),
+        _item("Calculators", "svc-calc", {
+            "eyebrow": "Free tools",
+            "heading": "Crunch the numbers",
+            "intro": "Estimate your payment, land transfer tax and first-time-buyer GST rebate.",
+        }),
         _item("CTA", "svc-cta", {
             "heading": "Not sure where to start?",
             "body": "Tell us your goal and we'll map out the options.",

@@ -74,6 +74,24 @@ const buttonHref = { type: "text" as const };
 
 const card = "bg-card rounded-2xl border p-6 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-lg";
 
+// Editor placeholder for the interactive calculator/estimator blocks. On the
+// published site PuckRender swaps in the real, lead-capturing widget.
+function CalcPlaceholder({ e, h, sub, note }: { e?: string; h?: string; sub?: string; note: string }) {
+  return (
+    <div className="flex flex-col gap-6">
+      <SectionHead e={e} h={h} intro={sub} />
+      <div className="bg-primary/5 border-primary/20 text-muted-foreground flex flex-col items-center gap-2 rounded-2xl border border-dashed p-10 text-center text-sm">
+        <svg aria-hidden viewBox="0 0 24 24" fill="none" className="text-primary h-8 w-8">
+          <rect x="4" y="2" width="16" height="20" rx="2" stroke="currentColor" strokeWidth="1.6" />
+          <path d="M8 6h8M8 10h2M12 10h4M8 14h2M12 14h4M8 18h2" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+        </svg>
+        <p className="font-medium">{note}</p>
+        <p>Interactive on your published site — captures leads automatically.</p>
+      </div>
+    </div>
+  );
+}
+
 type Item = Record<string, unknown>;
 const items = (v: unknown): Item[] => (Array.isArray(v) ? (v as Item[]) : []);
 const s = (v: unknown) => (typeof v === "string" ? v : "");
@@ -410,6 +428,24 @@ export const puckConfig: Config = {
           {body && <p className="relative max-w-xl text-lg opacity-90">{body}</p>}
           {buttonLabel && <Pill label={buttonLabel} href={s(href)} light />}
         </div>
+      ),
+    },
+
+    Calculators: {
+      label: "Mortgage calculators (live)",
+      fields: { eyebrow, heading, intro },
+      defaultProps: { eyebrow: "Free tools", heading: "Mortgage calculators", intro: "Payment, land transfer tax and first-time-buyer GST rebate — instant estimates." },
+      render: ({ eyebrow: e, heading: h, intro: sub }) => (
+        <CalcPlaceholder e={s(e)} h={s(h)} sub={s(sub)} note="Mortgage calculators" />
+      ),
+    },
+
+    Estimator: {
+      label: "Affordability estimator (live)",
+      fields: { eyebrow, heading, intro },
+      defaultProps: { eyebrow: "What can I afford?", heading: "Affordability estimator", intro: "A quick estimate of what you could qualify for." },
+      render: ({ eyebrow: e, heading: h, intro: sub }) => (
+        <CalcPlaceholder e={s(e)} h={s(h)} sub={s(sub)} note="Affordability estimator" />
       ),
     },
 

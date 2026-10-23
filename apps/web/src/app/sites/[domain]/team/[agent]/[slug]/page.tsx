@@ -5,6 +5,7 @@ import { api } from "@/lib/api";
 import { getTenantByKey } from "@/lib/tenant";
 import PuckRender from "../../../PuckRender";
 import SiteNav from "../../../SiteNav";
+import * as pub from "../../../public-actions";
 
 export const dynamic = "force-dynamic";
 
@@ -40,7 +41,18 @@ export default async function AgentExtraPage({ params }: PageProps<"/sites/[doma
         </Link>
         <SiteNav pages={navPages} base={base} childSegment="" activeSlug={decodeURIComponent(slug)} />
       </div>
-      <PuckRender data={page.data} linkBase={base} />
+      <PuckRender
+        data={page.data}
+        linkBase={base}
+        calc={{
+          orgName: agentSite.name,
+          payment: pub.calcPayment,
+          landTransfer: pub.calcLandTransfer,
+          gstRebate: pub.calcGstRebate,
+          estimate: pub.estimate,
+          capture: pub.captureLead.bind(null, tenant.id, "calculator"),
+        }}
+      />
       <footer className="text-muted-foreground border-t pt-6 text-center text-xs">
         {agentSite.name} · {agentSite.brokerage_name} · Powered by MortgagePine
       </footer>
