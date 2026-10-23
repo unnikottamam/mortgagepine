@@ -10,6 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
+import LenderPicker from "@/components/lender-picker";
 import { Label } from "@/components/ui/label";
 import {
   Dialog,
@@ -36,9 +37,11 @@ type Errors = { loan_amount?: string; interest_rate?: string; commission_rate?: 
 export default function DealFinancials({
   deal,
   save,
+  lenders = [],
 }: {
   deal: Deal;
   save: (dealId: string, data: DealDetailsUpdate) => Promise<boolean>;
+  lenders?: string[];
 }) {
   const router = useRouter();
   const [editing, setEditing] = useState(false);
@@ -180,11 +183,11 @@ export default function DealFinancials({
         </div>
         <div className="flex flex-col gap-1.5">
           <Label htmlFor={`${deal.id}-lender`}>Lender</Label>
-          <Input
+          <LenderPicker
             id={`${deal.id}-lender`}
-            placeholder="RBC, Scotiabank, …"
+            lenders={lenders}
             value={form.lender}
-            onChange={(e) => set("lender", e.target.value)}
+            onChange={(v) => set("lender", v)}
           />
         </div>
         <div className="flex flex-col gap-1.5">

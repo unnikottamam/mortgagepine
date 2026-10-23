@@ -30,6 +30,7 @@ from app.models import (
     Lead,
     LeadApplicant,
     LeadStatus,
+    Lender,
     Meeting,
     MeetingAttendee,
     Organization,
@@ -45,6 +46,7 @@ from app.models import (
     Task,
     User,
 )
+from app.services import lenders as lenders_service
 from app.services import site_provision, site_templates
 
 # Delete order: children before parents (FK-safe).
@@ -52,7 +54,7 @@ _WIPE_ORDER = [
     SequenceEnrollment, SequenceStep, Sequence, EmailTemplate,
     ChecklistItem, Document, MeetingAttendee, Meeting, Activity,
     DealApplicant, Deal, LeadApplicant, Lead, Task, AvailabilityBlock,
-    SitePage, SiteAsset, SiteBlock, BlogPost, OutboxEvent, AuditLog, Contact, LandingPage, User, Organization,
+    SitePage, SiteAsset, SiteBlock, BlogPost, OutboxEvent, Lender, AuditLog, Contact, LandingPage, User, Organization,
 ]
 
 
@@ -287,6 +289,7 @@ def main() -> None:
             db, "dev-org", None, site_templates.brokerage_pages("Acme Mortgage"))
         site_provision.ensure_pages(
             db, "dev-org", agent.id, site_templates.agent_pages("Dana Agent", "Mortgage Agent"))
+        lenders_service.ensure_defaults(db, "dev-org")
 
         # --- A published blog post ---
         db.add(BlogPost(

@@ -21,12 +21,14 @@ export default function DealsPanel({
   create,
   save,
   segments = [],
+  lenders = [],
 }: {
   deals: Deal[];
   contactId: string;
   create: (data: DealCreateInput) => Promise<boolean>;
   save: (dealId: string, data: DealDetailsUpdate) => Promise<boolean>;
   segments?: MortgageSegment[];
+  lenders?: string[];
 }) {
   const [creating, setCreating] = useState(false);
 
@@ -44,7 +46,7 @@ export default function DealsPanel({
             No deals yet. Start one with “New deal”.
           </p>
         ) : (
-          deals.map((d) => <DealFinancials key={d.id} deal={d} save={save} />)
+          deals.map((d) => <DealFinancials key={d.id} deal={d} save={save} lenders={lenders} />)
         )}
       </CardContent>
 
@@ -59,6 +61,7 @@ export default function DealsPanel({
             onDone={() => setCreating(false)}
             contactId={contactId}
             segments={segments}
+            lenders={lenders}
           />
         </DialogContent>
       </Dialog>

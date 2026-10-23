@@ -58,12 +58,14 @@ export default async function ContactDetailPage({ params }: PageProps<"/app/cont
     api.getPortalLink(orgId, id),
   ]);
   // Each deal's document checklist (for the client-portal card) + applicants.
-  const [checklists, applicantSets, allContacts, segmentCatalog] = await Promise.all([
+  const [checklists, applicantSets, allContacts, segmentCatalog, lenderList] = await Promise.all([
     Promise.all(contact.deals.map((d) => api.getChecklist(orgId, d.id))),
     Promise.all(contact.deals.map((d) => api.getApplicants(orgId, d.id))),
     api.getContacts(orgId),
     api.getSegments(),
+    api.getLenders(orgId),
   ]);
+  const lenderNames = lenderList.map((l) => l.name);
   const portalDeals = contact.deals.map((d, i) => ({
     id: d.id,
     stage: d.stage,
@@ -348,6 +350,7 @@ export default async function ContactDetailPage({ params }: PageProps<"/app/cont
             create={createDeal}
             save={saveDealDetails}
             segments={segmentCatalog.segments}
+            lenders={lenderNames}
           />
 
           <Card>

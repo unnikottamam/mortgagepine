@@ -68,7 +68,9 @@ export function SearchableSelect({
                 className="h-8 w-full rounded-md bg-transparent px-2 text-sm outline-none placeholder:text-muted-foreground"
               />
             </div>
-            <Combobox.Empty className="text-muted-foreground px-3 py-6 text-center text-sm">
+            {/* role="status" live region — collapse it when there are matches
+                (empty:hidden) so it doesn't leave a blank gap above the list. */}
+            <Combobox.Empty className="text-muted-foreground px-3 py-6 text-center text-sm empty:hidden">
               No matches.
             </Combobox.Empty>
             <Combobox.List className="max-h-64 overflow-y-auto p-1">

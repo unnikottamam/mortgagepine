@@ -352,6 +352,8 @@ export type DealCreateInput = {
   commission_rate?: number | null;
 };
 
+export type Lender = { id: string; name: string };
+
 export type MortgageSegment = {
   code: string;
   category: string;
@@ -1034,6 +1036,16 @@ export const api = {
 
   deleteTemplate: (orgId: string, id: string) =>
     apiDelete(`/v1/orgs/${orgId}/templates/${id}`),
+
+  // --- Lenders (brokerage-managed list) ---
+  getLenders: (orgId: string) =>
+    apiGet<Lender[]>(`/v1/orgs/${orgId}/lenders`, [], { auth: true }),
+
+  createLender: (orgId: string, name: string) =>
+    apiPostAuth<Lender>(`/v1/orgs/${orgId}/lenders`, { name }),
+
+  deleteLender: (orgId: string, id: string) =>
+    apiDelete(`/v1/orgs/${orgId}/lenders/${id}`),
 
   previewEmail: (
     orgId: string,

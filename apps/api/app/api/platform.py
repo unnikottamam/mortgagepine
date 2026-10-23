@@ -26,6 +26,7 @@ from app.schemas import (
 )
 from app.services import audit, site_provision, site_templates
 from app.services import email as email_service
+from app.services import lenders as lenders_service
 
 router = APIRouter(prefix="/v1/platform", tags=["platform"])
 
@@ -80,6 +81,7 @@ def create_org(
     db.flush()
     # Full, modern multi-page starter site (home + about + services + contact).
     site_provision.ensure_pages(db, org.id, None, site_templates.brokerage_pages(org.name))
+    lenders_service.ensure_defaults(db, org.id)
 
     invite_link: str | None = None
     if payload.owner_email:

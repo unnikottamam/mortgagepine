@@ -23,6 +23,7 @@ import SignatureForm from "./SignatureForm";
 import SocialForm from "./SocialForm";
 import ProfileForm from "./ProfileForm";
 import BrokerageForm from "./BrokerageForm";
+import LendersManager from "./LendersManager";
 import TeamManager from "./TeamManager";
 import AvailabilityCalendar from "./AvailabilityCalendar";
 import { SecretField } from "@/components/secret-field";
@@ -63,7 +64,26 @@ export default async function SettingsPage({ searchParams }: PageProps<"/app/set
   ]);
   const blogPosts = await api.getBlogPosts(orgId);
   const mySiteBlocks = await api.getMySiteBlocks();
+  const lenders = isAdmin ? await api.getLenders(orgId) : [];
   const siteUrl = settings.slug ? publicSiteUrl(settings.slug) : "";
+
+  async function addLender(name: string): Promise<boolean> {
+    "use server";
+    const u = await getCurrentUser();
+    if (!u) return false;
+    const res = await api.createLender(u.organizationId, name);
+    revalidatePath("/settings");
+    return res !== null;
+  }
+
+  async function removeLender(id: string): Promise<boolean> {
+    "use server";
+    const u = await getCurrentUser();
+    if (!u) return false;
+    const ok = await api.deleteLender(u.organizationId, id);
+    revalidatePath("/settings");
+    return ok;
+  }
 
   async function save(data: Partial<OrgSettings>): Promise<boolean> {
     "use server";
@@ -449,7 +469,14 @@ export default async function SettingsPage({ searchParams }: PageProps<"/app/set
 
           {active.key === "social" && <SocialForm settings={settings} save={save} />}
 
-          {active.key === "brokerage" && <BrokerageForm settings={settings} save={save} />}
+          {active.key === "brokerage" && (
+            <>
+              <BrokerageForm settings={settings} save={save} />
+              <div className="border-t pt-6">
+                <LendersManager lenders={lenders} add={addLender} remove={removeLender} />
+              </div>
+            </>
+          )}
 
           {active.key === "team" && <TeamManager users={users} create={addAgent} />}
 

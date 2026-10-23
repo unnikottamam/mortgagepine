@@ -403,6 +403,23 @@ class OutboxEvent(AuditMixin, Base):
     )
 
 
+class Lender(AuditMixin, Base):
+    """A lender the brokerage works with, offered as an option when agents set a
+    deal's lender. Org-scoped; seeded with Canadian defaults, editable in
+    Settings. Deals store the lender as free text, so removing one never breaks
+    historical deals."""
+
+    __tablename__ = "lenders"
+    __table_args__ = (UniqueConstraint("organization_id", "name", name="uq_lender_org_name"),)
+
+    id: Mapped[str] = mapped_column(String, primary_key=True, default=_id)
+    name: Mapped[str] = mapped_column(String)
+
+    organization_id: Mapped[str] = mapped_column(
+        ForeignKey("organizations.id", ondelete="CASCADE"), index=True
+    )
+
+
 class Task(AuditMixin, Base):
     __tablename__ = "tasks"
 

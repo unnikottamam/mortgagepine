@@ -44,6 +44,7 @@ from app.models import (
     Lead,
     LeadApplicant,
     LeadStatus,
+    Lender,
     Meeting,
     MeetingAttendee,
     Organization,
@@ -113,6 +114,8 @@ from app.schemas import (
     LeadOut,
     LeadRow,
     LeadStatusUpdate,
+    LenderCreate,
+    LenderOut,
     MeetingCreate,
     MeetingOut,
     MeetingRow,
@@ -170,6 +173,9 @@ from app.services import (
     templating,
 )
 from app.services import email as email_service
+from app.services import (
+    lenders as lenders_service,
+)
 from app.services import sequences as sequences_service
 from app.services.income import annual_income_from_documents
 from app.services.qualification import QualificationInput, qualify
@@ -1087,6 +1093,45 @@ def update_deal_details(
     db.refresh(deal)
     contact = db.get(Contact, deal.contact_id)
     return _deal_out(deal, contact, _org_commission_rate(db, org_id))
+
+
+# --- Lenders (brokerage-managed list; agents pick from it on a deal) ---
+@router.get("/orgs/{org_id}/lenders", response_model=list[LenderOut])
+def list_lenders(org_id: str, db: Session = Depends(get_db), user: User = Depends(get_current_user)) -> list[Lender]:
+    require_org(user, org_id)
+    lenders_service.ensure_defaults(db, org_id)  # seed on first access (covers any gap)
+    db.commit()
+    return list(
+        db.execute(
+            select(Lender).where(Lender.organization_id == org_id).order_by(Lender.name)
+        ).scalars().all()
+    )
+
+
+@router.post("/orgs/{org_id}/lenders", response_model=LenderOut, status_code=201)
+def create_lender(org_id: str, payload: LenderCreate, db: Session = Depends(get_db), user: User = Depends(get_current_user)) -> Lender:
+    require_org(user, org_id)
+    name = payload.name.strip()
+    existing = db.execute(
+        select(Lender).where(Lender.organization_id == org_id, func.lower(Lender.name) == name.lower())
+    ).scalar_one_or_none()
+    if existing is not None:
+        return existing
+    lender = Lender(organization_id=org_id, name=name)
+    db.add(lender)
+    db.commit()
+    db.refresh(lender)
+    return lender
+
+
+@router.delete("/orgs/{org_id}/lenders/{lender_id}", status_code=204)
+def delete_lender(org_id: str, lender_id: str, db: Session = Depends(get_db), user: User = Depends(get_current_user)) -> None:
+    require_org(user, org_id)
+    lender = db.get(Lender, lender_id)
+    if lender is None or lender.organization_id != org_id:
+        raise HTTPException(status_code=404, detail="lender not found")
+    db.delete(lender)
+    db.commit()
 
 
 @router.post("/orgs/{org_id}/deals", response_model=DealOut, status_code=201)

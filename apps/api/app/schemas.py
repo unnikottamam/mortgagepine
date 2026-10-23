@@ -996,6 +996,25 @@ class HostResolveOut(BaseModel):
     agent_slug: str | None = None
 
 
+class LenderOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    name: str
+
+
+class LenderCreate(BaseModel):
+    name: str
+
+    @field_validator("name")
+    @classmethod
+    def _name(cls, v: str) -> str:
+        v = (v or "").strip()
+        if not v:
+            raise ValueError("lender name is required")
+        return v
+
+
 class OrgSettings(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 

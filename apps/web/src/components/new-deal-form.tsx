@@ -11,6 +11,7 @@ import { Label } from "@/components/ui/label";
 import { FieldError } from "@/components/field-error";
 import { DatePicker } from "@/components/date-picker";
 import ContactPicker, { type NewContactInput, type PickerContact } from "@/components/contact-picker";
+import LenderPicker from "@/components/lender-picker";
 import {
   Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
@@ -38,6 +39,7 @@ export function NewDealForm({
   contactId,
   createContact,
   segments = [],
+  lenders = [],
 }: {
   create: (data: DealCreateInput) => Promise<boolean>;
   onDone: () => void;
@@ -49,6 +51,8 @@ export function NewDealForm({
   createContact?: (data: NewContactInput) => Promise<PickerContact | null>;
   // Mortgage-segment catalog (residential/commercial/farm/…); enables the picker.
   segments?: MortgageSegment[];
+  // The brokerage's lender list (Settings → Brokerage); drives the lender picker.
+  lenders?: string[];
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
@@ -231,11 +235,11 @@ export function NewDealForm({
         </div>
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="nd-lender">Lender</Label>
-          <Input
+          <LenderPicker
             id="nd-lender"
-            placeholder="RBC, Scotiabank, …"
+            lenders={lenders}
             value={form.lender}
-            onChange={(e) => set("lender", e.target.value)}
+            onChange={(v) => set("lender", v)}
           />
         </div>
         <div className="flex flex-col gap-1.5">
