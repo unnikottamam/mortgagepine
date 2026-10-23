@@ -407,6 +407,7 @@ export type AgentProfile = {
   has_photo: boolean;
   branding_enabled: boolean;
   site_slug: string | null;
+  custom_domain: string | null;
   site_headline: string | null;
   site_about: string | null;
   theme: Record<string, unknown> | null;
@@ -419,6 +420,8 @@ export type AgentSiteCard = {
   has_photo: boolean;
   user_id: string;
 };
+
+export type HostResolve = { org_key: string; agent_slug: string | null };
 
 export type AgentSite = {
   user_id: string;
@@ -865,6 +868,10 @@ export const api = {
   deleteMySiteBlock: (id: string) => apiDelete(`/v1/users/me/site/blocks/${id}`),
   reorderMySiteBlocks: (ids: string[]) =>
     apiPostAuth<SiteBlock[]>(`/v1/users/me/site/blocks/reorder`, { ids }),
+
+  // Map a hostname to a brokerage site or an agent's own-domain site.
+  resolveHost: (key: string) =>
+    apiGet<HostResolve | null>(`/v1/tenants/resolve/${encodeURIComponent(key)}`, null, {}),
 
   getTenantTeam: (key: string) =>
     apiGet<AgentSiteCard[]>(`/v1/tenants/by-key/${encodeURIComponent(key)}/team`, [], {}),

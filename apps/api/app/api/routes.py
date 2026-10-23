@@ -104,6 +104,7 @@ from app.schemas import (
     EnrollmentOut,
     EnrollRequest,
     GstRebateIn,
+    HostResolveOut,
     LandTransferIn,
     LeadApplicantInfo,
     LeadAssign,
@@ -183,6 +184,27 @@ def get_tenant_by_key(key: str, db: Session = Depends(get_db)) -> Organization |
         or_(Organization.slug == key, Organization.custom_domain == key)
     )
     return db.execute(stmt).scalar_one_or_none()
+
+
+@router.get("/tenants/resolve/{key}", response_model=HostResolveOut | None)
+def resolve_host(key: str, db: Session = Depends(get_db)) -> HostResolveOut | None:
+    """PUBLIC: map a hostname to a brokerage site, or an agent's own-domain site.
+
+    Used by the web tenant surface so an agent custom domain serves that agent's
+    site at the root instead of the brokerage's.
+    """
+    key = key.lower()
+    org = db.execute(
+        select(Organization).where(or_(Organization.slug == key, Organization.custom_domain == key))
+    ).scalar_one_or_none()
+    if org is not None:
+        return HostResolveOut(org_key=org.slug, agent_slug=None)
+    user = db.execute(select(User).where(User.custom_domain == key)).scalar_one_or_none()
+    if user is not None and user.site_slug:
+        org2 = db.get(Organization, user.organization_id)
+        if org2 is not None:
+            return HostResolveOut(org_key=org2.slug, agent_slug=user.site_slug)
+    return None
 
 
 @router.get("/tenants/by-key/{key}/site-blocks", response_model=list[SiteBlockOut])
@@ -3624,6 +3646,21 @@ def update_my_profile(
             user.site_slug = slug
         else:
             user.site_slug = None
+    # Agent's own custom domain — normalized + checked unique across orgs + agents.
+    if "custom_domain" in data:
+        dom = (data.pop("custom_domain") or "").strip().lower().removeprefix("https://").removeprefix("http://").rstrip("/")
+        if dom:
+            clash_u = db.execute(
+                select(User).where(User.custom_domain == dom, User.id != user.id)
+            ).scalar_one_or_none()
+            clash_o = db.execute(
+                select(Organization).where(Organization.custom_domain == dom)
+            ).scalar_one_or_none()
+            if clash_u is not None or clash_o is not None:
+                raise HTTPException(status_code=409, detail="that domain is already in use")
+            user.custom_domain = dom
+        else:
+            user.custom_domain = None
     for field, value in data.items():
         setattr(user, field, value)
     audit.record(

@@ -57,6 +57,7 @@ export default function ProfileForm({
     nmls_id: profile.nmls_id ?? "",
     signature: profile.signature ?? "",
     site_slug: profile.site_slug ?? "",
+    custom_domain: profile.custom_domain ?? "",
     site_headline: profile.site_headline ?? "",
     site_about: profile.site_about ?? "",
     accent: accent0,
@@ -79,6 +80,7 @@ export default function ProfileForm({
         nmls_id: form.nmls_id.trim() || null,
         signature: form.signature.trim() || null,
         site_slug: form.site_slug.trim() || null,
+        custom_domain: form.custom_domain.trim() || null,
         site_headline: form.site_headline.trim() || null,
         site_about: form.site_about.trim() || null,
         theme: form.accent.trim() ? { accent: form.accent.trim() } : null,
@@ -274,6 +276,15 @@ export default function ProfileForm({
                   onChange={(e) => set("accent", e.target.value)} />
                 <span className="text-muted-foreground text-xs">Makes your page look distinct. Hex, e.g. #0ea5e9.</span>
               </div>
+            </div>
+            <div className="flex flex-col gap-1.5">
+              <Label htmlFor="site-domain">Your own domain (optional)</Label>
+              <Input id="site-domain" placeholder="janesmith.ca" value={form.custom_domain}
+                onChange={(e) => set("custom_domain", e.target.value)} />
+              <span className="text-muted-foreground text-xs">
+                Point your domain&apos;s DNS at MortgagePine and it&apos;ll serve your site at the root.
+                See your admin / DEPLOY docs for the exact record.
+              </span>
             </div>
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="site-headline">Headline</Label>

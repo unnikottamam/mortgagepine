@@ -262,6 +262,7 @@ def main() -> None:
 
         # --- An individual agent site (Dana) ---
         agent.site_slug = "dana-agent"
+        agent.custom_domain = "danamortgage.test"  # demo agent own-domain
         agent.title = agent.title or "Mortgage Agent"
         agent.site_headline = "Mortgages made simple, with Dana"
         agent.site_about = "I help first-time buyers and busy families find the right mortgage — and actually enjoy the process."

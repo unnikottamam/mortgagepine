@@ -163,10 +163,15 @@ Settings → Brokerage). The remaining steps are DNS + TLS at the host:
    call the Vercel Domains API with the entered domain.
 4. Verify: `https://acmemortgage.ca` serves that brokerage's site.
 
-> Agent own-domains (e.g. `danasmortgages.ca` → one agent's `/team/<slug>` page)
-> are a later addition: add `custom_domain` to the agent and extend `proxy.ts` +
-> tenant resolution to map a host to an agent. Until then, agents live at
-> `<brokerage-domain>/team/<slug>`.
+### 6.2 Per-agent custom domains
+
+Agents can point their **own** domain at their site (e.g. `danasmortgages.ca`).
+An agent sets it in Settings → My profile → *Your own domain*
+(`User.custom_domain`, normalized + unique). Resolution is DB-driven, not in the
+Edge proxy: `GET /v1/tenants/resolve/{host}` returns `{org_key, agent_slug}`, and
+the tenant surface serves the agent's site at the domain **root** — home at `/`,
+extra pages at `/p/<slug>` — instead of the brokerage. DNS + TLS steps are the
+same as §6.1 (point DNS at us, add the domain to the Vercel project for the cert).
 
 ---
 

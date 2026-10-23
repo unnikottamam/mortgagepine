@@ -15,6 +15,7 @@ import StructuredData from "./StructuredData";
 import SiteNav from "./SiteNav";
 import ContactRequestForm from "./ContactRequestForm";
 import BookingWidget from "./BookingWidget";
+import AgentSiteBody from "./AgentSiteBody";
 
 export const dynamic = "force-dynamic";
 
@@ -22,7 +23,18 @@ export async function generateMetadata({
   params,
 }: PageProps<"/sites/[domain]">): Promise<Metadata> {
   const { domain } = await params;
-  const tenant = await getTenantByKey(decodeURIComponent(domain));
+  const key = decodeURIComponent(domain);
+  const resolved = await api.resolveHost(key);
+  if (resolved?.agent_slug) {
+    const site = await api.getTenantAgentSite(resolved.org_key, resolved.agent_slug);
+    if (!site) return { title: "Not found", robots: { index: false, follow: false } };
+    return {
+      title: `${site.name}${site.title ? `, ${site.title}` : ""}`,
+      description: site.headline ?? site.about ?? `${site.name}, mortgage agent.`,
+      robots: { index: true, follow: true },
+    };
+  }
+  const tenant = await getTenantByKey(key);
   if (!tenant) return { title: "Not found", robots: { index: false, follow: false } };
 
   const host = (await headers()).get("host") ?? "";
@@ -52,6 +64,32 @@ export async function generateMetadata({
 
 export default async function TenantSite({ params }: PageProps<"/sites/[domain]">) {
   const { domain } = await params;
+  const resolveKey = decodeURIComponent(domain);
+
+  // An agent's own custom domain serves that agent's site at the root.
+  const resolved = await api.resolveHost(resolveKey);
+  if (resolved?.agent_slug) {
+    const [site, builtPage, navPages, org] = await Promise.all([
+      api.getTenantAgentSite(resolved.org_key, resolved.agent_slug),
+      api.getTenantAgentPage(resolved.org_key, resolved.agent_slug),
+      api.listTenantAgentPages(resolved.org_key, resolved.agent_slug),
+      getTenantByKey(resolved.org_key),
+    ]);
+    if (!site || !org) notFound();
+    return (
+      <AgentSiteBody
+        site={site}
+        builtPage={builtPage}
+        navPages={navPages}
+        orgId={org.id}
+        base=""
+        childSegment="/p"
+        activeSlug="home"
+        brokerageBackHref={null}
+      />
+    );
+  }
+
   const tenant = await getTenantByKey(decodeURIComponent(domain));
   if (!tenant) notFound();
   const orgId = tenant.id;

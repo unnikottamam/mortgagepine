@@ -195,6 +195,8 @@ class User(AuditMixin, Base):
     photo_content_type: Mapped[str | None] = mapped_column(String, nullable=True)
     # Individual agent public site (under the brokerage domain at /team/<slug>).
     site_slug: Mapped[str | None] = mapped_column(String, nullable=True, index=True)
+    # Agent's own custom domain (e.g. "janesmith.ca") pointing at their site.
+    custom_domain: Mapped[str | None] = mapped_column(String, unique=True, nullable=True)
     site_headline: Mapped[str | None] = mapped_column(String, nullable=True)
     site_about: Mapped[str | None] = mapped_column(Text, nullable=True)
     # Per-site visual design (accent colour, layout style, …) — JSON so each

@@ -104,9 +104,11 @@ is **not** a toggle for them. Central rule: `deps.agent_sees_all(user, org)`.
 - ✅ **Per-site theme** — a `theme` JSON on org + agent (accent colour applied via
   a `--primary` override) so brokerage and each agent site can look different.
   (Per-block style variants are a clean future extension.)
-- ✅ **Brokerage custom domains** — admin sets `custom_domain` (Settings →
-  Brokerage; normalized + unique); the proxy already resolves it. DNS/TLS steps
-  in DEPLOY.md §6.1. ⏭ agent own-domains (host→agent) still to come.
+- ✅ **Custom domains (brokerage + agent)** — a brokerage admin sets
+  `Organization.custom_domain`; an agent sets their own `User.custom_domain`
+  (Settings → My profile). `GET /v1/tenants/resolve/{host}` maps a host to a
+  brokerage or an agent; an agent domain serves that agent's site at the root
+  (home `/`, pages `/p/<slug>`). DNS/TLS in DEPLOY.md §6.1–6.2.
 - ✅ **Block library + modern design** — 10 section kinds (hero, about, services,
   stats, steps, testimonials, faq, logos, contact, cta) with an "eyebrow", cards,
   gradient hero and per-site accent; the same editor serves brokerage + agent sites.
@@ -134,9 +136,17 @@ is **not** a toggle for them. Central rule: `deps.agent_sees_all(user, org)`.
   native `<details>` FAQ accordion. Public sections fade/slide in on scroll via
   `Reveal` (IntersectionObserver, SSR-visible for SEO, `prefers-reduced-motion`
   safe).
-- ⏭ Builder follow-ups: richer Puck components (columns, live calculator/estimator
-  blocks), per-block style variants, nested slots. The hand-built blocks remain as
-  the fallback renderer.
+- ✅ **Live calculator/estimator blocks** — draggable "Mortgage calculators" and
+  "Affordability estimator" blocks (editor placeholder → real lead-capturing
+  widget on the published site via `PuckRender` + shared `public-actions`); work
+  on any brokerage or agent page.
+- ✅ **Columns layout + per-block tone** — a 2/3/4-column block and a
+  Default/Muted/Accent background tone on content sections.
+- ✅ **Blog in the builder** — posts can be designed with the full block library
+  (`BlogPost.data`, editor at `/app/blog/<id>`), falling back to the text body;
+  a Blog link appears in `SiteNav` when posts exist.
+- ⏭ Builder follow-ups: Puck native nested slots/zones, more components, saved
+  section presets. The hand-built blocks remain as the fallback renderer.
 - SEO-friendly, fast, mobile-first.
 - Blog / content pages for SEO.
 - All CTAs create leads in the CRM.

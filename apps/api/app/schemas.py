@@ -438,6 +438,7 @@ class AgentProfileOut(BaseModel):
     branding_enabled: bool = True  # whether the brokerage lets agents use their own
     # Individual agent public site:
     site_slug: str | None = None
+    custom_domain: str | None = None
     site_headline: str | None = None
     site_about: str | None = None
     theme: dict | None = None
@@ -454,6 +455,7 @@ class AgentProfileUpdate(BaseModel):
     social_instagram: str | None = None
     social_twitter: str | None = None
     site_slug: str | None = None
+    custom_domain: str | None = None
     site_headline: str | None = None
     site_about: str | None = None
     theme: dict | None = None
@@ -983,6 +985,12 @@ class BookingRequest(BaseModel):
 class BookingOut(BaseModel):
     meeting_id: str
     start_at: datetime
+
+
+class HostResolveOut(BaseModel):
+    """Maps a hostname to a site: a brokerage, or an agent (on their own domain)."""
+    org_key: str
+    agent_slug: str | None = None
 
 
 class OrgSettings(BaseModel):
