@@ -487,6 +487,7 @@ export type SequenceStepDetail = {
   template_name: string;
   delay_hours: number;
   step_order: number;
+  channel: string; // "EMAIL" | "SMS"
 };
 
 export type SequenceDetail = {
@@ -503,7 +504,7 @@ export type SequenceSavePayload = {
   trigger: string;
   trigger_stage: string | null;
   active: boolean;
-  steps: { template_id: string; delay_hours: number }[];
+  steps: { template_id: string; delay_hours: number; channel: string }[];
 };
 
 export type Enrollment = {

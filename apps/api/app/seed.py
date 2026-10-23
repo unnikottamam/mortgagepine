@@ -367,9 +367,17 @@ def main() -> None:
                        trigger_stage=DealStage.APPLICATION)
         db.add(seq)
         db.flush()
+        db.add(EmailTemplate(id="tpl-sms-nudge", organization_id="dev-org",
+                             name="SMS nudge",
+                             subject="(SMS)",  # subject unused for SMS steps
+                             body="Hi {{first_name}}, it's {{agent}} at {{broker}} — just checking "
+                                  "in on your application. Reply here any time with questions!"))
+        db.flush()
         db.add_all([
             SequenceStep(sequence_id=seq.id, step_order=0, delay_hours=0, template_id="tpl-welcome"),
-            SequenceStep(sequence_id=seq.id, step_order=1, delay_hours=48, template_id="tpl-docs"),
+            SequenceStep(sequence_id=seq.id, step_order=1, delay_hours=24,
+                         channel="SMS", template_id="tpl-sms-nudge"),
+            SequenceStep(sequence_id=seq.id, step_order=2, delay_hours=48, template_id="tpl-docs"),
         ])
 
         db.commit()

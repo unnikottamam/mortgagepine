@@ -705,6 +705,9 @@ class SequenceStep(AuditMixin, Base):
     id: Mapped[str] = mapped_column(String, primary_key=True, default=_id)
     step_order: Mapped[int] = mapped_column()
     delay_hours: Mapped[int] = mapped_column(default=0)  # after enrollment / previous step
+    # Delivery channel: "EMAIL" (default) or "SMS". Stored as a plain string to
+    # keep migrations simple; validated by the schema.
+    channel: Mapped[str] = mapped_column(String, default="EMAIL", server_default="EMAIL")
 
     sequence_id: Mapped[str] = mapped_column(
         ForeignKey("sequences.id", ondelete="CASCADE"), index=True

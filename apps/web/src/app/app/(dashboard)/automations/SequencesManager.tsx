@@ -31,7 +31,7 @@ const STAGES = [
   "UNDERWRITING", "CONDITIONAL_APPROVAL", "CLEAR_TO_CLOSE", "FUNDED", "POST_CLOSE",
 ];
 
-type Step = { template_id: string; delay_hours: number };
+type Step = { template_id: string; delay_hours: number; channel: string };
 type Draft = {
   id: string | null;
   name: string;
@@ -91,7 +91,7 @@ export default function SequencesManager({
       trigger: draft.trigger,
       trigger_stage: draft.trigger === "DEAL_STAGE" ? draft.trigger_stage : null,
       active: draft.active,
-      steps: draft.steps.map((s) => ({ template_id: s.template_id, delay_hours: s.delay_hours })),
+      steps: draft.steps.map((s) => ({ template_id: s.template_id, delay_hours: s.delay_hours, channel: s.channel || "EMAIL" })),
     };
     start(async () => {
       const ok = await save(draft.id, payload);
@@ -186,6 +186,13 @@ export default function SequencesManager({
                       {templates.map((t) => <SelectItem key={t.id} value={t.id}>{t.name}</SelectItem>)}
                     </SelectContent>
                   </Select>
+                  <Select value={s.channel || "EMAIL"} onValueChange={(v) => v && patchStep(i, { channel: String(v) })}>
+                    <SelectTrigger className="w-24"><SelectValue /></SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="EMAIL">Email</SelectItem>
+                      <SelectItem value="SMS">SMS</SelectItem>
+                    </SelectContent>
+                  </Select>
                   <div className="flex items-center gap-1">
                     <Input
                       type="number"
@@ -211,7 +218,7 @@ export default function SequencesManager({
                 size="sm"
                 className="w-fit"
                 disabled={templates.length === 0}
-                onClick={() => patch({ steps: [...draft.steps, { template_id: "", delay_hours: 0 }] })}
+                onClick={() => patch({ steps: [...draft.steps, { template_id: "", delay_hours: 0, channel: "EMAIL" }] })}
               >
                 <Plus className="h-4 w-4" /> Add step
               </Button>

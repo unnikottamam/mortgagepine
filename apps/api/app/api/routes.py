@@ -2160,6 +2160,7 @@ def _sequence_detail(db: Session, seq: Sequence) -> SequenceDetail:
                 template_name=tpl.name if tpl else "—",
                 delay_hours=s.delay_hours,
                 step_order=s.step_order,
+                channel=s.channel,
             )
         )
     return SequenceDetail(
@@ -2199,7 +2200,10 @@ def _apply_sequence(db: Session, seq: Sequence, org_id: str, payload: SequenceSa
         if tpl is None or tpl.organization_id != org_id:
             raise HTTPException(status_code=422, detail="invalid template in steps")
         seq.steps.append(
-            SequenceStep(step_order=i, delay_hours=max(0, step.delay_hours), template_id=step.template_id)
+            SequenceStep(
+                step_order=i, delay_hours=max(0, step.delay_hours),
+                template_id=step.template_id, channel=step.channel,
+            )
         )
 
 

@@ -1154,6 +1154,15 @@ class SequenceOut(BaseModel):
 class SequenceStepIn(BaseModel):
     template_id: str
     delay_hours: int = 0
+    channel: str = "EMAIL"  # "EMAIL" | "SMS"
+
+    @field_validator("channel")
+    @classmethod
+    def _channel(cls, v: str) -> str:
+        v = (v or "EMAIL").upper()
+        if v not in ("EMAIL", "SMS"):
+            raise ValueError("channel must be EMAIL or SMS")
+        return v
 
 
 class SequenceStepOut(BaseModel):
@@ -1161,6 +1170,7 @@ class SequenceStepOut(BaseModel):
     template_name: str
     delay_hours: int
     step_order: int
+    channel: str = "EMAIL"
 
 
 class SequenceSave(BaseModel):

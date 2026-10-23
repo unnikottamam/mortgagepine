@@ -38,6 +38,15 @@ class Settings(BaseSettings):
     resend_api_key: str = ""
     email_from: str = "MortgagePine <noreply@mortgagepine.com>"
 
+    # SMS (Twilio; blank = log to console in dev, like the email adapter).
+    twilio_account_sid: str = ""
+    twilio_auth_token: str = ""
+    twilio_from_number: str = ""  # e.g. "+15551234567"
+
+    @property
+    def sms_enabled(self) -> bool:
+        return bool(self.twilio_account_sid and self.twilio_auth_token and self.twilio_from_number)
+
     # Claude vision for document extraction (Phase 6).
     anthropic_api_key: str = ""
     anthropic_model: str = "claude-opus-5-5"

@@ -20,7 +20,7 @@ type Draft = {
   trigger: string;
   trigger_stage: string | null;
   active: boolean;
-  steps: { template_id: string; delay_hours: number }[];
+  steps: { template_id: string; delay_hours: number; channel: string }[];
 };
 
 export default async function AutomationsPage({ searchParams }: PageProps<"/app/automations">) {
@@ -77,7 +77,7 @@ export default async function AutomationsPage({ searchParams }: PageProps<"/app/
       trigger: d.trigger,
       trigger_stage: d.trigger_stage,
       active: d.active,
-      steps: d.steps.map((s) => ({ template_id: s.template_id, delay_hours: s.delay_hours })),
+      steps: d.steps.map((s) => ({ template_id: s.template_id, delay_hours: s.delay_hours, channel: s.channel })),
     };
   }
 

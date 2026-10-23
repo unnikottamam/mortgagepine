@@ -499,6 +499,9 @@ privacy/mortgage compliance advisor **before** building the credit/lender path.
   logs to console (dev). **New-lead auto-response**: on lead capture, the
   `leads.notify` Celery task sends an instant auto-reply to the prospect and
   notifies the org's agents (async; broker hiccup is non-fatal).
+- ✅ **SMS adapter** (`app/services/sms.py`): Twilio when configured (REST over
+  httpx, no SDK dep), else logs (length only — never the body). Mirrors the
+  email adapter's self-contained fallback.
 - ✅ **Agent → contact email**, sent via the adapter and **logged as an EMAIL
   activity** on the contact timeline (`POST /contacts/{id}/email`; "Email {name}"
   card on the contact page).
@@ -507,14 +510,15 @@ privacy/mortgage compliance advisor **before** building the credit/lender path.
   defaults; the contact email form has a **template picker**; the server renders
   merge fields at send time (`services/templating.py`).
 - ✅ **Drip / stage-triggered sequences**: Sequence → ordered Steps (template +
-  delay_hours) → per-contact Enrollments. A Celery **beat** task
-  (`sequences.process`, every 60s) sends due steps (templated email + timeline
-  log) and advances/completes. Moving a deal into a stage **auto-enrolls** the
-  contact in matching `DEAL_STAGE` sequences; manual enroll from the contact page.
-  Seeded demo sequence; contact page shows enrollments + enroll picker.
+  delay_hours + **channel: EMAIL or SMS**) → per-contact Enrollments. A Celery
+  **beat** task (`sequences.process`, every 60s) sends due steps — a templated
+  **email** or a templated **SMS** (to the contact's phone, logged as an SMS
+  activity) — and advances/completes. Moving a deal into a stage **auto-enrolls**
+  the contact in matching `DEAL_STAGE` sequences; manual enroll from the contact
+  page. Seeded demo sequence (incl. an SMS step); contact page shows enrollments.
 - ✅ **Self-serve builder UI** (`/app/automations`): manage **templates**
   (create/edit/delete, merge-field hints) and **sequences** (name, trigger
-  manual/stage, stage picker, active, steps editor = template + delay). Backend
+  manual/stage, stage picker, active, steps editor = channel + template + delay). Backend
   CRUD: template update/delete, sequence create/detail/update(replace steps)/delete.
 - ✅ **Lead routing**: new leads auto-assign to the least-loaded agent
   (`services/routing.py`); the assignee carries onto the converted contact's

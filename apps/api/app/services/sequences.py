@@ -26,6 +26,7 @@ from app.models import (
 )
 from app.services import email as email_service
 from app.services import email_render, templating
+from app.services import sms as sms_service
 
 
 def enroll(db: Session, sequence: Sequence, contact_id: str) -> SequenceEnrollment | None:
@@ -59,7 +60,7 @@ def enroll(db: Session, sequence: Sequence, contact_id: str) -> SequenceEnrollme
 def _send_step(db: Session, enrollment: SequenceEnrollment, step: SequenceStep) -> None:
     contact = db.get(Contact, enrollment.contact_id)
     tpl = db.get(EmailTemplate, step.template_id)
-    if contact is None or tpl is None or not contact.email:
+    if contact is None or tpl is None:
         return
     org = db.get(Organization, enrollment.organization_id)
     owner = db.get(User, contact.owner_id) if contact.owner_id else None
@@ -73,6 +74,26 @@ def _send_step(db: Session, enrollment: SequenceEnrollment, step: SequenceStep) 
         "email": contact.email or "",
         "agent": (owner.name or owner.email) if owner else (org.name if org else ""),
     }
+
+    # SMS channel: render the template body as plain text, send to the contact's
+    # phone, and log an SMS activity. No subject/HTML/signature for SMS.
+    if step.channel == "SMS":
+        if not contact.phone:
+            return
+        sms_body = templating.render(tpl.body, {**base_ctx, "signature": ""})
+        if sms_service.send_sms(contact.phone, sms_body):
+            db.add(
+                Activity(
+                    organization_id=enrollment.organization_id,
+                    contact_id=enrollment.contact_id,
+                    type=ActivityType.SMS,
+                    body=f"Sequence SMS: {tpl.name}",
+                )
+            )
+        return
+
+    if not contact.email:
+        return
     subject = templating.render(tpl.subject, base_ctx)
     body = templating.render(tpl.body, {**base_ctx, "signature": ""})
     sig_text = (
