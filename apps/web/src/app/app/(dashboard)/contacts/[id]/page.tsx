@@ -9,6 +9,7 @@ import { getCurrentUser } from "@/lib/session";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import type {
   DealCreateInput,
   DealDetailsUpdate,
@@ -302,148 +303,185 @@ export default async function ContactDetailPage({ params }: PageProps<"/app/cont
               {init}
             </AvatarFallback>
           </Avatar>
-          <div className="flex items-center gap-2">
-            <h1 className="text-2xl font-bold tracking-tight">{name}</h1>
-            {incomplete && <Badge variant="destructive">Incomplete</Badge>}
+          <div className="flex flex-col gap-0.5">
+            <div className="flex items-center gap-2">
+              <h1 className="text-2xl font-bold tracking-tight">{name}</h1>
+              {incomplete && <Badge variant="destructive">Incomplete</Badge>}
+            </div>
+            <p className="text-muted-foreground text-sm">
+              {[contact.email, contact.phone].filter(Boolean).join(" · ") || "No contact details yet"}
+              {contact.deals.length > 0 &&
+                ` · ${contact.deals.length} deal${contact.deals.length > 1 ? "s" : ""}`}
+            </p>
           </div>
         </div>
       </div>
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Contact info</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <ContactInfo contact={contact} save={saveContact} />
-        </CardContent>
-      </Card>
+      <Tabs defaultValue="overview" className="w-full">
+        <TabsList variant="line" className="flex-wrap">
+          <TabsTrigger value="overview">Overview</TabsTrigger>
+          <TabsTrigger value="documents">Documents</TabsTrigger>
+          <TabsTrigger value="affordability">Affordability</TabsTrigger>
+          <TabsTrigger value="comms">Communication</TabsTrigger>
+          <TabsTrigger value="activity">
+            Activity
+            {contact.activities.length > 0 && (
+              <Badge variant="secondary" className="ml-1.5">{contact.activities.length}</Badge>
+            )}
+          </TabsTrigger>
+        </TabsList>
 
-      <DealsPanel
-        deals={contact.deals}
-        contactId={contact.id}
-        create={createDeal}
-        save={saveDealDetails}
-        segments={segmentCatalog.segments}
-      />
+        {/* Overview: who they are + their deals + applicants */}
+        <TabsContent value="overview" className="mt-4 flex flex-col gap-6">
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">Contact info</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <ContactInfo contact={contact} save={saveContact} />
+            </CardContent>
+          </Card>
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Documents</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <Documents documents={documents} uploadDoc={uploadDoc} confirmDoc={confirmDoc} />
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Applicants</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <ApplicantsManager
-            deals={applicantDeals}
-            contacts={contactOpts}
-            add={addApplicant}
-            update={updateApplicant}
-            remove={removeApplicant}
+          <DealsPanel
+            deals={contact.deals}
+            contactId={contact.id}
+            create={createDeal}
+            save={saveDealDetails}
+            segments={segmentCatalog.segments}
           />
-        </CardContent>
-      </Card>
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Client portal &amp; document checklist</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <ClientPortal
-            portalUrl={portalUrl}
-            deals={portalDeals}
-            add={addChecklistItem}
-            seed={seedChecklist}
-            remove={removeChecklistItem}
-          />
-        </CardContent>
-      </Card>
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">Applicants</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <ApplicantsManager
+                deals={applicantDeals}
+                contacts={contactOpts}
+                add={addApplicant}
+                update={updateApplicant}
+                remove={removeApplicant}
+              />
+            </CardContent>
+          </Card>
+        </TabsContent>
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Affordability</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <ContactAffordability
-            income={income.annual_income}
-            source={income.source}
-            household={household}
-            runQualify={qualifyForContact}
-          />
-        </CardContent>
-      </Card>
+        {/* Documents: uploads + the client portal / checklist */}
+        <TabsContent value="documents" className="mt-4 flex flex-col gap-6">
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">Documents</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <Documents documents={documents} uploadDoc={uploadDoc} confirmDoc={confirmDoc} />
+            </CardContent>
+          </Card>
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Sequences</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <Sequences sequences={sequences} enrollments={enrollments} enroll={enrollInSequence} />
-        </CardContent>
-      </Card>
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">Client portal &amp; document checklist</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <ClientPortal
+                portalUrl={portalUrl}
+                deals={portalDeals}
+                add={addChecklistItem}
+                seed={seedChecklist}
+                remove={removeChecklistItem}
+              />
+            </CardContent>
+          </Card>
+        </TabsContent>
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Meetings</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <Meetings
-            meetings={meetings}
-            feedUrl={calendarFeed.url}
-            timezone={calendarFeed.timezone}
-            schedule={scheduleMeeting}
-            remove={removeMeeting}
-          />
-        </CardContent>
-      </Card>
+        {/* Affordability */}
+        <TabsContent value="affordability" className="mt-4 flex flex-col gap-6">
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">Affordability</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <ContactAffordability
+                income={income.annual_income}
+                source={income.source}
+                household={household}
+                runQualify={qualifyForContact}
+              />
+            </CardContent>
+          </Card>
+        </TabsContent>
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Email {contact.first_name}</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <SendEmail contactEmail={contact.email} templates={templates} send={sendEmail} />
-        </CardContent>
-      </Card>
+        {/* Communication: email, sequences, meetings */}
+        <TabsContent value="comms" className="mt-4 flex flex-col gap-6">
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">Email {contact.first_name}</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <SendEmail contactEmail={contact.email} templates={templates} send={sendEmail} />
+            </CardContent>
+          </Card>
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Log activity</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <AddActivity addNote={addNote} />
-        </CardContent>
-      </Card>
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">Sequences</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <Sequences sequences={sequences} enrollments={enrollments} enroll={enrollInSequence} />
+            </CardContent>
+          </Card>
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="text-base">Timeline</CardTitle>
-        </CardHeader>
-        <CardContent>
-          {contact.activities.length === 0 ? (
-            <p className="text-muted-foreground text-sm">No activity yet. Log the first one above.</p>
-          ) : (
-            <ol className="border-border flex flex-col gap-5 border-l pl-5">
-              {contact.activities.map((a) => (
-                <li key={a.id} className="relative">
-                  <span className="bg-primary ring-background absolute -left-[26px] top-1 h-2.5 w-2.5 rounded-full ring-4" />
-                  <div className="flex items-center gap-2">
-                    <Badge variant="outline">{activityTypeLabel(a.type)}</Badge>
-                    <span className="text-muted-foreground text-xs">{when(a.created_at)}</span>
-                  </div>
-                  <p className="mt-1.5 text-sm whitespace-pre-wrap">{a.body}</p>
-                </li>
-              ))}
-            </ol>
-          )}
-        </CardContent>
-      </Card>
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">Meetings</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <Meetings
+                meetings={meetings}
+                feedUrl={calendarFeed.url}
+                timezone={calendarFeed.timezone}
+                schedule={scheduleMeeting}
+                remove={removeMeeting}
+              />
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        {/* Activity: log + timeline */}
+        <TabsContent value="activity" className="mt-4 flex flex-col gap-6">
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">Log activity</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <AddActivity addNote={addNote} />
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base">Timeline</CardTitle>
+            </CardHeader>
+            <CardContent>
+              {contact.activities.length === 0 ? (
+                <p className="text-muted-foreground text-sm">No activity yet. Log the first one above.</p>
+              ) : (
+                <ol className="border-border flex flex-col gap-5 border-l pl-5">
+                  {contact.activities.map((a) => (
+                    <li key={a.id} className="relative">
+                      <span className="bg-primary ring-background absolute -left-[26px] top-1 h-2.5 w-2.5 rounded-full ring-4" />
+                      <div className="flex items-center gap-2">
+                        <Badge variant="outline">{activityTypeLabel(a.type)}</Badge>
+                        <span className="text-muted-foreground text-xs">{when(a.created_at)}</span>
+                      </div>
+                      <p className="mt-1.5 text-sm whitespace-pre-wrap">{a.body}</p>
+                    </li>
+                  ))}
+                </ol>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }
