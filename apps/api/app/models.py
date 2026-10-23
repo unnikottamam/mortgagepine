@@ -292,6 +292,10 @@ class Deal(AuditMixin, Base):
     segment: Mapped[str | None] = mapped_column(String, nullable=True)
     lender: Mapped[str | None] = mapped_column(String, nullable=True)
     closing_date: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # Mortgage term maturity — drives the rate-review / renewal nudge.
+    renewal_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    # When the renewal nudge was last sent (guards against repeats per term).
+    renewal_nudged_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
     organization_id: Mapped[str] = mapped_column(
         ForeignKey("organizations.id", ondelete="CASCADE"), index=True

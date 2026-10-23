@@ -952,6 +952,7 @@ def _deal_out(
         segment_label=segments.label(deal.segment),
         lender=deal.lender,
         closing_date=deal.closing_date,
+        renewal_date=deal.renewal_date,
         commission_rate=float(rate),
         commission_rate_override=(
             float(deal.commission_rate) if deal.commission_rate is not None else None
@@ -1067,12 +1068,15 @@ def update_deal_details(
     if "segment" in data and not segments.is_valid(data["segment"]):
         raise HTTPException(status_code=422, detail="unknown mortgage segment")
     for field in ("loan_amount", "interest_rate", "product", "segment", "lender",
-                  "closing_date", "commission_rate"):
+                  "closing_date", "renewal_date", "commission_rate"):
         if field in data:
             value = data[field]
             if field in ("product", "lender", "segment") and isinstance(value, str):
                 value = value.strip() or None
             setattr(deal, field, value)
+    # A new/changed renewal date starts a fresh nudge cycle.
+    if "renewal_date" in data:
+        deal.renewal_nudged_at = None
     if data:
         audit.record(
             db, org_id=org_id, actor=user, request=request,

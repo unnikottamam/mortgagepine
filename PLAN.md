@@ -520,6 +520,12 @@ privacy/mortgage compliance advisor **before** building the credit/lender path.
   (create/edit/delete, merge-field hints) and **sequences** (name, trigger
   manual/stage, stage picker, active, steps editor = channel + template + delay). Backend
   CRUD: template update/delete, sequence create/detail/update(replace steps)/delete.
+- ✅ **Rate-review / renewal nudges**: a `Deal.renewal_date` (set in the deal
+  details editor) drives a Celery beat task (`deals.renewal_nudge`, twice daily,
+  `services/renewals.py`) that nudges the client ~120 days before term maturity —
+  by **email + SMS** — to review their rate before signing the lender's renewal.
+  One nudge per cycle (`renewal_nudged_at` guard; cleared when the date changes),
+  logged on the contact timeline.
 - ✅ **Lead routing**: new leads auto-assign to the least-loaded agent
   (`services/routing.py`); the assignee carries onto the converted contact's
   owner; agents reassign from an **Assigned** column in the inbox; org users

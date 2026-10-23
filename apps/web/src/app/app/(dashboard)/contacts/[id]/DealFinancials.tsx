@@ -49,6 +49,7 @@ export default function DealFinancials({
     product: deal.product ?? "",
     lender: deal.lender ?? "",
     closing_date: deal.closing_date ? deal.closing_date.slice(0, 10) : "",
+    renewal_date: deal.renewal_date ? deal.renewal_date.slice(0, 10) : "",
   });
   const [override, setOverride] = useState(deal.commission_rate_override != null);
   const [commission, setCommission] = useState(
@@ -83,6 +84,7 @@ export default function DealFinancials({
       product: form.product.trim() || null,
       lender: form.lender.trim() || null,
       closing_date: form.closing_date ? `${form.closing_date}T00:00:00Z` : null,
+      renewal_date: form.renewal_date || null,
       commission_rate: override && comm != null ? comm / 100 : null,
     };
     start(async () => {
@@ -192,6 +194,17 @@ export default function DealFinancials({
             value={form.closing_date}
             onChange={(v) => set("closing_date", v)}
           />
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <Label>Renewal date</Label>
+          <DatePicker
+            className="w-full"
+            value={form.renewal_date}
+            onChange={(v) => set("renewal_date", v)}
+          />
+          <span className="text-muted-foreground text-xs">
+            When the term matures. We&apos;ll nudge the client to review their rate ~120 days before.
+          </span>
         </div>
         <div className="flex flex-col gap-1.5">
           <Label htmlFor={`${deal.id}-commission`}>Commission rate (%)</Label>

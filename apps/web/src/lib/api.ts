@@ -320,6 +320,7 @@ export type Deal = {
   segment_label: string | null;
   lender: string | null;
   closing_date: string | null;
+  renewal_date: string | null;
   commission_rate: number; // effective rate (deal override or org default), fraction
   commission_rate_override: number | null; // per-deal override, if set
   expected_commission: number | null;
@@ -335,6 +336,7 @@ export type DealDetailsUpdate = {
   segment?: string | null;
   lender?: string | null;
   closing_date?: string | null;
+  renewal_date?: string | null;
   commission_rate?: number | null;
 };
 

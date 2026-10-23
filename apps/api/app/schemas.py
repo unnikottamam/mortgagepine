@@ -523,6 +523,7 @@ class DealOut(BaseModel):
     segment_label: str | None = None
     lender: str | None = None
     closing_date: datetime | None = None
+    renewal_date: date | None = None
     commission_rate: float  # effective rate (deal override or org default), fraction
     commission_rate_override: float | None = None  # per-deal override, if set
     expected_commission: float | None = None  # loan_amount * effective rate
@@ -541,6 +542,7 @@ class DealUpdate(BaseModel):
     segment: str | None = None
     lender: str | None = None
     closing_date: datetime | None = None
+    renewal_date: date | None = None
     commission_rate: float | None = None
 
     @field_validator("loan_amount")

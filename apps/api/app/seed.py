@@ -137,6 +137,8 @@ def main() -> None:
             stage=DealStage.PRE_APPROVAL, loan_amount=620_000, interest_rate=0.0479,
             product="5yr Fixed · 25yr amortization", lender="RBC",
             closing_date=now + timedelta(days=45),
+            # Renews within the nudge window so the demo fires.
+            renewal_date=(now + timedelta(days=90)).date(),
         )
         db.add(dev_deal)
         db.flush()

@@ -37,5 +37,9 @@ celery_app.conf.update(
             "task": "documents.purge",
             "schedule": 6 * 60 * 60.0,  # every 6 hours
         },
+        "renewal-nudges": {
+            "task": "deals.renewal_nudge",
+            "schedule": 12 * 60 * 60.0,  # twice a day — renewals move on a daily cadence
+        },
     },
 )

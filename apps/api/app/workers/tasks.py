@@ -52,6 +52,20 @@ def process_sequences(self) -> dict:
         db.close()
 
 
+@celery_app.task(name="deals.renewal_nudge", bind=True)
+def send_renewal_nudges(self) -> dict:
+    """Beat task: nudge clients whose mortgage term matures soon to review their
+    rate before renewal (email + SMS). One nudge per renewal cycle."""
+    from app.db.base import SessionLocal
+    from app.services import renewals
+
+    db = SessionLocal()
+    try:
+        return {"status": "ok", "nudged": renewals.process_due(db)}
+    finally:
+        db.close()
+
+
 @celery_app.task(name="events.relay", bind=True)
 def relay_events(self) -> dict:
     """Beat task: publish unsent transactional-outbox rows to Kafka.
