@@ -741,11 +741,18 @@ which Kafka cannot do natively.
    broker-free). The `apache/kafka` + kafka-ui services are in `docker-compose.yml`.
    Verified end-to-end: real API lead → `lead.created` on the broker → consumer
    writes an idempotent audit row; duplicate events are skipped.
-2. **Phase 2 — move reactive consumers.** Stand up consumer processes
-   (`crm-notifier`, `doc-pipeline`) that react to events, and retire the
-   *reactive* Celery tasks they replace (`leads.notify`, the extraction kick) —
-   keeping retry/idempotency/DLQ discipline. Introduce the transactional outbox
-   for reliable publishing.
+2. **Phase 2 — transactional outbox for reliable publishing. ✅ SHIPPED (the
+   outbox half).** `OutboxEvent` (`outbox_events`, migration `f5d2a9c13e87`) is
+   written in the SAME transaction as the state change via `events.enqueue()`;
+   the `events.relay` Celery beat task (every 30s) drains it with
+   `events.relay_outbox()` — the row id becomes the event_id (stable across
+   redelivery). `lead.created` (both intake paths) and `deal.stage_changed` now
+   flow through the outbox. No broker ⇒ the relay logs and still drains (no
+   pile-up). **Deferred on purpose:** *retiring* the reactive Celery tasks
+   (`leads.notify`, extraction kick) onto consumers — that would couple core
+   features to Kafka uptime and break the no-broker fallback, so the Celery
+   fan-out stays until the broker is a hard dependency. DLQ/retry-backoff on the
+   relay is the next increment.
 3. **Keep the scheduler, always.** `sequences.process`, `meetings.remind`,
    `documents.purge`, and `delay_hours` stay on Celery beat (or migrate to a
    lightweight scheduler) — never onto Kafka.
@@ -754,6 +761,7 @@ which Kafka cannot do natively.
 
 **What was NOT changed.** **Celery was not removed** and none of its tasks or the
 beat schedule were touched — the scheduler still owns every time-based job. The
-Phase-1 slice only *adds* the event backbone (producer, two emits, a demo
-consumer, the broker services) behind an off-by-default flag. Phases 2+ above
-remain future work.
+slices only *add* the event backbone — producer, the transactional outbox +
+relay, event emits, a demo consumer, the broker services — all behind an
+off-by-default flag. Retiring reactive Celery tasks onto consumers (the rest of
+Phase 2) remains future work.

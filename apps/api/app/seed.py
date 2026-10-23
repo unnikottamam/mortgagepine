@@ -33,6 +33,7 @@ from app.models import (
     Meeting,
     MeetingAttendee,
     Organization,
+    OutboxEvent,
     Role,
     Sequence,
     SequenceEnrollment,
@@ -51,7 +52,7 @@ _WIPE_ORDER = [
     SequenceEnrollment, SequenceStep, Sequence, EmailTemplate,
     ChecklistItem, Document, MeetingAttendee, Meeting, Activity,
     DealApplicant, Deal, LeadApplicant, Lead, Task, AvailabilityBlock,
-    SitePage, SiteAsset, SiteBlock, BlogPost, AuditLog, Contact, LandingPage, User, Organization,
+    SitePage, SiteAsset, SiteBlock, BlogPost, OutboxEvent, AuditLog, Contact, LandingPage, User, Organization,
 ]
 
 

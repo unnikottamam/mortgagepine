@@ -578,14 +578,15 @@ def create_lead(org_id: str, payload: LeadCreate, db: Session = Depends(get_db))
                 email=co.email, phone=co.phone, order=i,
             )
         )
+    # Transactional outbox: emits with the lead (ids/source only — no PII); the
+    # relay publishes it to Kafka. See docs/kafka.md.
+    events.enqueue(db, "lead.created", org_id, {"lead_id": lead.id, "source": lead.source})
     db.commit()
     db.refresh(lead)
     try:
         notify_new_lead.delay(lead.id)
     except Exception:  # noqa: BLE001, S110 - never fail lead capture on a broker hiccup
         pass
-    # Also emit a domain event (ids/source only — no PII). See docs/kafka.md.
-    events.publish("lead.created", lead.organization_id, {"lead_id": lead.id, "source": lead.source})
     return lead
 
 
@@ -1021,6 +1022,9 @@ def update_deal_stage(
             action="deal.stage_changed", entity_type="deal", entity_id=deal.id,
             summary=f"Deal moved {old} → {stage.value}",
         )
+        # Domain event via the transactional outbox (ids only — no PII).
+        events.enqueue(db, "deal.stage_changed", org_id,
+                       {"deal_id": deal.id, "contact_id": deal.contact_id, "from": old, "to": stage.value})
     db.commit()
 
     # Stage-triggered sequences: enroll the deal's contact on entering a stage.

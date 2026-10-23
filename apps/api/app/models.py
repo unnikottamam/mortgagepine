@@ -372,6 +372,33 @@ class AuditLog(Base):
     actor_email: Mapped[str | None] = mapped_column(String, nullable=True)
 
 
+class OutboxEvent(AuditMixin, Base):
+    """Transactional outbox for the Kafka event backbone (see docs/kafka.md).
+
+    Writers insert a row in the SAME transaction as their state change, so the
+    event can never be lost by a crash between commit and publish. A relay
+    (`events.relay`, Celery beat) publishes unpublished rows to Kafka and stamps
+    `published_at`. The row id is used as the event_id for consumer idempotency.
+    Payload carries ids/references only — never raw PII.
+    """
+
+    __tablename__ = "outbox_events"
+
+    id: Mapped[str] = mapped_column(String, primary_key=True, default=_id)
+    event_type: Mapped[str] = mapped_column(String, index=True)  # e.g. "lead.created"
+    key: Mapped[str] = mapped_column(String)  # Kafka message key (per-tenant ordering)
+    payload: Mapped[dict] = mapped_column(JSON, default=dict)
+    published_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True, index=True
+    )
+    attempts: Mapped[int] = mapped_column(default=0)
+    last_error: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+    organization_id: Mapped[str] = mapped_column(
+        ForeignKey("organizations.id", ondelete="CASCADE"), index=True
+    )
+
+
 class Task(AuditMixin, Base):
     __tablename__ = "tasks"
 

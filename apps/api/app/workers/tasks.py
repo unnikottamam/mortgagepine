@@ -52,6 +52,24 @@ def process_sequences(self) -> dict:
         db.close()
 
 
+@celery_app.task(name="events.relay", bind=True)
+def relay_events(self) -> dict:
+    """Beat task: publish unsent transactional-outbox rows to Kafka.
+
+    Reliable publishing for the event backbone — writers commit an outbox row
+    with their state change, and this drains it. A no-op (logs) when no broker
+    is configured. See docs/kafka.md.
+    """
+    from app.db.base import SessionLocal
+    from app.services import events
+
+    db = SessionLocal()
+    try:
+        return {"status": "ok", "published": events.relay_outbox(db)}
+    finally:
+        db.close()
+
+
 @celery_app.task(name="meetings.remind", bind=True)
 def send_meeting_reminders(self) -> dict:
     """Beat task: two reminders per meeting — a 24h heads-up and a near one whose

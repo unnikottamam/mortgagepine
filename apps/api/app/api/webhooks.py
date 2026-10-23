@@ -96,13 +96,13 @@ async def ingest_lead(
         action="lead.created", entity_type="lead", entity_id=lead.id,
         summary=f"Lead received via {data['source']} webhook: {data['name'] or data['email'] or lead.id}",
     )
+    # Transactional outbox: the event commits with the lead (ids/source only —
+    # no PII); the relay publishes it to Kafka. See docs/kafka.md.
+    events.enqueue(db, "lead.created", org_id, {"lead_id": lead.id, "source": lead.source})
     db.commit()
     db.refresh(lead)
     try:
         notify_new_lead.delay(lead.id)
     except Exception:  # noqa: BLE001, S110 - never fail intake on a worker hiccup
         pass
-    # Also emit a domain event (ids/source only — no PII). Logs when no broker
-    # is configured; never raises. See docs/kafka.md.
-    events.publish("lead.created", lead.organization_id, {"lead_id": lead.id, "source": lead.source})
     return {"status": "ok", "lead_id": lead.id}

@@ -306,13 +306,15 @@ pipelines became a first-class requirement:
   flows **and all scheduled work** (drip-sequence delays, meeting reminders,
   periodic ticks): document extraction → credit pull → qualify → lender
   submission. **Airflow** is added later for scheduled data/ML batch pipelines.
-- **Kafka event backbone (Phase 1 shipped)** — an optional, off-by-default
-  domain-event layer (`services/events.py` publishes `lead.created` keyed by
-  `organization_id`; demo consumer in `workers/consumers/`). It **complements**
-  Celery (which keeps all scheduling — Kafka has no native delays/cron), logs
-  instead of publishing when no broker is configured, and has a single-broker
-  KRaft service in `docker-compose.yml`. Full rationale + tutorial in
-  **`docs/kafka.md`**. Not a Celery replacement.
+- **Kafka event backbone (shipped, off-by-default)** — an optional domain-event
+  layer with a **transactional outbox**: `events.enqueue()` writes an
+  `OutboxEvent` in the same tx as the state change, and the `events.relay` beat
+  task publishes it to Kafka (`lead.created`, `deal.stage_changed`), keyed by
+  `organization_id`; a demo consumer lives in `workers/consumers/`. It
+  **complements** Celery (which keeps all scheduling — Kafka has no native
+  delays/cron), logs instead of publishing when no broker is configured, and has
+  a single-broker KRaft service in `docker-compose.yml`. Full rationale +
+  tutorial in **`docs/kafka.md`**. Not a Celery replacement.
 - **Sanity** (managed headless CMS / content lake) manages per-broker website
   content, kept separate from transactional app data. Chosen over Strapi/
   Storyblok/Contentful for its flexible structured content, strong Next.js DX,

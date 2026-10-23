@@ -40,19 +40,28 @@ def _producer():
     )
 
 
-def publish(event_type: str, organization_id: str, data: dict[str, Any]) -> bool:
+def publish(
+    event_type: str,
+    organization_id: str,
+    data: dict[str, Any],
+    *,
+    event_id: str | None = None,
+    occurred_at: str | None = None,
+) -> bool:
     """Publish a domain event (e.g. "lead.created"). Key = organization_id.
 
     Returns True if published or logged (dev), False on a publish error. `data`
     must contain ids/references only — no PII. Never raises: callers emit on the
-    request path and intake must not fail on a broker hiccup.
+    request path and intake must not fail on a broker hiccup. `event_id` /
+    `occurred_at` let the outbox relay pass stable values (the outbox row id and
+    created_at) so a redelivery carries the same id for consumer idempotency.
     """
     topic = f"{settings.kafka_topic_prefix}{event_type}"
     envelope = {
-        "event_id": str(uuid.uuid4()),
+        "event_id": event_id or str(uuid.uuid4()),
         "event_type": event_type,
         "organization_id": organization_id,
-        "occurred_at": datetime.now(UTC).isoformat(),
+        "occurred_at": occurred_at or datetime.now(UTC).isoformat(),
         "data": data,
     }
     if not settings.kafka_enabled:
@@ -70,3 +79,61 @@ def publish(event_type: str, organization_id: str, data: dict[str, Any]) -> bool
     except Exception:
         logger.exception("event publish failed topic=%s org=%s", topic, organization_id)
         return False
+
+
+def enqueue(db, event_type: str, organization_id: str, data: dict[str, Any]) -> None:
+    """Record a domain event in the transactional outbox (same tx as the caller).
+
+    This is the preferred way to emit from a request path: it never publishes
+    inline (no dual-write), so the event is durably committed with the state
+    change and the relay publishes it afterwards. Does NOT commit — it joins the
+    caller's transaction. Payload must carry ids/references only — no PII.
+    """
+    from app.models import OutboxEvent
+
+    db.add(
+        OutboxEvent(
+            organization_id=organization_id,
+            event_type=event_type,
+            key=organization_id,
+            payload=data,
+        )
+    )
+
+
+def relay_outbox(db, limit: int = 200) -> int:
+    """Publish unsent outbox rows to Kafka, oldest first; stamp published_at.
+
+    Run periodically by the `events.relay` Celery beat task. At-least-once: a row
+    is marked published only after `publish` succeeds (or logs, when no broker is
+    configured — matching the email adapter's "logged, not dropped" contract).
+    Returns the number published.
+    """
+    from sqlalchemy import select
+
+    from app.models import OutboxEvent
+
+    rows = db.execute(
+        select(OutboxEvent)
+        .where(OutboxEvent.published_at.is_(None))
+        .order_by(OutboxEvent.created_at)
+        .limit(limit)
+    ).scalars().all()
+
+    sent = 0
+    for row in rows:
+        ok = publish(
+            row.event_type,
+            row.organization_id,
+            row.payload or {},
+            event_id=row.id,
+            occurred_at=row.created_at.isoformat() if row.created_at else None,
+        )
+        if ok:
+            row.published_at = datetime.now(UTC)
+            sent += 1
+        else:
+            row.attempts += 1
+            row.last_error = "publish failed"
+    db.commit()
+    return sent
