@@ -241,6 +241,7 @@ def agent_template(name: str, title: str | None = None) -> dict:
             "heading": f"Mortgages made simple, with {name}",
             "subheading": "Personal guidance from first conversation to closing day.",
             "buttonLabel": "Get in touch",
+            "buttonHref": "contact",
         }),
         _item("Services", "services", {
             "eyebrow": "How I help",
@@ -265,6 +266,7 @@ def agent_template(name: str, title: str | None = None) -> dict:
             "heading": "Let's talk",
             "body": "Book a free 15-minute call — no pressure, just answers.",
             "buttonLabel": "Get in touch",
+            "buttonHref": "contact",
         }),
     ])
 
@@ -290,6 +292,7 @@ def _agent_about(name: str, title: str | None) -> dict:
                 {"text": "One point of contact, start to finish"},
             ],
             "buttonLabel": "Get in touch",
+            "buttonHref": "contact",
             "imageSide": "right",
         }),
         _item("Stats", "a-about-stats", {
@@ -305,6 +308,7 @@ def _agent_about(name: str, title: str | None) -> dict:
             "heading": "Let's talk",
             "body": "Book a free 15-minute call — no pressure, just answers.",
             "buttonLabel": "Get in touch",
+            "buttonHref": "contact",
         }),
     ])
 

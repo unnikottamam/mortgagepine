@@ -6,6 +6,7 @@ import { api } from "@/lib/api";
 import { getTenantByKey } from "@/lib/tenant";
 import PublicBlocks from "../../PublicBlocks";
 import PuckRender from "../../PuckRender";
+import SiteNav from "../../SiteNav";
 
 export const dynamic = "force-dynamic";
 
@@ -34,16 +35,20 @@ export async function generateMetadata({
 export default async function AgentSitePage({ params }: PageProps<"/sites/[domain]/team/[agent]">) {
   const { domain, agent } = await params;
   const key = decodeURIComponent(domain);
-  const [site, builtPage] = await Promise.all([
-    api.getTenantAgentSite(key, decodeURIComponent(agent)),
-    api.getTenantAgentPage(key, decodeURIComponent(agent)),
+  const agentSlug = decodeURIComponent(agent);
+  const [site, builtPage, navPages] = await Promise.all([
+    api.getTenantAgentSite(key, agentSlug),
+    api.getTenantAgentPage(key, agentSlug),
+    api.listTenantAgentPages(key, agentSlug),
   ]);
   if (!site) notFound();
+  const base = `/team/${agentSlug}`;
 
   return (
     <main style={accentStyle(site.theme)} className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-8 px-4 py-16">
-      <div>
+      <div className="flex flex-col gap-3">
         <Link href="/team" className="text-primary text-sm hover:underline">← {site.brokerage_name}</Link>
+        <SiteNav pages={navPages} base={base} childSegment="" activeSlug="home" />
       </div>
       <header className="flex items-start gap-4">
         {site.has_photo && (
@@ -59,7 +64,7 @@ export default async function AgentSitePage({ params }: PageProps<"/sites/[domai
       </header>
       {site.about && <p className="text-muted-foreground whitespace-pre-wrap">{site.about}</p>}
 
-      {builtPage ? <PuckRender data={builtPage.data} /> : <PublicBlocks blocks={site.blocks} />}
+      {builtPage ? <PuckRender data={builtPage.data} linkBase={base} /> : <PublicBlocks blocks={site.blocks} />}
 
       <footer className="text-muted-foreground flex flex-col gap-1 border-t pt-6 text-center text-xs">
         <p>

@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { api } from "@/lib/api";
 import { getTenantByKey } from "@/lib/tenant";
 import PuckRender from "../../../PuckRender";
+import SiteNav from "../../../SiteNav";
 
 export const dynamic = "force-dynamic";
 
@@ -21,19 +22,25 @@ export async function generateMetadata({ params }: PageProps<"/sites/[domain]/te
 export default async function AgentExtraPage({ params }: PageProps<"/sites/[domain]/team/[agent]/[slug]">) {
   const { domain, agent, slug } = await params;
   const key = decodeURIComponent(domain);
-  const [tenant, page, agentSite] = await Promise.all([
+  const agentSlug = decodeURIComponent(agent);
+  const [tenant, page, agentSite, navPages] = await Promise.all([
     getTenantByKey(key),
-    api.getTenantAgentPageBySlug(key, decodeURIComponent(agent), decodeURIComponent(slug)),
-    api.getTenantAgentSite(key, decodeURIComponent(agent)),
+    api.getTenantAgentPageBySlug(key, agentSlug, decodeURIComponent(slug)),
+    api.getTenantAgentSite(key, agentSlug),
+    api.listTenantAgentPages(key, agentSlug),
   ]);
   if (!tenant || !page || !agentSite) notFound();
+  const base = `/team/${agentSlug}`;
 
   return (
     <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-8 px-4 py-12">
-      <Link href={`/team/${decodeURIComponent(agent)}`} className="text-primary text-sm hover:underline">
-        ← {agentSite.name}
-      </Link>
-      <PuckRender data={page.data} />
+      <div className="flex flex-col gap-3">
+        <Link href={base} className="text-primary text-sm hover:underline">
+          ← {agentSite.name}
+        </Link>
+        <SiteNav pages={navPages} base={base} childSegment="" activeSlug={decodeURIComponent(slug)} />
+      </div>
+      <PuckRender data={page.data} linkBase={base} />
       <footer className="text-muted-foreground border-t pt-6 text-center text-xs">
         {agentSite.name} · {agentSite.brokerage_name} · Powered by MortgagePine
       </footer>
