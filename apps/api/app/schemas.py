@@ -759,6 +759,7 @@ class DocumentOut(BaseModel):
 
     id: str
     doc_type: str
+    name: str | None = None
     filename: str
     status: str
     extracted: dict | None = None

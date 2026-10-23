@@ -661,6 +661,7 @@ export type AvailabilityBlock = {
 export type Document = {
   id: string;
   doc_type: string;
+  name: string | null;
   filename: string;
   status: string;
   extracted: Record<string, unknown> | null;

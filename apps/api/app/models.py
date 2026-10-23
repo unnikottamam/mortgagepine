@@ -602,6 +602,9 @@ class Document(AuditMixin, Base):
 
     id: Mapped[str] = mapped_column(String, primary_key=True, default=_id)
     doc_type: Mapped[DocumentType] = mapped_column(SAEnum(DocumentType), default=DocumentType.OTHER)
+    # Optional human label (e.g. "Property tax bill") — richer than the enum,
+    # and the free-text name for an "Other" document. Falls back to the type.
+    name: Mapped[str | None] = mapped_column(String, nullable=True)
     filename: Mapped[str] = mapped_column(String)
     content_type: Mapped[str | None] = mapped_column(String, nullable=True)
     storage_key: Mapped[str] = mapped_column(String)
