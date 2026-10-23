@@ -26,6 +26,13 @@ function resolveHref(href: string, base: string): string {
   return `${base}/${href}`;
 }
 
+// Optional per-block background tone, wrapping the section in a rounded panel.
+function toneClass(t: unknown): string {
+  if (t === "muted") return "bg-muted/40 rounded-3xl p-6 sm:p-10";
+  if (t === "accent") return "bg-primary/5 rounded-3xl p-6 sm:p-10";
+  return "";
+}
+
 function BlockHead({ e, h, sub }: { e?: string; h?: string; sub?: string }) {
   if (!e && !h && !sub) return null;
   return (
@@ -83,11 +90,12 @@ export default function PuckRender({
       {content.map((item, i) => {
         const props = { ...(item.props ?? {}) };
         const key = (props.id as string) ?? i;
+        const panel = toneClass(props.tone);
 
         if (calc && LIVE_BLOCKS.has(item.type)) {
           return (
             <Reveal key={key}>
-              <section>
+              <section className={panel || undefined}>
                 <LiveBlock type={item.type} props={props} calc={calc} />
               </section>
             </Reveal>
@@ -102,7 +110,7 @@ export default function PuckRender({
         }
         return (
           <Reveal key={key}>
-            <section>{Render(props)}</section>
+            <section className={panel || undefined}>{Render(props)}</section>
           </Reveal>
         );
       })}

@@ -22,6 +22,16 @@ const eyebrow = { type: "text" as const };
 const heading = { type: "text" as const };
 const intro = { type: "textarea" as const };
 
+// Per-block background tone (applied by PuckRender on the section wrapper).
+const tone = {
+  type: "select" as const,
+  options: [
+    { label: "Default", value: "default" },
+    { label: "Muted panel", value: "muted" },
+    { label: "Accent panel", value: "accent" },
+  ],
+};
+
 function Eyebrow({ text }: { text?: string }) {
   if (!text) return null;
   return (
@@ -154,8 +164,9 @@ export const puckConfig: Config = {
         buttonHref,
         image: imageField,
         imageSide: { type: "select", options: [{ label: "Right", value: "right" }, { label: "Left", value: "left" }] },
+        tone,
       },
-      defaultProps: { eyebrow: "", heading: "Why choose us", body: "", bullets: [], buttonLabel: "", buttonHref: "", image: "", imageSide: "right" },
+      defaultProps: { eyebrow: "", heading: "Why choose us", body: "", bullets: [], buttonLabel: "", buttonHref: "", image: "", imageSide: "right", tone: "default" },
       render: ({ eyebrow: e, heading: h, body, bullets, buttonLabel, buttonHref: href, image, imageSide }) => {
         const left = imageSide === "left";
         const media = s(image) ? (
@@ -228,8 +239,8 @@ export const puckConfig: Config = {
 
     Text: {
       label: "Text section",
-      fields: { eyebrow, heading, body: { type: "textarea" } },
-      defaultProps: { eyebrow: "", heading: "About", body: "" },
+      fields: { eyebrow, heading, body: { type: "textarea" }, tone },
+      defaultProps: { eyebrow: "", heading: "About", body: "", tone: "default" },
       render: ({ eyebrow: e, heading: h, body }) => (
         <div className="flex flex-col gap-3">
           <Eyebrow text={e} />
@@ -242,14 +253,14 @@ export const puckConfig: Config = {
     Services: {
       label: "Services (cards)",
       fields: {
-        eyebrow, heading, intro,
+        eyebrow, heading, intro, tone,
         cards: {
           type: "array",
           arrayFields: { title: { type: "text" }, body: { type: "textarea" }, image: imageField },
           defaultItemProps: { title: "Service", body: "", image: "" },
         },
       },
-      defaultProps: { eyebrow: "", heading: "How I can help", intro: "", cards: [] },
+      defaultProps: { eyebrow: "", heading: "How I can help", intro: "", tone: "default", cards: [] },
       render: ({ eyebrow: e, heading: h, intro: sub, cards }) => (
         <div className="flex flex-col gap-10">
           <SectionHead e={s(e)} h={s(h)} intro={s(sub)} />
@@ -274,14 +285,14 @@ export const puckConfig: Config = {
     Stats: {
       label: "Stats / numbers",
       fields: {
-        eyebrow, heading, intro,
+        eyebrow, heading, intro, tone,
         stats: {
           type: "array",
           arrayFields: { value: { type: "text" }, label: { type: "text" } },
           defaultItemProps: { value: "$0", label: "metric" },
         },
       },
-      defaultProps: { eyebrow: "", heading: "By the numbers", intro: "", stats: [] },
+      defaultProps: { eyebrow: "", heading: "By the numbers", intro: "", tone: "default", stats: [] },
       render: ({ eyebrow: e, heading: h, intro: sub, stats }) => (
         <div className="flex flex-col gap-10">
           <SectionHead e={s(e)} h={s(h)} intro={s(sub)} />
@@ -300,14 +311,14 @@ export const puckConfig: Config = {
     Steps: {
       label: "Process steps",
       fields: {
-        eyebrow, heading, intro,
+        eyebrow, heading, intro, tone,
         steps: {
           type: "array",
           arrayFields: { title: { type: "text" }, body: { type: "textarea" } },
           defaultItemProps: { title: "Step", body: "" },
         },
       },
-      defaultProps: { eyebrow: "", heading: "How it works", intro: "", steps: [] },
+      defaultProps: { eyebrow: "", heading: "How it works", intro: "", tone: "default", steps: [] },
       render: ({ eyebrow: e, heading: h, intro: sub, steps }) => (
         <div className="flex flex-col gap-10">
           <SectionHead e={s(e)} h={s(h)} intro={s(sub)} />
@@ -327,14 +338,14 @@ export const puckConfig: Config = {
     Team: {
       label: "Team / people",
       fields: {
-        eyebrow, heading, intro,
+        eyebrow, heading, intro, tone,
         members: {
           type: "array",
           arrayFields: { name: { type: "text" }, role: { type: "text" }, bio: { type: "textarea" }, image: imageField },
           defaultItemProps: { name: "Name", role: "", bio: "", image: "" },
         },
       },
-      defaultProps: { eyebrow: "", heading: "Meet the team", intro: "", members: [] },
+      defaultProps: { eyebrow: "", heading: "Meet the team", intro: "", tone: "default", members: [] },
       render: ({ eyebrow: e, heading: h, intro: sub, members }) => (
         <div className="flex flex-col gap-10">
           <SectionHead e={s(e)} h={s(h)} intro={s(sub)} />
@@ -362,14 +373,14 @@ export const puckConfig: Config = {
     Testimonials: {
       label: "Testimonials",
       fields: {
-        eyebrow, heading, intro,
+        eyebrow, heading, intro, tone,
         quotes: {
           type: "array",
           arrayFields: { quote: { type: "textarea" }, author: { type: "text" } },
           defaultItemProps: { quote: "", author: "" },
         },
       },
-      defaultProps: { eyebrow: "", heading: "What clients say", intro: "", quotes: [] },
+      defaultProps: { eyebrow: "", heading: "What clients say", intro: "", tone: "default", quotes: [] },
       render: ({ eyebrow: e, heading: h, intro: sub, quotes }) => (
         <div className="flex flex-col gap-10">
           <SectionHead e={s(e)} h={s(h)} intro={s(sub)} />
@@ -389,14 +400,14 @@ export const puckConfig: Config = {
     FAQ: {
       label: "FAQ",
       fields: {
-        eyebrow, heading, intro,
+        eyebrow, heading, intro, tone,
         faqs: {
           type: "array",
           arrayFields: { q: { type: "text" }, a: { type: "textarea" } },
           defaultItemProps: { q: "", a: "" },
         },
       },
-      defaultProps: { eyebrow: "", heading: "Common questions", intro: "", faqs: [] },
+      defaultProps: { eyebrow: "", heading: "Common questions", intro: "", tone: "default", faqs: [] },
       render: ({ eyebrow: e, heading: h, intro: sub, faqs }) => (
         <div className="mx-auto flex w-full max-w-2xl flex-col gap-8">
           <SectionHead e={s(e)} h={s(h)} intro={s(sub)} />
@@ -429,6 +440,51 @@ export const puckConfig: Config = {
           {buttonLabel && <Pill label={buttonLabel} href={s(href)} light />}
         </div>
       ),
+    },
+
+    Columns: {
+      label: "Columns (layout)",
+      fields: {
+        eyebrow, heading, intro, tone,
+        cols: { type: "select", options: [{ label: "2 columns", value: "2" }, { label: "3 columns", value: "3" }, { label: "4 columns", value: "4" }] },
+        columns: {
+          type: "array",
+          arrayFields: {
+            heading: { type: "text" },
+            body: { type: "textarea" },
+            image: imageField,
+            linkLabel: { type: "text" },
+            linkHref: { type: "text" },
+          },
+          defaultItemProps: { heading: "Heading", body: "", image: "", linkLabel: "", linkHref: "" },
+        },
+      },
+      defaultProps: { eyebrow: "", heading: "", intro: "", tone: "default", cols: "3", columns: [] },
+      render: ({ eyebrow: e, heading: h, intro: sub, cols, columns }) => {
+        const grid = cols === "2" ? "sm:grid-cols-2" : cols === "4" ? "sm:grid-cols-2 lg:grid-cols-4" : "sm:grid-cols-3";
+        return (
+          <div className="flex flex-col gap-10">
+            <SectionHead e={s(e)} h={s(h)} intro={s(sub)} />
+            <div className={`grid gap-6 ${grid}`}>
+              {items(columns).map((c, i) => (
+                <div key={i} className="flex flex-col gap-3">
+                  {s(c.image) && (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={s(c.image)} alt="" className="mb-1 h-40 w-full rounded-xl border object-cover" />
+                  )}
+                  {s(c.heading) && <h3 className="text-lg font-semibold">{s(c.heading)}</h3>}
+                  {s(c.body) && <p className="text-muted-foreground text-sm leading-relaxed whitespace-pre-wrap">{s(c.body)}</p>}
+                  {s(c.linkLabel) && s(c.linkHref) && (
+                    <a href={s(c.linkHref)} className="text-primary mt-1 inline-flex w-fit items-center gap-1 text-sm font-medium hover:underline">
+                      {s(c.linkLabel)} <Arrow />
+                    </a>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+        );
+      },
     },
 
     Calculators: {

@@ -114,6 +114,17 @@ def _brokerage_about(name: str) -> dict:
             "buttonHref": "/p/contact",
             "imageSide": "right",
         }),
+        _item("Columns", "about-values", {
+            "eyebrow": "What sets us apart",
+            "heading": "Built around you",
+            "tone": "accent",
+            "cols": "3",
+            "columns": [
+                {"heading": "Independent", "body": "We answer to you, not a single lender."},
+                {"heading": "Responsive", "body": "Real people who pick up the phone and follow through."},
+                {"heading": "Transparent", "body": "Clear numbers and plain-language advice, always."},
+            ],
+        }),
         _item("Stats", "about-stats", {
             "eyebrow": "Track record",
             "heading": "By the numbers",
