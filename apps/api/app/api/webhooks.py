@@ -18,7 +18,7 @@ from sqlalchemy.orm import Session
 
 from app.db.base import get_db
 from app.models import Lead, Organization
-from app.services import audit, lead_intake, routing
+from app.services import audit, events, lead_intake, routing
 from app.workers.tasks import notify_new_lead
 
 router = APIRouter(prefix="/v1/webhooks", tags=["webhooks"])
@@ -102,4 +102,7 @@ async def ingest_lead(
         notify_new_lead.delay(lead.id)
     except Exception:  # noqa: BLE001, S110 - never fail intake on a worker hiccup
         pass
+    # Also emit a domain event (ids/source only — no PII). Logs when no broker
+    # is configured; never raises. See docs/kafka.md.
+    events.publish("lead.created", lead.organization_id, {"lead_id": lead.id, "source": lead.source})
     return {"status": "ok", "lead_id": lead.id}

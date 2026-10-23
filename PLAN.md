@@ -303,8 +303,16 @@ pipelines became a first-class requirement:
   ecosystem. FastAPI gives async + Pydantic + auto-OpenAPI (typed client for the
   web app).
 - **Celery** (industry-standard Python task queue) runs the event-driven async
-  flows: document extraction → credit pull → qualify → lender submission.
-  **Airflow** is added later for scheduled data/ML batch pipelines.
+  flows **and all scheduled work** (drip-sequence delays, meeting reminders,
+  periodic ticks): document extraction → credit pull → qualify → lender
+  submission. **Airflow** is added later for scheduled data/ML batch pipelines.
+- **Kafka event backbone (Phase 1 shipped)** — an optional, off-by-default
+  domain-event layer (`services/events.py` publishes `lead.created` keyed by
+  `organization_id`; demo consumer in `workers/consumers/`). It **complements**
+  Celery (which keeps all scheduling — Kafka has no native delays/cron), logs
+  instead of publishing when no broker is configured, and has a single-broker
+  KRaft service in `docker-compose.yml`. Full rationale + tutorial in
+  **`docs/kafka.md`**. Not a Celery replacement.
 - **Sanity** (managed headless CMS / content lake) manages per-broker website
   content, kept separate from transactional app data. Chosen over Strapi/
   Storyblok/Contentful for its flexible structured content, strong Next.js DX,

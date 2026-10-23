@@ -157,6 +157,7 @@ from app.services import (
     calculators,
     checklist,
     email_render,
+    events,
     ics,
     images,
     qualification,
@@ -583,6 +584,8 @@ def create_lead(org_id: str, payload: LeadCreate, db: Session = Depends(get_db))
         notify_new_lead.delay(lead.id)
     except Exception:  # noqa: BLE001, S110 - never fail lead capture on a broker hiccup
         pass
+    # Also emit a domain event (ids/source only — no PII). See docs/kafka.md.
+    events.publish("lead.created", lead.organization_id, {"lead_id": lead.id, "source": lead.source})
     return lead
 
 

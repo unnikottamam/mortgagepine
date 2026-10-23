@@ -68,5 +68,16 @@ class Settings(BaseSettings):
     credit_bureau_provider: str = ""
     lender_network_provider: str = ""
 
+    # Kafka event backbone (see docs/kafka.md). Blank => events are logged, not
+    # published (dev, mirrors the email.py "no RESEND_API_KEY" fallback), so the
+    # feature is self-contained and verifiable without a broker. No PII in payloads.
+    kafka_bootstrap_servers: str = ""  # e.g. "localhost:9092"
+    kafka_client_id: str = "mgeneral-api"
+    kafka_topic_prefix: str = ""  # e.g. "mgeneral.prod." in prod
+
+    @property
+    def kafka_enabled(self) -> bool:
+        return bool(self.kafka_bootstrap_servers)
+
 
 settings = Settings()

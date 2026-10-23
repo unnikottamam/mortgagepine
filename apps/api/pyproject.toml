@@ -21,6 +21,7 @@ dependencies = [
     "boto3>=1.35",
     "cryptography>=43",
     "pillow>=11",
+    "confluent-kafka==2.6.1",
 ]
 
 [dependency-groups]
