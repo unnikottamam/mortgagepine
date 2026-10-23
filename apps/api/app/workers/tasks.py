@@ -81,6 +81,7 @@ def send_meeting_reminders(self) -> dict:
     from app.db.base import SessionLocal
     from app.models import Meeting, Organization
     from app.services import email
+    from app.services import sms as sms_service
 
     now = datetime.now(UTC)
     db = SessionLocal()
@@ -94,23 +95,24 @@ def send_meeting_reminders(self) -> dict:
             )
         ).scalars().all()
         sent = 0
-        lead_cache: dict[str, int] = {}
+        org_cache: dict[str, tuple[int, str]] = {}  # org_id -> (lead_min, tz_name)
         for m in upcoming:
-            lead_min = lead_cache.get(m.organization_id)
-            if lead_min is None:
+            cached = org_cache.get(m.organization_id)
+            if cached is None:
                 org = db.get(Organization, m.organization_id)
-                lead_min = org.reminder_lead_minutes if org else 60
-                lead_cache[m.organization_id] = lead_min
+                cached = (org.reminder_lead_minutes if org else 60, org.timezone if org else "America/Toronto")
+                org_cache[m.organization_id] = cached
+            lead_min, tz_name = cached
             mins_out = (m.start_at - now).total_seconds() / 60
 
             # 24h heads-up
             if m.reminder2_sent_at is None and mins_out <= 24 * 60:
-                _remind(db, email, m, "Tomorrow")
+                _remind(db, email, sms_service, m, "Tomorrow", tz_name)
                 m.reminder2_sent_at = now
                 sent += 1
             # near reminder at the org's configured lead time
             if m.reminder_sent_at is None and mins_out <= lead_min:
-                _remind(db, email, m, "Soon")
+                _remind(db, email, sms_service, m, "Soon", tz_name)
                 m.reminder_sent_at = now
                 sent += 1
         db.commit()
@@ -119,15 +121,30 @@ def send_meeting_reminders(self) -> dict:
         db.close()
 
 
-def _remind(db, email, meeting, label: str) -> None:
+def _remind(db, email, sms_service, meeting, label: str, tz_name: str) -> None:
+    """Remind the meeting's contact by email and (when they have a phone) SMS.
+
+    SMS actually sends only when Twilio is configured (else it logs) — so
+    configuring Twilio is the opt-in. The time is shown in the org's timezone.
+    """
     from app.models import Contact
+    from app.services import scheduling
 
     contact = db.get(Contact, meeting.contact_id)
-    if contact and contact.email:
+    if contact is None:
+        return
+    local = meeting.start_at.astimezone(scheduling.tz(tz_name))
+    when = local.strftime("%a %b %-d, %-I:%M %p")
+    if contact.email:
         email.send_email(
             contact.email,
             f"Reminder ({label}): {meeting.title}",
-            f"<p>This is a reminder for your upcoming meeting: {meeting.title}.</p>",
+            f"<p>This is a reminder for your upcoming meeting: <strong>{meeting.title}</strong> on {when}.</p>",
+        )
+    if contact.phone:
+        sms_service.send_sms(
+            contact.phone,
+            f"Reminder: {meeting.title} on {when}. Reply here with any questions.",
         )
 
 

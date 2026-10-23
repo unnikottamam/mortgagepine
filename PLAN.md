@@ -537,7 +537,9 @@ privacy/mortgage compliance advisor **before** building the credit/lender path.
 - ✅ **Conflict detection**: overlapping appointments for the same agent → 409.
 - ✅ **Meeting reminders**: Celery beat task sends **two** reminders — a 24h
   heads-up and a near one at the org's configurable lead time
-  (`reminder_sent_at` / `reminder2_sent_at` guard against repeats).
+  (`reminder_sent_at` / `reminder2_sent_at` guard against repeats). Each goes by
+  **email and, when the contact has a phone, SMS** (via `services/sms.py`; sends
+  only when Twilio is configured, else logs), with the time in the org timezone.
 - ✅ **Public self-booking** on broker sites: free-slot picker (working hours −
   booked, org tz) → books a meeting, creates a routed lead + contact, emails the
   .ics invite. Public `booking/slots` + `booking` endpoints.
