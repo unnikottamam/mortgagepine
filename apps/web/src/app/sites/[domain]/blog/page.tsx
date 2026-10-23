@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { api } from "@/lib/api";
 import { getTenantByKey } from "@/lib/tenant";
 import { Card, CardContent } from "@/components/ui/card";
+import SiteNav from "../SiteNav";
 
 export const dynamic = "force-dynamic";
 
@@ -23,14 +24,18 @@ export async function generateMetadata({
 export default async function BlogIndex({ params }: PageProps<"/sites/[domain]/blog">) {
   const { domain } = await params;
   const key = decodeURIComponent(domain);
-  const tenant = await getTenantByKey(key);
+  const [tenant, posts, navPages] = await Promise.all([
+    getTenantByKey(key),
+    api.getTenantBlog(key),
+    api.listTenantPages(key),
+  ]);
   if (!tenant) notFound();
-  const posts = await api.getTenantBlog(key);
 
   return (
     <main className="mx-auto flex w-full max-w-2xl flex-1 flex-col gap-6 px-4 py-16">
-      <div className="flex flex-col gap-1">
+      <div className="flex flex-col gap-3">
         <Link href="/" className="text-primary text-sm hover:underline">← {tenant.name}</Link>
+        <SiteNav pages={navPages} base="" activeSlug="blog" blogHref="/blog" />
         <h1 className="text-3xl font-bold tracking-tight">Blog</h1>
       </div>
       {posts.length === 0 ? (

@@ -3373,6 +3373,7 @@ def create_blog_post(
         slug=_blog_slug(db, org_id, payload.title),
         excerpt=(payload.excerpt or "").strip() or None,
         body=payload.body or "",
+        data=payload.data,
         published=payload.published,
         published_at=datetime.now(UTC) if payload.published else None,
     )
@@ -3401,6 +3402,8 @@ def update_blog_post(
         post.excerpt = (data["excerpt"] or "").strip() or None
     if "body" in data:
         post.body = data["body"] or ""
+    if "data" in data:
+        post.data = data["data"]
     if "published" in data and data["published"] is not None:
         was = post.published
         post.published = bool(data["published"])

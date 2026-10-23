@@ -3,8 +3,13 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { api } from "@/lib/api";
 import { getTenantByKey } from "@/lib/tenant";
+import PuckRender from "../../PuckRender";
 
 export const dynamic = "force-dynamic";
+
+function hasBlocks(data: Record<string, unknown> | null | undefined): boolean {
+  return Array.isArray(data?.content) && (data.content as unknown[]).length > 0;
+}
 
 export async function generateMetadata({
   params,
@@ -42,9 +47,13 @@ export default async function BlogPostPage({ params }: PageProps<"/sites/[domain
             </p>
           )}
         </header>
-        {post.body.split(/\n{2,}/).map((para, i) => (
-          <p key={i} className="whitespace-pre-wrap leading-relaxed">{para}</p>
-        ))}
+        {hasBlocks(post.data) ? (
+          <PuckRender data={post.data as Record<string, unknown>} linkBase="/p" />
+        ) : (
+          post.body.split(/\n{2,}/).map((para, i) => (
+            <p key={i} className="whitespace-pre-wrap leading-relaxed">{para}</p>
+          ))
+        )}
       </article>
     </main>
   );

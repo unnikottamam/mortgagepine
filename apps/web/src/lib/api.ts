@@ -88,7 +88,7 @@ export type BlogPostRow = {
   published_at: string | null;
 };
 
-export type BlogPost = BlogPostRow & { body: string };
+export type BlogPost = BlogPostRow & { body: string; data?: Record<string, unknown> | null };
 
 export type Tenant = SiteContent & {
   id: string;
@@ -881,13 +881,13 @@ export const api = {
   getBlogPost: (orgId: string, id: string) =>
     apiGet<BlogPost | null>(`/v1/orgs/${orgId}/blog/posts/${id}`, null, { auth: true }),
 
-  createBlogPost: (orgId: string, data: { title: string; excerpt?: string; body?: string; published?: boolean }) =>
+  createBlogPost: (orgId: string, data: { title: string; excerpt?: string; body?: string; data?: Record<string, unknown> | null; published?: boolean }) =>
     apiPostAuth<BlogPost>(`/v1/orgs/${orgId}/blog/posts`, data),
 
   updateBlogPost: (
     orgId: string,
     id: string,
-    data: { title?: string; excerpt?: string; body?: string; published?: boolean },
+    data: { title?: string; excerpt?: string; body?: string; data?: Record<string, unknown> | null; published?: boolean },
   ) => apiPatch<BlogPost>(`/v1/orgs/${orgId}/blog/posts/${id}`, data),
 
   deleteBlogPost: (orgId: string, id: string) =>

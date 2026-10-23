@@ -301,6 +301,34 @@ def main() -> None:
             published=True, published_at=now,
         ))
 
+        # --- A second post designed with the visual builder (blocks) ---
+        db.add(BlogPost(
+            organization_id="dev-org", title="How the mortgage stress test works",
+            slug="stress-test-explained",
+            excerpt="What the stress test is, why it exists, and how to plan for it.",
+            body="",
+            data={
+                "root": {},
+                "content": [
+                    {"type": "Text", "props": {"id": "b1", "eyebrow": "Mortgage basics",
+                        "heading": "The stress test, explained",
+                        "body": "Lenders qualify you at a higher 'stress-tested' rate so you can "
+                                "still afford your home if rates rise. Here's what that means for you."}},
+                    {"type": "Columns", "props": {"id": "b2", "heading": "The essentials", "cols": "3",
+                        "tone": "muted",
+                        "columns": [
+                            {"heading": "The rate", "body": "You qualify at the greater of 5.25% or your rate + 2%."},
+                            {"heading": "The impact", "body": "It lowers the maximum you can borrow — plan early."},
+                            {"heading": "The fix", "body": "A larger down payment or co-applicant can help."},
+                        ]}},
+                    {"type": "CTA", "props": {"id": "b3", "heading": "Want your real numbers?",
+                        "body": "We'll run your stress-tested budget in minutes.",
+                        "buttonLabel": "Get pre-approved", "buttonHref": "/p/contact"}},
+                ],
+            },
+            published=True, published_at=now,
+        ))
+
         # --- An upcoming appointment ---
         start = now + timedelta(days=2)
         db.add(Meeting(organization_id="dev-org", contact_id=jordan.id, owner_id=owner.id,

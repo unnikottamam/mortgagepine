@@ -3,7 +3,7 @@
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Plus, Trash2, ExternalLink, Pencil } from "lucide-react";
+import { Plus, Trash2, ExternalLink, Pencil, LayoutTemplate } from "lucide-react";
 import type { BlogPostRow } from "@/lib/api";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -131,6 +131,9 @@ export default function BlogManager({
                   <ExternalLink className="h-3.5 w-3.5" /> View
                 </a>
               )}
+              <a href={`/app/blog/${p.id}`} className="text-muted-foreground hover:text-primary inline-flex items-center gap-1 text-xs" title="Design with blocks">
+                <LayoutTemplate className="h-3.5 w-3.5" /> Blocks
+              </a>
               <Button type="button" variant="ghost" size="icon-sm" onClick={() => openEdit(p.id)} aria-label="Edit"><Pencil className="h-4 w-4" /></Button>
               <Button type="button" variant="ghost" size="icon-sm" onClick={() => del(p.id)} aria-label="Delete"><Trash2 className="text-destructive h-4 w-4" /></Button>
             </div>

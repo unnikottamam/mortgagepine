@@ -130,12 +130,14 @@ class BlogPostRow(BaseModel):
 
 class BlogPostOut(BlogPostRow):
     body: str = ""
+    data: dict | None = None
 
 
 class BlogPostCreate(BaseModel):
     title: str
     excerpt: str | None = None
     body: str = ""
+    data: dict | None = None
     published: bool = False
 
     @field_validator("title")
@@ -151,6 +153,7 @@ class BlogPostUpdate(BaseModel):
     title: str | None = None
     excerpt: str | None = None
     body: str | None = None
+    data: dict | None = None
     published: bool | None = None
 
 

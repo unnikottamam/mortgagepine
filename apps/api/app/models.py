@@ -431,6 +431,9 @@ class BlogPost(AuditMixin, Base):
     slug: Mapped[str] = mapped_column(String, index=True)
     excerpt: Mapped[str | None] = mapped_column(Text, nullable=True)
     body: Mapped[str] = mapped_column(Text, default="")
+    # Optional visual-builder document (Puck Data). When set and non-empty the
+    # public post renders from blocks; otherwise it falls back to `body`.
+    data: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     published: Mapped[bool] = mapped_column(Boolean, default=False)
     published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
