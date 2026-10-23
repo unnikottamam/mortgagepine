@@ -15,6 +15,7 @@ import { FieldError } from "@/components/field-error";
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
+import { SearchableSelect } from "@/components/ui/searchable-select";
 
 const ROLE_LABEL: Record<string, string> = {
   PRIMARY: "Primary",
@@ -215,16 +216,17 @@ function DealApplicants({
         ) : (
           <div className="flex flex-col gap-1.5">
             <Label>Contact</Label>
-            <Select value={existingId} onValueChange={(v) => { if (v) setExistingId(String(v)); setErrors((x) => ({ ...x, contact: undefined })); }}>
-              <SelectTrigger aria-invalid={!!errors.contact}><SelectValue placeholder={pickable.length ? "Pick a contact" : "No other contacts"} /></SelectTrigger>
-              <SelectContent>
-                {pickable.map((c) => (
-                  <SelectItem key={c.id} value={c.id}>
-                    {[c.first_name, c.last_name].filter(Boolean).join(" ")}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <SearchableSelect
+              options={pickable.map((c) => ({
+                value: c.id,
+                label: [c.first_name, c.last_name].filter(Boolean).join(" "),
+              }))}
+              value={existingId}
+              onValueChange={(v) => { setExistingId(v); setErrors((x) => ({ ...x, contact: undefined })); }}
+              placeholder={pickable.length ? "Pick a contact" : "No other contacts"}
+              searchPlaceholder="Search contacts…"
+              invalid={!!errors.contact}
+            />
             <FieldError message={errors.contact} />
           </div>
         )}

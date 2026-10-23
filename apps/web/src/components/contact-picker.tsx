@@ -5,9 +5,7 @@ import { UserPlus, X } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import {
-  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
-} from "@/components/ui/select";
+import { SearchableSelect } from "@/components/ui/searchable-select";
 
 export type PickerContact = { id: string; name: string };
 
@@ -131,16 +129,15 @@ export default function ContactPicker({
   return (
     <div className="flex items-center gap-2">
       <div className="flex-1">
-        <Select value={value} onValueChange={(v) => v && onChange(String(v))}>
-          <SelectTrigger aria-invalid={!!invalid} aria-describedby={errorId}>
-            <SelectValue placeholder="Pick a contact" />
-          </SelectTrigger>
-          <SelectContent>
-            {all.map((c) => (
-              <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        <SearchableSelect
+          options={all.map((c) => ({ value: c.id, label: c.name }))}
+          value={value}
+          onValueChange={onChange}
+          placeholder="Pick a contact"
+          searchPlaceholder="Search contacts…"
+          invalid={!!invalid}
+          describedById={errorId}
+        />
       </div>
       <Button
         type="button"

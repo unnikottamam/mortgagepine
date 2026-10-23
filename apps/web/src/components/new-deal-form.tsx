@@ -14,6 +14,7 @@ import ContactPicker, { type NewContactInput, type PickerContact } from "@/compo
 import {
   Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
+import { SearchableSelect } from "@/components/ui/searchable-select";
 
 // Stages an agent can start a deal in (active lifecycle; LOST/POST_CLOSE excluded).
 const STAGES: { v: string; l: string }[] = [
@@ -127,23 +128,15 @@ export function NewDealForm({
                 errorId={errors.contact_id ? "new-deal-contact-err" : undefined}
               />
             ) : (
-              <Select
+              <SearchableSelect
+                options={contacts.map((c) => ({ value: c.id, label: c.name }))}
                 value={form.contact_id}
-                onValueChange={(v) => {
-                  if (v) set("contact_id", String(v));
-                }}
-              >
-                <SelectTrigger aria-invalid={!!errors.contact_id}>
-                  <SelectValue placeholder="Pick a contact" />
-                </SelectTrigger>
-                <SelectContent>
-                  {contacts.map((c) => (
-                    <SelectItem key={c.id} value={c.id}>
-                      {c.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+                onValueChange={(v) => set("contact_id", v)}
+                placeholder="Pick a contact"
+                searchPlaceholder="Search contacts…"
+                invalid={!!errors.contact_id}
+                describedById={errors.contact_id ? "new-deal-contact-err" : undefined}
+              />
             )}
             <FieldError id="new-deal-contact-err" message={errors.contact_id} />
           </div>

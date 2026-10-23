@@ -12,13 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { SearchableSelect } from "@/components/ui/searchable-select";
 
 type ContactOpt = { id: string; name: string };
 
@@ -116,18 +110,14 @@ export default function TasksView({
             placeholder="Due date"
             className="w-full sm:w-40"
           />
-          <Select value={contactId} onValueChange={(v) => setContactId(v ? String(v) : "")}>
-            <SelectTrigger className="w-full sm:w-44">
-              <SelectValue placeholder="Link contact" />
-            </SelectTrigger>
-            <SelectContent>
-              {contacts.map((c) => (
-                <SelectItem key={c.id} value={c.id}>
-                  {c.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+          <SearchableSelect
+            className="w-full sm:w-44"
+            options={contacts.map((c) => ({ value: c.id, label: c.name }))}
+            value={contactId}
+            onValueChange={setContactId}
+            placeholder="Link contact"
+            searchPlaceholder="Search contacts…"
+          />
           <Button type="button" onClick={add} disabled={pending || !title.trim()}>
             <Plus className="h-4 w-4" />
             Add
