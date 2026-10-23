@@ -160,11 +160,14 @@ is **not** a toggle for them. Central rule: `deps.agent_sees_all(user, org)`.
   secure upload and expiry/version tracking.
 - Loan details: amount, rate, product type, LTV, lender, key dates
   (rate-lock expiry, closing date, contingency deadlines).
-- ✅ **Brokerage lender list**: a `Lender` table (org-scoped), seeded with
-  Canadian defaults (Big-Six banks + popular monoline/other lenders) and managed
-  in Settings → Brokerage (add/remove). Agents pick the lender on a deal from a
-  searchable list (with an "Other…" free-text fallback). Deals still store the
-  lender as free text, so removing one never breaks history.
+- ✅ **Brokerage-managed pick-lists**: a `Lender` table + a generic
+  `OrgOption(kind,name)` table power brokerage-tailored option lists, seeded with
+  sensible defaults and managed in Settings → Brokerage (add/remove chips).
+  Today: **lenders** (Canadian Big-Six + popular monoline/other) and **deal
+  products** (terms, HELOC, …). Agents pick on a deal from a searchable list with
+  an "Other…" free-text fallback (shared `OptionPicker`). The deal stores the
+  value as free text, so removing an option never breaks history. Adding a new
+  list (e.g. lead sources) = one entry in `services/org_options.DEFAULTS`.
 - **Mortgage segment / product type** per deal (`Deal.segment`) from a catalog of
   22 across 5 categories — residential (purchase insured/conventional, refinance,
   renewal, HELOC, reverse, rental, 2nd home, new-to-Canada, self-employed,

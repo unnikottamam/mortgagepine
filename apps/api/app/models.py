@@ -403,6 +403,29 @@ class OutboxEvent(AuditMixin, Base):
     )
 
 
+class OrgOption(AuditMixin, Base):
+    """A brokerage-managed pick-list value, keyed by `kind` (e.g. "deal_product").
+
+    A generic home for the small option lists brokerages tailor — agents pick
+    from them, admins edit them in Settings. Seeded with sensible defaults per
+    kind; unique per (org, kind, name). The owning record stores the chosen value
+    as free text, so removing an option never breaks history.
+    """
+
+    __tablename__ = "org_options"
+    __table_args__ = (
+        UniqueConstraint("organization_id", "kind", "name", name="uq_org_option"),
+    )
+
+    id: Mapped[str] = mapped_column(String, primary_key=True, default=_id)
+    kind: Mapped[str] = mapped_column(String, index=True)  # e.g. "deal_product"
+    name: Mapped[str] = mapped_column(String)
+
+    organization_id: Mapped[str] = mapped_column(
+        ForeignKey("organizations.id", ondelete="CASCADE"), index=True
+    )
+
+
 class Lender(AuditMixin, Base):
     """A lender the brokerage works with, offered as an option when agents set a
     deal's lender. Org-scoped; seeded with Canadian defaults, editable in

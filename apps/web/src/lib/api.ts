@@ -353,6 +353,7 @@ export type DealCreateInput = {
 };
 
 export type Lender = { id: string; name: string };
+export type OrgOption = { id: string; name: string };
 
 export type MortgageSegment = {
   code: string;
@@ -1046,6 +1047,16 @@ export const api = {
 
   deleteLender: (orgId: string, id: string) =>
     apiDelete(`/v1/orgs/${orgId}/lenders/${id}`),
+
+  // --- Generic brokerage option lists (deal_product, …) ---
+  getOptions: (orgId: string, kind: string) =>
+    apiGet<OrgOption[]>(`/v1/orgs/${orgId}/options/${kind}`, [], { auth: true }),
+
+  createOption: (orgId: string, kind: string, name: string) =>
+    apiPostAuth<OrgOption>(`/v1/orgs/${orgId}/options/${kind}`, { name }),
+
+  deleteOption: (orgId: string, kind: string, id: string) =>
+    apiDelete(`/v1/orgs/${orgId}/options/${kind}/${id}`),
 
   previewEmail: (
     orgId: string,

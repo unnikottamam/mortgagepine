@@ -8,13 +8,15 @@ export const dynamic = "force-dynamic";
 export default async function PipelinePage() {
   const user = await getCurrentUser();
   const orgId = user?.organizationId ?? "";
-  const [deals, contacts, catalog, lenderList] = await Promise.all([
+  const [deals, contacts, catalog, lenderList, productList] = await Promise.all([
     api.getDeals(orgId),
     api.getContacts(orgId),
     api.getSegments(),
     api.getLenders(orgId),
+    api.getOptions(orgId, "deal_product"),
   ]);
   const lenderNames = lenderList.map((l) => l.name);
+  const productNames = productList.map((p) => p.name);
   const contactOpts = contacts.map((c) => ({
     id: c.id,
     name: [c.first_name, c.last_name].filter(Boolean).join(" "),
@@ -67,6 +69,7 @@ export default async function PipelinePage() {
         createContact={createContact}
         segments={catalog.segments}
         lenders={lenderNames}
+        products={productNames}
       />
     </div>
   );

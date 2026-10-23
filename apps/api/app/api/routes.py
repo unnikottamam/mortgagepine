@@ -48,6 +48,7 @@ from app.models import (
     Meeting,
     MeetingAttendee,
     Organization,
+    OrgOption,
     Role,
     RsvpStatus,
     Sequence,
@@ -120,6 +121,8 @@ from app.schemas import (
     MeetingOut,
     MeetingRow,
     MeetingUpdate,
+    OrgOptionCreate,
+    OrgOptionOut,
     OrgSettings,
     OrgSettingsUpdate,
     PortalLink,
@@ -163,6 +166,7 @@ from app.services import (
     events,
     ics,
     images,
+    org_options,
     qualification,
     routing,
     scheduling,
@@ -1131,6 +1135,57 @@ def delete_lender(org_id: str, lender_id: str, db: Session = Depends(get_db), us
     if lender is None or lender.organization_id != org_id:
         raise HTTPException(status_code=404, detail="lender not found")
     db.delete(lender)
+    db.commit()
+
+
+# --- Generic brokerage option lists (deal products, …) ---
+def _check_kind(kind: str) -> None:
+    if kind not in org_options.KINDS:
+        raise HTTPException(status_code=404, detail="unknown option list")
+
+
+@router.get("/orgs/{org_id}/options/{kind}", response_model=list[OrgOptionOut])
+def list_options(org_id: str, kind: str, db: Session = Depends(get_db), user: User = Depends(get_current_user)) -> list[OrgOption]:
+    require_org(user, org_id)
+    _check_kind(kind)
+    org_options.ensure_defaults(db, org_id, kind)  # seed on first access
+    db.commit()
+    return list(
+        db.execute(
+            select(OrgOption)
+            .where(OrgOption.organization_id == org_id, OrgOption.kind == kind)
+            .order_by(OrgOption.name)
+        ).scalars().all()
+    )
+
+
+@router.post("/orgs/{org_id}/options/{kind}", response_model=OrgOptionOut, status_code=201)
+def create_option(org_id: str, kind: str, payload: OrgOptionCreate, db: Session = Depends(get_db), user: User = Depends(get_current_user)) -> OrgOption:
+    require_org(user, org_id)
+    _check_kind(kind)
+    name = payload.name.strip()
+    existing = db.execute(
+        select(OrgOption).where(
+            OrgOption.organization_id == org_id, OrgOption.kind == kind,
+            func.lower(OrgOption.name) == name.lower(),
+        )
+    ).scalar_one_or_none()
+    if existing is not None:
+        return existing
+    opt = OrgOption(organization_id=org_id, kind=kind, name=name)
+    db.add(opt)
+    db.commit()
+    db.refresh(opt)
+    return opt
+
+
+@router.delete("/orgs/{org_id}/options/{kind}/{option_id}", status_code=204)
+def delete_option(org_id: str, kind: str, option_id: str, db: Session = Depends(get_db), user: User = Depends(get_current_user)) -> None:
+    require_org(user, org_id)
+    opt = db.get(OrgOption, option_id)
+    if opt is None or opt.organization_id != org_id or opt.kind != kind:
+        raise HTTPException(status_code=404, detail="option not found")
+    db.delete(opt)
     db.commit()
 
 

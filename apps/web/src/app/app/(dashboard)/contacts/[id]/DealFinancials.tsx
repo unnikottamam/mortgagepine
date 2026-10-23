@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import LenderPicker from "@/components/lender-picker";
+import OptionPicker from "@/components/option-picker";
 import { Label } from "@/components/ui/label";
 import {
   Dialog,
@@ -38,10 +39,12 @@ export default function DealFinancials({
   deal,
   save,
   lenders = [],
+  products = [],
 }: {
   deal: Deal;
   save: (dealId: string, data: DealDetailsUpdate) => Promise<boolean>;
   lenders?: string[];
+  products?: string[];
 }) {
   const router = useRouter();
   const [editing, setEditing] = useState(false);
@@ -174,11 +177,14 @@ export default function DealFinancials({
         </div>
         <div className="flex flex-col gap-1.5">
           <Label htmlFor={`${deal.id}-product`}>Product</Label>
-          <Input
+          <OptionPicker
             id={`${deal.id}-product`}
-            placeholder="5yr fixed · 25yr amortization"
+            options={products}
             value={form.product}
-            onChange={(e) => set("product", e.target.value)}
+            onChange={(v) => set("product", v)}
+            placeholder="Select a product"
+            searchPlaceholder="Search products…"
+            otherInputPlaceholder="Product (e.g. 5yr fixed · 25yr amort)"
           />
         </div>
         <div className="flex flex-col gap-1.5">

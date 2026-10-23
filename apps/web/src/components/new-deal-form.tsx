@@ -12,6 +12,7 @@ import { FieldError } from "@/components/field-error";
 import { DatePicker } from "@/components/date-picker";
 import ContactPicker, { type NewContactInput, type PickerContact } from "@/components/contact-picker";
 import LenderPicker from "@/components/lender-picker";
+import OptionPicker from "@/components/option-picker";
 import {
   Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
@@ -40,6 +41,7 @@ export function NewDealForm({
   createContact,
   segments = [],
   lenders = [],
+  products = [],
 }: {
   create: (data: DealCreateInput) => Promise<boolean>;
   onDone: () => void;
@@ -53,6 +55,8 @@ export function NewDealForm({
   segments?: MortgageSegment[];
   // The brokerage's lender list (Settings → Brokerage); drives the lender picker.
   lenders?: string[];
+  // The brokerage's deal-product list; drives the product picker.
+  products?: string[];
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
@@ -213,11 +217,14 @@ export function NewDealForm({
         </div>
         <div className="flex flex-col gap-1.5">
           <Label htmlFor="nd-product">Product</Label>
-          <Input
+          <OptionPicker
             id="nd-product"
-            placeholder="5yr fixed · 25yr amortization"
+            options={products}
             value={form.product}
-            onChange={(e) => set("product", e.target.value)}
+            onChange={(v) => set("product", v)}
+            placeholder="Select a product"
+            searchPlaceholder="Search products…"
+            otherInputPlaceholder="Product (e.g. 5yr fixed · 25yr amort)"
           />
         </div>
         <div className="flex flex-col gap-1.5">

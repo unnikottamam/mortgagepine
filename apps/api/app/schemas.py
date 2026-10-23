@@ -1003,6 +1003,25 @@ class LenderOut(BaseModel):
     name: str
 
 
+class OrgOptionOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: str
+    name: str
+
+
+class OrgOptionCreate(BaseModel):
+    name: str
+
+    @field_validator("name")
+    @classmethod
+    def _name(cls, v: str) -> str:
+        v = (v or "").strip()
+        if not v:
+            raise ValueError("name is required")
+        return v
+
+
 class LenderCreate(BaseModel):
     name: str
 

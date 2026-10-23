@@ -49,6 +49,7 @@ export default function PipelineBoard({
   createContact,
   segments,
   lenders = [],
+  products = [],
 }: {
   initialDeals: Deal[];
   moveDeal: (dealId: string, stage: string) => Promise<boolean>;
@@ -59,6 +60,7 @@ export default function PipelineBoard({
   ) => Promise<{ id: string; name: string } | null>;
   segments: MortgageSegment[];
   lenders?: string[];
+  products?: string[];
 }) {
   const [deals, setDeals] = useState<Deal[]>(initialDeals);
   const [dragId, setDragId] = useState<string | null>(null);
@@ -117,6 +119,7 @@ export default function PipelineBoard({
             createContact={createContact}
             segments={segments}
             lenders={lenders}
+            products={products}
           />
         </DialogContent>
       </Dialog>

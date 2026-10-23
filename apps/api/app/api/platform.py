@@ -24,7 +24,7 @@ from app.schemas import (
     PlatformOrgCreated,
     PlatformOrgRow,
 )
-from app.services import audit, site_provision, site_templates
+from app.services import audit, org_options, site_provision, site_templates
 from app.services import email as email_service
 from app.services import lenders as lenders_service
 
@@ -82,6 +82,7 @@ def create_org(
     # Full, modern multi-page starter site (home + about + services + contact).
     site_provision.ensure_pages(db, org.id, None, site_templates.brokerage_pages(org.name))
     lenders_service.ensure_defaults(db, org.id)
+    org_options.ensure_defaults(db, org.id)
 
     invite_link: str | None = None
     if payload.owner_email:

@@ -23,7 +23,7 @@ import SignatureForm from "./SignatureForm";
 import SocialForm from "./SocialForm";
 import ProfileForm from "./ProfileForm";
 import BrokerageForm from "./BrokerageForm";
-import LendersManager from "./LendersManager";
+import OptionListManager from "./OptionListManager";
 import TeamManager from "./TeamManager";
 import AvailabilityCalendar from "./AvailabilityCalendar";
 import { SecretField } from "@/components/secret-field";
@@ -65,6 +65,7 @@ export default async function SettingsPage({ searchParams }: PageProps<"/app/set
   const blogPosts = await api.getBlogPosts(orgId);
   const mySiteBlocks = await api.getMySiteBlocks();
   const lenders = isAdmin ? await api.getLenders(orgId) : [];
+  const products = isAdmin ? await api.getOptions(orgId, "deal_product") : [];
   const siteUrl = settings.slug ? publicSiteUrl(settings.slug) : "";
 
   async function addLender(name: string): Promise<boolean> {
@@ -81,6 +82,24 @@ export default async function SettingsPage({ searchParams }: PageProps<"/app/set
     const u = await getCurrentUser();
     if (!u) return false;
     const ok = await api.deleteLender(u.organizationId, id);
+    revalidatePath("/settings");
+    return ok;
+  }
+
+  async function addProduct(name: string): Promise<boolean> {
+    "use server";
+    const u = await getCurrentUser();
+    if (!u) return false;
+    const res = await api.createOption(u.organizationId, "deal_product", name);
+    revalidatePath("/settings");
+    return res !== null;
+  }
+
+  async function removeProduct(id: string): Promise<boolean> {
+    "use server";
+    const u = await getCurrentUser();
+    if (!u) return false;
+    const ok = await api.deleteOption(u.organizationId, "deal_product", id);
     revalidatePath("/settings");
     return ok;
   }
@@ -473,7 +492,24 @@ export default async function SettingsPage({ searchParams }: PageProps<"/app/set
             <>
               <BrokerageForm settings={settings} save={save} />
               <div className="border-t pt-6">
-                <LendersManager lenders={lenders} add={addLender} remove={removeLender} />
+                <OptionListManager
+                  title="Lenders"
+                  description="The lenders your agents can choose from on a deal. Seeded with Canadian banks and popular lenders — add your own."
+                  items={lenders}
+                  add={addLender}
+                  remove={removeLender}
+                  addPlaceholder="Add a lender (e.g. a credit union)"
+                />
+              </div>
+              <div className="border-t pt-6">
+                <OptionListManager
+                  title="Deal products"
+                  description="Mortgage products agents can pick on a deal (terms, HELOC, etc.). Seeded with common options — add your own."
+                  items={products}
+                  add={addProduct}
+                  remove={removeProduct}
+                  addPlaceholder="Add a product (e.g. 6-month convertible)"
+                />
               </div>
             </>
           )}

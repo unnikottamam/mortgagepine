@@ -14,7 +14,7 @@ from app.core.security import (
 from app.db.base import get_db
 from app.models import Organization, Role, User
 from app.schemas import AcceptInviteIn, LoginIn, MeOut, RegisterIn, TokenOut
-from app.services import audit, site_provision, site_templates
+from app.services import audit, org_options, site_provision, site_templates
 from app.services import lenders as lenders_service
 
 router = APIRouter(prefix="/v1/auth", tags=["auth"])
@@ -86,6 +86,7 @@ def register(payload: RegisterIn, db: Session = Depends(get_db)) -> TokenOut:
     # services + contact), all customizable in the builder.
     site_provision.ensure_pages(db, org.id, None, site_templates.brokerage_pages(org.name))
     lenders_service.ensure_defaults(db, org.id)
+    org_options.ensure_defaults(db, org.id)
     user = User(
         email=payload.email,
         name=payload.name,
